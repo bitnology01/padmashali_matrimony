@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,15 +35,14 @@ class ApiClient {
   bool _initialized = false;
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String _productionBaseUrl =
+      'https://padmashali-matrimony-hs74.onrender.com';
 
   static String _defaultBaseUrl() {
     if (_envBaseUrl.trim().isNotEmpty) {
       return _envBaseUrl.trim();
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000';
-    }
-    return 'http://127.0.0.1:8000';
+    return _productionBaseUrl;
   }
 
   String get baseUrl => _baseUrl;
@@ -76,6 +74,14 @@ class ApiClient {
     var trimmed = url.trim();
     while (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      trimmed = trimmed.contains('onrender.com')
+          ? 'https://$trimmed'
+          : 'http://$trimmed';
+    } else if (trimmed.startsWith('http://') &&
+        trimmed.contains('onrender.com')) {
+      trimmed = 'https://${trimmed.substring(7)}';
     }
     return trimmed;
   }
