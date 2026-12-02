@@ -84,8 +84,13 @@ def change_password(
     db: Session = Depends(get_db),
 ):
     """Change current or temporary password and clear must_change_password."""
-    if not verify_password(payload.current_password, current_user.password_hash):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+    if payload.current_password is not None and not verify_password(
+        payload.current_password, current_user.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
 
     current_user.password_hash = hash_password(payload.new_password)
     current_user.admin_encrypted_password = encrypt_admin_password(payload.new_password)

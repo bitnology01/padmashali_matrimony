@@ -1,6 +1,9 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/client_store.dart';
+import 'change_password_screen.dart';
 
 class MyProfileScreen extends StatefulWidget {
   const MyProfileScreen({
@@ -17,7 +20,10 @@ class MyProfileScreen extends StatefulWidget {
 }
 
 class _MyProfileScreenState extends State<MyProfileScreen> {
-  void _addDemoPhoto() {
+  bool _isPhotoBusy = false;
+
+  Future<void> _uploadPhoto() async {
+    if (_isPhotoBusy) return;
     if (widget.profile.photos.length >= 3) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -27,29 +33,68 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       return;
     }
 
-    final nextPhotos = [
-      ...widget.profile.photos,
-      'Photo ${widget.profile.photos.length + 1}',
-    ];
-    widget.onUpdateProfile(widget.profile.copyWith(photos: nextPhotos));
-  }
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
 
-  void _deletePhoto(int index) {
-    final nextPhotos = [...widget.profile.photos]..removeAt(index);
-    var nextPrimary = widget.profile.primaryPhotoIndex;
-    if (nextPrimary >= nextPhotos.length) {
-      nextPrimary = nextPhotos.isEmpty ? 0 : nextPhotos.length - 1;
+    setState(() => _isPhotoBusy = true);
+    try {
+      final bytes = await file.xFile.readAsBytes();
+      await ClientStore.instance.uploadPhoto(bytes, file.name);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo uploaded successfully.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to upload photo: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPhotoBusy = false);
     }
-    widget.onUpdateProfile(
-      widget.profile.copyWith(
-        photos: nextPhotos,
-        primaryPhotoIndex: nextPrimary,
-      ),
-    );
   }
 
-  void _setPrimaryPhoto(int index) {
-    widget.onUpdateProfile(widget.profile.copyWith(primaryPhotoIndex: index));
+  Future<void> _deletePhoto(int index) async {
+    if (_isPhotoBusy || index >= widget.profile.photoIds.length) return;
+    final photoId = widget.profile.photoIds[index];
+    if (photoId == null) return;
+    setState(() => _isPhotoBusy = true);
+    try {
+      await ClientStore.instance.deletePhoto(photoId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo deleted.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete photo: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPhotoBusy = false);
+    }
+  }
+
+  Future<void> _setPrimaryPhoto(int index) async {
+    if (_isPhotoBusy || index >= widget.profile.photoIds.length) return;
+    final photoId = widget.profile.photoIds[index];
+    if (photoId == null) return;
+    setState(() => _isPhotoBusy = true);
+    try {
+      await ClientStore.instance.setPrimaryPhoto(photoId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to set primary photo: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPhotoBusy = false);
+    }
   }
 
   @override
@@ -91,12 +136,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     child: CircleAvatar(
                       radius: 28,
                       backgroundColor: p.avatarColor,
-                      backgroundImage: p.primaryPhoto != null &&
-                              p.primaryPhoto!.startsWith('assets/')
-                          ? AssetImage(p.primaryPhoto!)
-                          : null,
-                      child: p.primaryPhoto != null &&
-                              p.primaryPhoto!.startsWith('assets/')
+                      backgroundImage: _myAvatarImage(p.primaryPhoto),
+                      child: _myAvatarImage(p.primaryPhoto) != null
                           ? null
                           : Text(
                               p.initials,
@@ -190,7 +231,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Location',
+                            'City',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: Color(0xFF64748B),
@@ -198,7 +239,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            p.currentLocation.split(',').first.trim(),
+                            _val(p.city.isNotEmpty
+                                ? p.city
+                                : p.currentLocation.split(',').first.trim()),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -229,8 +272,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   ),
             ),
             TextButton.icon(
-              onPressed: p.photos.length < 3 ? _addDemoPhoto : null,
-              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+              onPressed: p.photos.length < 3 && !_isPhotoBusy
+                  ? _uploadPhoto
+                  : null,
+              icon: _isPhotoBusy
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add_a_photo_outlined, size: 18),
               label: const Text('Add Photo'),
             ),
           ],
@@ -328,7 +379,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                   ),
                                 ],
                               ),
-                              if (p.photos[index].startsWith('assets/'))
+                              if (p.photos[index].startsWith('http://') ||
+                                  p.photos[index].startsWith('https://'))
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        p.photos[index],
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        alignment: Alignment.topCenter,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else if (p.photos[index].startsWith('assets/'))
                                 Expanded(
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -358,7 +427,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         ),
                       )
                     : InkWell(
-                        onTap: _addDemoPhoto,
+                        onTap: _isPhotoBusy ? null : _uploadPhoto,
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           height: 112,
@@ -396,32 +465,112 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         const SizedBox(height: 16),
 
         _ProfileInfoBlock(
-          title: 'Personal & Family (Admin-managed)',
+          title: '1. Basic Details',
           items: [
-            ('DOB', p.dob),
-            ('Community', p.community),
-            ('Mother Tongue', p.motherTongue),
-            ('Native Place', p.nativePlace),
-            ('Father', '${p.fatherName} (${p.fatherOccupation})'),
-            ('Mother', '${p.motherName} (${p.motherOccupation})'),
-            ('Family Type', p.familyType),
+            ('Name', _val(p.fullName)),
+            ('Gender', p.role == UserRole.bride ? 'Bride' : 'Groom'),
+            ('Date of Birth', p.dob.isNotEmpty ? '${p.dob} (${p.age} yrs)' : '${p.age} yrs'),
+            ('Height', _val(p.height)),
+            ('Weight', _val(p.weight)),
+            ('Marital Status', _val(p.maritalStatus)),
+            ('Mother Tongue', _val(p.motherTongue)),
+            ('Known Languages', _val(p.knownLanguages)),
           ],
         ),
         _ProfileInfoBlock(
-          title: 'Education, Career & About',
+          title: '2. Community',
           items: [
-            ('Qualification', p.education),
-            ('Occupation', p.occupation),
-            ('Employer', p.employer),
-            ('Annual Income', p.annualIncome),
-            ('Current Location', p.currentLocation),
-            ('About Me', p.aboutMe),
-            ('Hobbies', p.hobbies),
+            ('Religion', _val(p.religion)),
+            ('Caste', _val(p.caste)),
+            ('Gotra', _val(p.gotra)),
           ],
         ),
+        _ProfileInfoBlock(
+          title: '3. Horoscope',
+          items: [
+            ('Time of Birth', _val(p.timeOfBirth)),
+            ('Place of Birth', _val(p.placeOfBirth)),
+            ('Rashi', _val(p.rashi)),
+            ('Nakshatra', _val(p.nakshatra)),
+            ('Pada', _val(p.pada)),
+            ('Manglik', _val(p.manglik)),
+            ('Graha Details', _val(p.grahaDetails)),
+          ],
+        ),
+        _ProfileInfoBlock(
+          title: '4. Education & Career',
+          items: [
+            ('Qualification', _val(p.education)),
+            ('Occupation', _val(p.occupation)),
+            ('Company', _val(p.employer)),
+            ('Annual Income', _val(p.annualIncome)),
+          ],
+        ),
+        _ProfileInfoBlock(
+          title: '5. Family',
+          items: [
+            ('Father', _val(p.fatherName)),
+            ("Father's Age", _val(p.fatherOccupation)),
+            ('Mother', _val(p.motherName)),
+            ("Mother's Age", _val(p.motherOccupation)),
+            ('Brothers', _val(p.brothers)),
+            ('Brother Details', _val(p.brotherDetails)),
+            ('Sisters', _val(p.sisters)),
+            ('Sister Details', _val(p.sisterDetails)),
+            ('Native Place', _val(p.nativePlace)),
+          ],
+        ),
+        _ProfileInfoBlock(
+          title: '6. Lifestyle & Location',
+          items: [
+            ('Diet', _val(p.diet)),
+            ('Smoking', _val(p.smoking)),
+            ('Drinking', _val(p.drinking)),
+            ('Hobbies', _val(p.hobbies)),
+            ('City', _val(p.city.isNotEmpty ? p.city : p.currentLocation)),
+            ('State', _val(p.state)),
+            ('Country', _val(p.country)),
+            ('Willing to Relocate', _val(p.willingToRelocate)),
+          ],
+        ),
+        _ProfileInfoBlock(
+          title: '7. Contact & Address',
+          items: [
+            ('Mobile Number', _val(p.phone)),
+            ('WhatsApp Number', _val(p.whatsappNumber)),
+            ('Email', _val(p.email)),
+            ('Address', _val(p.addressLine)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ChangePasswordScreen(
+                  isFirstLogin: false,
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.lock_reset_rounded),
+          label: const Text('Change Password'),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
       ],
     );
   }
+}
+
+String _val(String value) {
+  final t = value.trim();
+  return t.isEmpty ? '—' : t;
 }
 
 class _ProfileInfoBlock extends StatelessWidget {
@@ -513,9 +662,11 @@ class _FullScreenPhotoPage extends StatelessWidget {
         child: InteractiveViewer(
           minScale: 1,
           maxScale: 4,
-          child: photo.startsWith('assets/')
-              ? Image.asset(photo, fit: BoxFit.contain)
-              : Padding(
+          child: (photo.startsWith('http://') || photo.startsWith('https://'))
+              ? Image.network(photo, fit: BoxFit.contain)
+              : photo.startsWith('assets/')
+                  ? Image.asset(photo, fit: BoxFit.contain)
+                  : Padding(
                   padding: const EdgeInsets.all(20),
                   child: AspectRatio(
                     aspectRatio: 3 / 4,
@@ -558,4 +709,15 @@ class _FullScreenPhotoPage extends StatelessWidget {
       ),
     );
   }
+}
+
+ImageProvider<Object>? _myAvatarImage(String? photo) {
+  if (photo == null || photo.isEmpty) return null;
+  if (photo.startsWith('http://') || photo.startsWith('https://')) {
+    return NetworkImage(photo);
+  }
+  if (photo.startsWith('assets/')) {
+    return AssetImage(photo);
+  }
+  return null;
 }

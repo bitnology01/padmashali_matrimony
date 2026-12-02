@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/api_client.dart';
+import '../services/client_store.dart';
 import 'main_shell_screen.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -18,31 +20,73 @@ class ChangePasswordScreen extends StatefulWidget {
 }
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
-  final _currentController = TextEditingController();
   final _newController = TextEditingController();
   final _confirmController = TextEditingController();
+  bool _isLoading = false;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  String? _errorMessage;
 
   @override
   void dispose() {
-    _currentController.dispose();
     _newController.dispose();
     _confirmController.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password updated (Demo Mode)')),
-    );
+  Future<void> _submit() async {
+    final newPassword = _newController.text;
+    final confirmPassword = _confirmController.text;
 
-    if (widget.isFirstLogin && widget.role != null) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => MainShellScreen(role: widget.role!),
-        ),
+    if (newPassword.length < 8) {
+      setState(
+        () => _errorMessage = 'New password must be at least 8 characters.',
       );
-    } else {
-      Navigator.of(context).pop();
+      return;
+    }
+    if (newPassword != confirmPassword) {
+      setState(() => _errorMessage = 'New passwords do not match.');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ClientApiClient.instance.changePassword(
+        newPassword: newPassword,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password updated successfully.')),
+      );
+
+      if (widget.isFirstLogin && widget.role != null) {
+        ClientStore.instance.loadAll(widget.role!);
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => MainShellScreen(role: widget.role!),
+          ),
+        );
+      } else {
+        Navigator.of(context).pop();
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Failed to update password. Please try again.';
+      });
     }
   }
 
@@ -88,40 +132,74 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 ),
               ),
             TextField(
-              controller: _currentController,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: widget.isFirstLogin
-                    ? 'Temporary Password'
-                    : 'Current Password',
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
               controller: _newController,
-              obscureText: true,
-              decoration: const InputDecoration(
+              obscureText: _obscureNew,
+              decoration: InputDecoration(
                 labelText: 'New Password',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureNew
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                ),
               ),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _confirmController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Confirm New Password',
-                border: OutlineInputBorder(),
+              obscureText: _obscureConfirm,
+              decoration: InputDecoration(
+                labelText: 'Confirm Password',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureConfirm
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscureConfirm = !_obscureConfirm),
+                ),
               ),
             ),
             const SizedBox(height: 24),
+            if (_errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: Color(0xFFB91C1C),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
             FilledButton(
-              onPressed: _submit,
+              onPressed: _isLoading ? null : _submit,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              child: const Text('Update Password'),
+              child: _isLoading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Update Password'),
             ),
           ],
         ),

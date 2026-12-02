@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data/demo_data.dart';
 import '../models/user_role.dart';
+import '../services/api_client.dart';
+import '../services/client_store.dart';
 import 'dashboard_screen.dart';
 import 'info_screen.dart';
 import 'login_screen.dart';
@@ -33,20 +34,26 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> {
   int _selectedIndex = 0;
-  late ProfileModel _currentUser;
-  late List<MatchRequestModel> _requests;
-  late List<NotificationModel> _notifications;
+
+  ClientStore get _store => ClientStore.instance;
 
   @override
   void initState() {
     super.initState();
-    _currentUser = widget.role == UserRole.bride
-        ? DemoData.currentBride
-        : DemoData.currentGroom;
-    _requests = widget.role == UserRole.bride
-        ? DemoData.initialBrideRequests()
-        : DemoData.initialGroomRequests();
-    _notifications = DemoData.initialNotifications(widget.role);
+    _store.addListener(_onStoreChanged);
+    if (_store.currentUser == null && !_store.isLoading) {
+      _store.loadAll(widget.role);
+    }
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_onStoreChanged);
+    super.dispose();
+  }
+
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
   }
 
   List<_NavDestination> get _destinations => [
@@ -68,45 +75,50 @@ class _MainShellScreenState extends State<MainShellScreen> {
         ),
       ];
 
-  void _sendRequest(ProfileModel groom) {
-    final alreadySent = _requests.any(
-      (r) => r.profile.profileCode == groom.profileCode,
-    );
-    if (alreadySent) return;
-
-    setState(() {
-      _requests = [
-        MatchRequestModel(
-          id: 'REQ-${210 + _requests.length}',
-          profile: groom,
-          requestDate: '30 Nov 2026',
-          status: RequestStatus.pending,
-        ),
-        ..._requests,
-      ];
-      _notifications = [
-        NotificationModel(
-          id: 'N-${DateTime.now().millisecondsSinceEpoch}',
-          title: 'Request Sent',
-          message:
-              'Your match request to ${groom.fullName} is pending.',
-          timeAgo: 'Just now',
-        ),
-        ..._notifications,
-      ];
-    });
+  Future<void> _sendRequest(ProfileModel groom) async {
+    try {
+      await _store.sendMatchRequest(groom);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Match request sent to ${groom.fullName}.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to send request: $e')),
+        );
+      }
+    }
   }
 
-  void _respondRequest(String requestId, RequestStatus status) {
-    setState(() {
-      _requests = _requests
-          .map(
-            (r) => r.id == requestId
-                ? r.copyWith(status: status, responseDate: '30 Nov 2026')
-                : r,
-          )
-          .toList();
-    });
+  Future<void> _respondRequest(String requestId, RequestStatus status) async {
+    try {
+      await _store.respondToRequest(requestId, status);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Request ${status.label.toLowerCase()}.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update request: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    await ClientApiClient.instance.logout();
+    _store.clearAll();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => const LoginScreen(),
+      ),
+      (_) => false,
+    );
   }
 
   void _selectIndex(int index) {
@@ -116,35 +128,75 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_store.isLoading && _store.currentUser == null) {
+      return const _ClientDashboardSkeleton();
+    }
+
+    if (_store.currentUser == null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 48,
+                  color: Color(0xFF0284C7),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _store.lastError ?? 'Could not load your account.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => _store.loadAll(widget.role),
+                  child: const Text('Retry'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _handleLogout,
+                  child: const Text('Back to Login'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final currentUser = _store.currentUser!;
     final colorScheme = Theme.of(context).colorScheme;
-    final unreadCount = _notifications.where((n) => !n.isRead).length;
-    final firstName = _currentUser.fullName.split(' ').first;
+    final unreadCount = _store.notifications.where((n) => !n.isRead).length;
+    final firstName = currentUser.fullName.split(' ').first;
 
     final pages = [
       DashboardScreen(
         role: widget.role,
-        currentUser: _currentUser,
-        grooms: DemoData.eligibleGrooms,
-        requests: _requests,
+        currentUser: currentUser,
+        grooms: _store.grooms,
+        requests: _store.requests,
         onNavigateToBrowseOrAssigned: () => setState(() => _selectedIndex = 2),
         onNavigateToRequests: () => setState(() => _selectedIndex = 2),
         onSendRequest: _sendRequest,
         onRespondRequest: _respondRequest,
       ),
       MyProfileScreen(
-        profile: _currentUser,
+        profile: currentUser,
         onUpdateProfile: (updated) {
-          setState(() => _currentUser = updated);
+          _store.updateMyProfile(updated);
         },
       ),
-      PaymentScreen(currentUser: _currentUser),
-      InfoScreen(currentUser: _currentUser),
+      PaymentScreen(currentUser: currentUser),
+      InfoScreen(currentUser: currentUser),
     ];
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Hi $firstName (${widget.role.label})',
+          'Hi $firstName',
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
@@ -154,23 +206,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => NotificationsScreen(
-                    notifications: _notifications,
-                    onMarkRead: (id) {
-                      setState(() {
-                        _notifications = _notifications
-                            .map(
-                              (n) => n.id == id ? n.copyWith(isRead: true) : n,
-                            )
-                            .toList();
-                      });
-                    },
-                    onMarkAllRead: () {
-                      setState(() {
-                        _notifications = _notifications
-                            .map((n) => n.copyWith(isRead: true))
-                            .toList();
-                      });
-                    },
+                    notifications: _store.notifications,
+                    onMarkRead: _store.markNotificationRead,
+                    onMarkAllRead: _store.markAllNotificationsRead,
                   ),
                 ),
               );
@@ -187,7 +225,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         child: Column(
           children: [
             _SidebarProfileHeader(
-              user: _currentUser,
+              user: currentUser,
               onTap: () => _selectIndex(1),
             ),
             const Divider(height: 1),
@@ -218,14 +256,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 'Switch Role / Logout',
                 style: TextStyle(color: Colors.red),
               ),
-              onTap: () {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LoginScreen(),
-                  ),
-                  (_) => false,
-                );
-              },
+              onTap: _handleLogout,
             ),
             const SizedBox(height: 8),
           ],
@@ -333,12 +364,8 @@ class _SidebarProfileHeader extends StatelessWidget {
                       child: CircleAvatar(
                         radius: avatarRadius - 4,
                         backgroundColor: user.avatarColor,
-                        backgroundImage: user.primaryPhoto != null &&
-                                user.primaryPhoto!.startsWith('assets/')
-                            ? AssetImage(user.primaryPhoto!)
-                            : null,
-                        child: user.primaryPhoto != null &&
-                                user.primaryPhoto!.startsWith('assets/')
+                        backgroundImage: _avatarImageProvider(user.primaryPhoto),
+                        child: _avatarImageProvider(user.primaryPhoto) != null
                             ? null
                             : Text(
                                 user.initials,
@@ -384,6 +411,197 @@ class _SidebarProfileHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+ImageProvider<Object>? _avatarImageProvider(String? photo) {
+  if (photo == null || photo.isEmpty) return null;
+  if (photo.startsWith('http://') || photo.startsWith('https://')) {
+    return NetworkImage(photo);
+  }
+  if (photo.startsWith('assets/')) {
+    return AssetImage(photo);
+  }
+  return null;
+}
+
+class _ClientDashboardSkeleton extends StatefulWidget {
+  const _ClientDashboardSkeleton();
+
+  @override
+  State<_ClientDashboardSkeleton> createState() =>
+      _ClientDashboardSkeletonState();
+}
+
+class _ClientDashboardSkeletonState extends State<_ClientDashboardSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: _SkeletonBox(
+          animation: _controller,
+          width: 120,
+          height: 20,
+          radius: 8,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: _SkeletonBox(
+              animation: _controller,
+              width: 28,
+              height: 28,
+              radius: 14,
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: _SkeletonBox(
+                      animation: _controller,
+                      width: 78,
+                      height: 14,
+                      radius: 6,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _SkeletonBox(
+                      animation: _controller,
+                      width: 78,
+                      height: 14,
+                      radius: 6,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _SkeletonBox(
+                      animation: _controller,
+                      width: 78,
+                      height: 14,
+                      radius: 6,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 14,
+                childAspectRatio: 0.72,
+              ),
+              itemCount: 6,
+              itemBuilder: (_, _) => Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: const Color(0xFFE0F2FE)),
+                ),
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _SkeletonBox(
+                        animation: _controller,
+                        width: double.infinity,
+                        height: double.infinity,
+                        radius: 18,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _SkeletonBox(
+                      animation: _controller,
+                      width: 110,
+                      height: 14,
+                      radius: 6,
+                    ),
+                    const SizedBox(height: 6),
+                    _SkeletonBox(
+                      animation: _controller,
+                      width: 75,
+                      height: 11,
+                      radius: 5,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SkeletonBox extends StatelessWidget {
+  const _SkeletonBox({
+    required this.animation,
+    required this.width,
+    required this.height,
+    required this.radius,
+  });
+
+  final Animation<double> animation;
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (_, _) {
+        final color = Color.lerp(
+          const Color(0xFFE0F2FE),
+          const Color(0xFFF0F9FF),
+          animation.value,
+        );
+        return Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+        );
+      },
     );
   }
 }

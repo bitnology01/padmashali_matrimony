@@ -146,10 +146,10 @@ class _SplashScreenState extends State<SplashScreen>
                     opacity: _fadeAnimation,
                     child: SlideTransition(
                       position: _slideAnimation,
-                      child: const Column(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          const Text(
                             'Padmashali Matrimony',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -159,15 +159,21 @@ class _SplashScreenState extends State<SplashScreen>
                               letterSpacing: 0.3,
                             ),
                           ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Made with Bitnology Solutions',
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Made with',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 13.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
+                          ),
+                          const SizedBox(height: 6),
+                          Image.asset(
+                            'assets/images/bitnology_logo.png',
+                            height: 36,
+                            fit: BoxFit.contain,
                           ),
                         ],
                       ),

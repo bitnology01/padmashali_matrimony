@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../models/user_role.dart';
+import '../services/api_client.dart';
+import '../services/client_store.dart';
 import 'login_screen.dart';
+import 'main_shell_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -15,6 +19,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final AnimationController _controller;
   late final Animation<double> _brandFade;
   late final Animation<Offset> _brandSlide;
+  late final Future<UserRole?> _sessionCheck;
 
   static const List<_HeartSpec> _hearts = [
     _HeartSpec(leftFactor: 0.12, topFactor: 0.14, size: 11, phase: 0.0),
@@ -49,17 +54,36 @@ class _SplashScreenState extends State<SplashScreen>
       end: Offset.zero,
     ).animate(brandCurve);
 
+    _sessionCheck = ClientApiClient.instance
+        .tryRefreshSession()
+        .timeout(const Duration(seconds: 4), onTimeout: () => null);
+
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => const LoginScreen(),
-          ),
-        );
+        _navigateNext();
       }
     });
 
     _controller.forward();
+  }
+
+  Future<void> _navigateNext() async {
+    final role = await _sessionCheck;
+    if (!mounted) return;
+    if (role != null) {
+      ClientStore.instance.loadAll(role);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => MainShellScreen(role: role),
+        ),
+      );
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => const LoginScreen(),
+        ),
+      );
+    }
   }
 
   @override
@@ -167,10 +191,10 @@ class _SplashScreenState extends State<SplashScreen>
                     opacity: _brandFade,
                     child: SlideTransition(
                       position: _brandSlide,
-                      child: const Column(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          const Text(
                             'Padmashali Matrimony',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -179,15 +203,23 @@ class _SplashScreenState extends State<SplashScreen>
                               color: Color(0xFF0F172A),
                             ),
                           ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Made with Bitnology Solutions',
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Made with',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w500,
                               color: Color(0xFF475569),
                             ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Image(
+                            image: ExactAssetImage(
+                              'assets/images/bitnology_logo.png',
+                            ),
+                            height: 36,
+                            fit: BoxFit.contain,
                           ),
                         ],
                       ),

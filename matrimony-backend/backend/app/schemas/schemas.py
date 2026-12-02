@@ -29,7 +29,7 @@ class RefreshRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str = Field(..., min_length=4, max_length=128)
+    current_password: str | None = Field(default=None, min_length=4, max_length=128)
     new_password: str = Field(..., min_length=8, max_length=128)
 
 

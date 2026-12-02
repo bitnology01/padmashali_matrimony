@@ -78,6 +78,8 @@ class DashboardScreen extends StatelessWidget {
                   profile: bride,
                   viewerRole: UserRole.groom,
                   requestStatus: req.status,
+                  requestDate: req.requestDate,
+                  responseDate: req.responseDate,
                   onRespond: (decision) => onRespondRequest(req.id, decision),
                 ),
               ),
@@ -109,6 +111,8 @@ class DashboardScreen extends StatelessWidget {
                   profile: bride,
                   viewerRole: UserRole.groom,
                   requestStatus: req.status,
+                  requestDate: req.requestDate,
+                  responseDate: req.responseDate,
                   onRespond: (decision) => onRespondRequest(req.id, decision),
                 ),
               ),
@@ -146,12 +150,21 @@ class _BrideDashboardTabs extends StatelessWidget {
         .toList();
 
     void openGroomDetail(ProfileModel groom) {
+      MatchRequestModel? matchReq;
+      for (final r in requests) {
+        if (r.profile.profileCode == groom.profileCode) {
+          matchReq = r;
+          break;
+        }
+      }
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ProfileDetailScreen(
             profile: groom,
             viewerRole: UserRole.bride,
-            requestStatus: statusLookup(groom.profileCode),
+            requestStatus: matchReq?.status ?? statusLookup(groom.profileCode),
+            requestDate: matchReq?.requestDate,
+            responseDate: matchReq?.responseDate,
             onSendRequest: () => onSendRequest(groom),
           ),
         ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/api_client.dart';
+import '../services/client_store.dart';
 import 'change_password_screen.dart';
 import 'login_screen.dart';
 
@@ -14,6 +16,20 @@ class InfoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = ClientStore.instance;
+    final companyName = store.companyName.isNotEmpty
+        ? store.companyName
+        : 'Padmashali Matrimony';
+    final companyAbout = store.companyAbout.isNotEmpty
+        ? store.companyAbout
+        : 'A community-focused matchmaking platform built for Padmashali families. '
+            'All accounts are verified and created by the Admin to ensure privacy and trust.';
+    final companyPhone =
+        store.companyPhone.isNotEmpty ? store.companyPhone : '+91 98000 12345';
+    final companyEmail = store.companyEmail.isNotEmpty
+        ? store.companyEmail
+        : 'support@padmashalimatrimony.in';
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       children: [
@@ -43,21 +59,21 @@ class InfoScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Padmashali Matrimony',
-                          style: TextStyle(
+                          companyName,
+                          style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
                         ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Version 1.0.0 (UI Demo)',
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Version 1.0.0',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: Color(0xFF475569),
@@ -69,27 +85,26 @@ class InfoScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
-                'A community-focused matchmaking platform built for Padmashali families. '
-                'All accounts are verified and created by the Admin to ensure privacy and trust.',
-                style: TextStyle(
+              Text(
+                companyAbout,
+                style: const TextStyle(
                   fontSize: 13.5,
                   color: Color(0xFF334155),
                   height: 1.45,
                 ),
               ),
               const SizedBox(height: 18),
-              const Row(
+              Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.phone_outlined,
                     size: 18,
                     color: Color(0xFF0C4A6E),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Text(
-                    '+91 98000 12345',
-                    style: TextStyle(
+                    companyPhone,
+                    style: const TextStyle(
                       fontSize: 13.5,
                       color: Color(0xFF0F172A),
                       fontWeight: FontWeight.w500,
@@ -98,18 +113,18 @@ class InfoScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              const Row(
+              Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.mail_outline,
                     size: 18,
                     color: Color(0xFF0C4A6E),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'support@padmashalimatrimony.in',
-                      style: TextStyle(
+                      companyEmail,
+                      style: const TextStyle(
                         fontSize: 13.5,
                         color: Color(0xFF0F172A),
                         fontWeight: FontWeight.w500,
@@ -177,7 +192,10 @@ class InfoScreen extends StatelessWidget {
 
         // Logout / Switch Role Button Card
         InkWell(
-          onTap: () {
+          onTap: () async {
+            await ClientApiClient.instance.logout();
+            ClientStore.instance.clearAll();
+            if (!context.mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute<void>(
                 builder: (_) => const LoginScreen(),

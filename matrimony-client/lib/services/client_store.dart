@@ -1,0 +1,497 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../models/user_role.dart';
+import 'api_client.dart';
+
+class ClientStore extends ChangeNotifier {
+  ClientStore._internal();
+
+  static final ClientStore instance = ClientStore._internal();
+
+  final ClientApiClient _api = ClientApiClient.instance;
+
+  bool isLoading = false;
+  String? lastError;
+
+  UserRole? role;
+  ProfileModel? currentUser;
+  List<ProfileModel> grooms = [];
+  List<MatchRequestModel> requests = [];
+  List<PaymentModel> payments = [];
+  List<NotificationModel> notifications = [];
+
+  String subscriptionStatus = 'ACTIVE';
+  String subscriptionStart = '';
+  String subscriptionExpiry = '';
+  int subscriptionDaysRemaining = 0;
+
+  String companyName = 'Padmashali Matrimony';
+  String companyPhone = '';
+  String companyEmail = '';
+  String companyAbout = '';
+
+  void clearAll() {
+    role = null;
+    currentUser = null;
+    grooms = [];
+    requests = [];
+    payments = [];
+    notifications = [];
+    subscriptionStatus = 'ACTIVE';
+    subscriptionStart = '';
+    subscriptionExpiry = '';
+    subscriptionDaysRemaining = 0;
+    lastError = null;
+    notifyListeners();
+  }
+
+  Future<void> loadAll(UserRole userRole) async {
+    role = userRole;
+    isLoading = true;
+    lastError = null;
+    notifyListeners();
+
+    try {
+      final futures = <Future<dynamic>>[
+        _api.get('/api/profiles/me'),
+        _api.get('/api/subscriptions/me'),
+        _api.get('/api/payments/my-payments'),
+        _api.get('/api/notifications', query: {'limit': 50}),
+        _api.get('/api/company-details'),
+      ];
+
+      if (userRole == UserRole.bride) {
+        futures.add(_api.get('/api/bride/grooms', query: {'limit': 50}));
+        futures.add(_api.get('/api/requests/my-requests'));
+      } else {
+        futures.add(_api.get('/api/groom/assigned-brides'));
+      }
+
+      final results = await Future.wait(futures);
+
+      currentUser = profileFromJson(
+        (results[0] as Map).cast<String, dynamic>(),
+      );
+
+      // Subscriptions
+      final subsRaw = (results[1] as List?) ?? const [];
+      final subById = <int, Map<String, dynamic>>{};
+      for (final s in subsRaw) {
+        final m = (s as Map).cast<String, dynamic>();
+        final id = (m['id'] as num?)?.toInt();
+        if (id != null) subById[id] = m;
+      }
+      if (subsRaw.isNotEmpty) {
+        final latest = (subsRaw.first as Map).cast<String, dynamic>();
+        subscriptionStatus =
+            (latest['subscription_status'] ?? 'ACTIVE').toString();
+        final startDt = DateTime.tryParse('${latest['start_date']}');
+        final expDt = DateTime.tryParse('${latest['expiry_date']}');
+        subscriptionStart = startDt != null ? _formatDate(startDt) : '';
+        subscriptionExpiry = expDt != null ? _formatDate(expDt) : '';
+        if (expDt != null) {
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day);
+          subscriptionDaysRemaining =
+              DateTime(expDt.year, expDt.month, expDt.day)
+                  .difference(today)
+                  .inDays;
+        }
+      }
+
+      // Payments
+      final payRaw = (results[2] as List?) ?? const [];
+      payments = payRaw.map((item) {
+        final m = (item as Map).cast<String, dynamic>();
+        final idInt = (m['id'] as num?)?.toInt() ?? 0;
+        final payDt =
+            DateTime.tryParse('${m['payment_date']}') ?? DateTime.now();
+        final subId = (m['subscription_id'] as num?)?.toInt();
+        final sub = subId != null ? subById[subId] : null;
+        final subStartDt = sub != null
+            ? (DateTime.tryParse('${sub['start_date']}') ?? payDt)
+            : payDt;
+        final subExpDt = sub != null
+            ? (DateTime.tryParse('${sub['expiry_date']}') ?? payDt)
+            : payDt;
+        final dateTag =
+            '${payDt.year}${payDt.month.toString().padLeft(2, '0')}${payDt.day.toString().padLeft(2, '0')}';
+
+        return PaymentModel(
+          backendId: idInt,
+          receiptNumber: 'RCPT-$dateTag-${idInt.toString().padLeft(5, '0')}',
+          amount: '₹${m['amount'] ?? 0}',
+          paymentDate: _formatDate(payDt),
+          paymentMode: (m['payment_mode'] ?? 'Cash').toString(),
+          transactionRef: (m['transaction_reference'] ?? '—').toString(),
+          status: (m['payment_status'] ?? 'Paid').toString(),
+          periodStart: _formatDate(subStartDt),
+          periodExpiry: _formatDate(subExpDt),
+        );
+      }).toList();
+
+      // Notifications
+      final notifsRaw = (results[3] as List?) ?? const [];
+      notifications = notifsRaw.map((item) {
+        final m = (item as Map).cast<String, dynamic>();
+        final createdAt =
+            DateTime.tryParse('${m['created_at']}') ?? DateTime.now();
+        return NotificationModel(
+          id: m['id'].toString(),
+          title: (m['title'] ?? '').toString(),
+          message: (m['message'] ?? '').toString(),
+          timeAgo: _timeAgo(createdAt),
+          isRead: m['is_read'] == true,
+        );
+      }).toList();
+
+      // Company details
+      final comp = (results[4] as Map).cast<String, dynamic>();
+      companyName =
+          (comp['company_name'] ?? 'Padmashali Matrimony').toString();
+      companyEmail = (comp['contact_email'] ?? '').toString();
+      companyPhone = (comp['contact_phone'] ?? '').toString();
+      companyAbout = (comp['about_text'] ?? '').toString();
+
+      // Role-specific data
+      if (userRole == UserRole.bride) {
+        final groomsRaw = (results[5] as List?) ?? const [];
+        grooms = groomsRaw
+            .map((e) => profileFromJson((e as Map).cast<String, dynamic>()))
+            .toList();
+
+        final groomById = <int, ProfileModel>{};
+        for (final g in grooms) {
+          if (g.backendId != null) groomById[g.backendId!] = g;
+        }
+
+        final reqsRaw = (results[6] as List?) ?? const [];
+        final builtReqs = <MatchRequestModel>[];
+        for (final item in reqsRaw) {
+          final m = (item as Map).cast<String, dynamic>();
+          final groomId = (m['groom_profile_id'] as num?)?.toInt();
+          var target = groomId != null ? groomById[groomId] : null;
+          if (target == null && groomId != null) {
+            try {
+              final detail = await _api.get('/api/bride/grooms/$groomId');
+              target =
+                  profileFromJson((detail as Map).cast<String, dynamic>());
+            } catch (_) {}
+          }
+          if (target != null) {
+            builtReqs.add(_requestFromJson(m, target));
+          }
+        }
+        requests = builtReqs;
+      } else {
+        final reqsRaw = (results[5] as List?) ?? const [];
+        final builtReqs = <MatchRequestModel>[];
+        for (final item in reqsRaw) {
+          final m = (item as Map).cast<String, dynamic>();
+          final brideId = (m['bride_profile_id'] as num?)?.toInt();
+          if (brideId == null) continue;
+          try {
+            final detail =
+                await _api.get('/api/groom/assigned-brides/$brideId');
+            final brideProfile =
+                profileFromJson((detail as Map).cast<String, dynamic>());
+            builtReqs.add(_requestFromJson(m, brideProfile));
+          } catch (_) {}
+        }
+        requests = builtReqs;
+      }
+    } catch (e) {
+      lastError = e.toString();
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> sendMatchRequest(ProfileModel groom) async {
+    if (groom.backendId == null) {
+      throw const ApiException('Missing groom profile ID');
+    }
+    await _api.post('/api/requests', body: {
+      'groom_profile_id': groom.backendId,
+    });
+    if (role != null) await loadAll(role!);
+  }
+
+  Future<void> respondToRequest(String requestId, RequestStatus status) async {
+    final action = status == RequestStatus.accepted ? 'ACCEPT' : 'REJECT';
+    await _api.patch('/api/requests/$requestId/respond', body: {
+      'action': action,
+    });
+    if (role != null) await loadAll(role!);
+  }
+
+  Future<void> updateMyProfile(ProfileModel updated) async {
+    final body = <String, dynamic>{
+      'current_location': updated.currentLocation.trim().isEmpty
+          ? null
+          : updated.currentLocation.trim(),
+      'education':
+          updated.education.trim().isEmpty ? null : updated.education.trim(),
+      'occupation':
+          updated.occupation.trim().isEmpty ? null : updated.occupation.trim(),
+      'employer_or_business':
+          updated.employer.trim().isEmpty ? null : updated.employer.trim(),
+      'work_location': updated.workLocation.trim().isEmpty
+          ? null
+          : updated.workLocation.trim(),
+      'income': _parseIncome(updated.annualIncome),
+      'about_me':
+          updated.aboutMe.trim().isEmpty ? null : updated.aboutMe.trim(),
+      'hobbies':
+          updated.hobbies.trim().isEmpty ? null : updated.hobbies.trim(),
+      'partner_preferences': {
+        'age_range': updated.partnerAgeRange.trim(),
+        'height_range': updated.partnerHeightRange.trim(),
+        'education': updated.partnerEducation.trim(),
+        'location': updated.partnerLocation.trim(),
+      },
+    };
+    final resp = await _api.patch('/api/profiles/me', body: body)
+        as Map<String, dynamic>;
+    currentUser = profileFromJson(resp);
+    notifyListeners();
+  }
+
+  Future<void> uploadPhoto(Uint8List bytes, String filename) async {
+    final profileId = currentUser?.backendId;
+    if (profileId == null) return;
+    await _api.uploadProfilePhoto(
+      profileId: profileId,
+      bytes: bytes,
+      filename: filename,
+    );
+    final resp = await _api.get('/api/profiles/me') as Map<String, dynamic>;
+    currentUser = profileFromJson(resp);
+    notifyListeners();
+  }
+
+  Future<void> deletePhoto(int index) async {
+    final u = currentUser;
+    if (u?.backendId == null || index < 0 || index >= u!.photoIds.length) {
+      return;
+    }
+    final imageId = u.photoIds[index];
+    if (imageId == null) return;
+    await _api.delete('/api/profiles/${u.backendId}/images/$imageId');
+    final resp = await _api.get('/api/profiles/me') as Map<String, dynamic>;
+    currentUser = profileFromJson(resp);
+    notifyListeners();
+  }
+
+  Future<void> setPrimaryPhoto(int index) async {
+    final u = currentUser;
+    if (u?.backendId == null || index < 0 || index >= u!.photoIds.length) {
+      return;
+    }
+    final imageId = u.photoIds[index];
+    if (imageId == null) return;
+    await _api.patch('/api/profiles/${u.backendId}/images/$imageId/primary');
+    final resp = await _api.get('/api/profiles/me') as Map<String, dynamic>;
+    currentUser = profileFromJson(resp);
+    notifyListeners();
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _api.patch('/api/notifications/$id/read');
+    notifications = notifications
+        .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
+        .toList();
+    notifyListeners();
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    for (final n in notifications.where((e) => !e.isRead)) {
+      try {
+        await _api.patch('/api/notifications/${n.id}/read');
+      } catch (_) {}
+    }
+    notifications = notifications.map((n) => n.copyWith(isRead: true)).toList();
+    notifyListeners();
+  }
+
+  MatchRequestModel _requestFromJson(
+    Map<String, dynamic> m,
+    ProfileModel target,
+  ) {
+    final statusStr = (m['status'] ?? 'PENDING').toString().toUpperCase();
+    final status = switch (statusStr) {
+      'ACCEPTED' => RequestStatus.accepted,
+      'REJECTED' => RequestStatus.rejected,
+      _ => RequestStatus.pending,
+    };
+    final reqDt = DateTime.tryParse('${m['request_date']}') ?? DateTime.now();
+    final respDt = m['response_date'] != null
+        ? DateTime.tryParse('${m['response_date']}')
+        : null;
+    return MatchRequestModel(
+      id: m['id'].toString(),
+      profile: target,
+      requestDate: _formatDate(reqDt),
+      status: status,
+      responseDate: respDt != null ? _formatDate(respDt) : null,
+    );
+  }
+
+  static ProfileModel profileFromJson(Map<String, dynamic> json) {
+    final genderStr = (json['gender'] ?? 'BRIDE').toString().toUpperCase();
+    final role = genderStr == 'GROOM' ? UserRole.groom : UserRole.bride;
+    final dobDt = DateTime.tryParse('${json['date_of_birth']}');
+    int age = 25;
+    if (dobDt != null) {
+      final now = DateTime.now();
+      age = now.year - dobDt.year;
+      if (now.month < dobDt.month ||
+          (now.month == dobDt.month && now.day < dobDt.day)) {
+        age--;
+      }
+    }
+
+    final family =
+        (json['family_details'] as Map?)?.cast<String, dynamic>() ?? {};
+    final prefs =
+        (json['partner_preferences'] as Map?)?.cast<String, dynamic>() ?? {};
+    final address = (json['address'] as Map?)?.cast<String, dynamic>() ?? {};
+    final horoscope =
+        (json['horoscope_details'] as Map?)?.cast<String, dynamic>() ?? {};
+    final lifestyle =
+        (json['lifestyle_details'] as Map?)?.cast<String, dynamic>() ?? {};
+
+    final imagesRaw = (json['images'] as List?) ?? const [];
+    final photoUrls = <String>[];
+    final photoIds = <int?>[];
+    int primaryIdx = 0;
+    for (int i = 0; i < imagesRaw.length; i++) {
+      final img = (imagesRaw[i] as Map).cast<String, dynamic>();
+      final url = (img['image_url'] ?? '').toString();
+      if (url.isNotEmpty) {
+        photoUrls.add(url);
+        photoIds.add((img['id'] as num?)?.toInt());
+        if (img['is_primary'] == true) primaryIdx = photoUrls.length - 1;
+      }
+    }
+
+    final heightCm = (json['height_cm'] as num?)?.toInt();
+    String heightStr = '';
+    if (heightCm != null && heightCm > 0) {
+      final totalInches = (heightCm / 2.54).round();
+      heightStr = "${totalInches ~/ 12}'${totalInches % 12}\"";
+    }
+
+    final incomeVal = double.tryParse('${json['income']}');
+    String incomeStr = '';
+    if (incomeVal != null && incomeVal > 0) {
+      if (incomeVal >= 100000) {
+        final lpa = incomeVal / 100000;
+        incomeStr =
+            '₹${lpa % 1 == 0 ? lpa.toStringAsFixed(0) : lpa.toStringAsFixed(1)} LPA';
+      } else {
+        incomeStr = '₹${incomeVal.toStringAsFixed(0)}';
+      }
+    }
+
+    return ProfileModel(
+      backendId: (json['id'] as num?)?.toInt(),
+      profileCode: (json['profile_code'] ?? '').toString(),
+      fullName: (json['full_name'] ?? '').toString(),
+      role: role,
+      age: age,
+      dob: dobDt != null ? _formatDate(dobDt) : '',
+      height: heightStr,
+      weight: json['weight_kg'] != null ? '${json['weight_kg']} kg' : '',
+      maritalStatus: (json['marital_status'] ?? '').toString(),
+      religion: (json['religion'] ?? '').toString(),
+      caste: (json['caste'] ?? '').toString(),
+      gotra: (json['gotra'] ?? '').toString(),
+      community: (json['community_details'] ?? '').toString(),
+      motherTongue: (json['mother_tongue'] ?? '').toString(),
+      knownLanguages: (json['known_languages'] ?? '').toString(),
+      timeOfBirth: (horoscope['time_of_birth'] ?? '').toString(),
+      placeOfBirth: (horoscope['place_of_birth'] ?? '').toString(),
+      rashi: (horoscope['rashi'] ?? '').toString(),
+      nakshatra: (horoscope['nakshatra'] ?? '').toString(),
+      pada: (horoscope['pada'] ?? '').toString(),
+      manglik: (horoscope['manglik'] ?? '').toString(),
+      grahaDetails: (horoscope['graha_details'] ?? '').toString(),
+      kundliImageUrl: (horoscope['kundli_image_url'] ?? '').toString(),
+      nativePlace: (json['native_place'] ?? '').toString(),
+      currentLocation:
+          (json['current_location'] ?? address['city'] ?? '').toString(),
+      phone: (json['contact_number'] ?? '').toString(),
+      whatsappNumber: (json['whatsapp_number'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      addressLine: (address['full_address'] ?? '').toString(),
+      city: (address['city'] ?? '').toString(),
+      state: (address['state'] ?? '').toString(),
+      country: (address['country'] ?? '').toString(),
+      education: (json['education'] ?? '').toString(),
+      institution: (json['institution'] ?? '').toString(),
+      occupation: (json['occupation'] ?? '').toString(),
+      employer: (json['employer_or_business'] ?? '').toString(),
+      workLocation: (json['work_location'] ?? '').toString(),
+      annualIncome: incomeStr,
+      fatherName: (family['father'] ?? '').toString(),
+      fatherOccupation: (family['father_age'] ?? '').toString(),
+      motherName: (family['mother'] ?? '').toString(),
+      motherOccupation: (family['mother_age'] ?? '').toString(),
+      brothers: (family['brothers'] ?? '').toString(),
+      brotherDetails: (family['brother_details'] ?? '').toString(),
+      sisters: (family['sisters'] ?? '').toString(),
+      sisterDetails: (family['sister_details'] ?? '').toString(),
+      familyType: (family['family_type_and_location'] ?? '').toString(),
+      familyLocation: (family['family_notes'] ?? '').toString(),
+      diet: (lifestyle['diet'] ?? '').toString(),
+      smoking: (lifestyle['smoking'] ?? '').toString(),
+      drinking: (lifestyle['drinking'] ?? '').toString(),
+      willingToRelocate: (lifestyle['willing_to_relocate'] ?? '').toString(),
+      partnerAgeRange: (prefs['age_range'] ?? '').toString(),
+      partnerHeightRange: (prefs['height_range'] ?? '').toString(),
+      partnerEducation: (prefs['education'] ?? '').toString(),
+      partnerLocation: (prefs['location'] ?? '').toString(),
+      aboutMe: (json['about_me'] ?? '').toString(),
+      hobbies: (json['hobbies'] ?? '').toString(),
+      avatarColor: role == UserRole.bride
+          ? const Color(0xFF0EA5E9)
+          : const Color(0xFF0284C7),
+      photos: photoUrls,
+      photoIds: photoIds,
+      primaryPhotoIndex: primaryIdx,
+    );
+  }
+
+  static double? _parseIncome(String incomeStr) {
+    final cleaned = incomeStr.replaceAll(',', '').trim();
+    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(cleaned);
+    if (match == null) return null;
+    final val = double.tryParse(match.group(1) ?? '');
+    if (val == null) return null;
+    if (cleaned.toLowerCase().contains('lpa') ||
+        cleaned.toLowerCase().contains('lakh')) {
+      return val * 100000;
+    }
+    return val;
+  }
+
+  static String _formatDate(DateTime dt) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  static String _timeAgo(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inDays < 1) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+}

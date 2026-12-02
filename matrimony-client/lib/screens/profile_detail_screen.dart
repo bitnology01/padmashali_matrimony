@@ -8,6 +8,8 @@ class ProfileDetailScreen extends StatefulWidget {
     required this.profile,
     required this.viewerRole,
     this.requestStatus,
+    this.requestDate,
+    this.responseDate,
     this.onSendRequest,
     this.onRespond,
   });
@@ -15,6 +17,8 @@ class ProfileDetailScreen extends StatefulWidget {
   final ProfileModel profile;
   final UserRole viewerRole;
   final RequestStatus? requestStatus;
+  final String? requestDate;
+  final String? responseDate;
   final VoidCallback? onSendRequest;
   final void Function(RequestStatus status)? onRespond;
 
@@ -25,12 +29,16 @@ class ProfileDetailScreen extends StatefulWidget {
 class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   late int _currentPhotoIndex;
   late RequestStatus? _status;
+  String? _requestDate;
+  String? _responseDate;
 
   @override
   void initState() {
     super.initState();
     _currentPhotoIndex = widget.profile.primaryPhotoIndex;
     _status = widget.requestStatus;
+    _requestDate = widget.requestDate;
+    _responseDate = widget.responseDate;
   }
 
   void _confirmSendRequest() {
@@ -51,6 +59,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               Navigator.pop(ctx);
               setState(() {
                 _status = RequestStatus.pending;
+                _requestDate = 'Just now';
+                _responseDate = null;
               });
               widget.onSendRequest?.call();
               ScaffoldMessenger.of(context).showSnackBar(
@@ -90,6 +100,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               Navigator.pop(ctx);
               setState(() {
                 _status = decision;
+                _responseDate = 'Just now';
               });
               widget.onRespond?.call(decision);
               ScaffoldMessenger.of(context).showSnackBar(
@@ -110,7 +121,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final p = widget.profile;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -154,6 +164,16 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   fit: StackFit.expand,
                   children: [
                     if (p.photos.isNotEmpty &&
+                        (p.photos[_currentPhotoIndex % p.photos.length]
+                                .startsWith('http://') ||
+                            p.photos[_currentPhotoIndex % p.photos.length]
+                                .startsWith('https://')))
+                      Image.network(
+                        p.photos[_currentPhotoIndex % p.photos.length],
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                      )
+                    else if (p.photos.isNotEmpty &&
                         p.photos[_currentPhotoIndex % p.photos.length]
                             .startsWith('assets/'))
                       Image.asset(
@@ -249,88 +269,90 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-
-          // Screenshot Protection Notice (PRD 7.4)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.verified_user_outlined,
-                  size: 18,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Privacy protected view • For matchmaking review only',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 16),
 
+          if (_status != null) ...[
+            _ConnectionStatusCard(
+              status: _status!,
+              requestDate: _requestDate,
+              responseDate: _responseDate,
+            ),
+            const SizedBox(height: 12),
+          ],
+
           _SectionCard(
-            title: 'Personal Details',
+            title: '1. Basic Details',
             icon: Icons.person_outline,
             rows: [
-              ('Full Name', p.fullName),
-              ('Age / DOB', '${p.age} yrs (${p.dob})'),
-              ('Height', p.height),
-              ('Marital Status', p.maritalStatus),
-              ('Community', p.community),
-              ('Mother Tongue', p.motherTongue),
-              ('Native Place', p.nativePlace),
-              ('Current Location', p.currentLocation),
+              ('Name', _displayVal(p.fullName)),
+              ('Gender', p.role == UserRole.bride ? 'Bride' : 'Groom'),
+              ('Date of Birth', p.dob.isNotEmpty ? '${p.dob} (${p.age} yrs)' : '${p.age} yrs'),
+              ('Height', _displayVal(p.height)),
+              ('Weight', _displayVal(p.weight)),
+              ('Marital Status', _displayVal(p.maritalStatus)),
+              ('Mother Tongue', _displayVal(p.motherTongue)),
+              ('Known Languages', _displayVal(p.knownLanguages)),
             ],
           ),
           _SectionCard(
-            title: 'Education & Occupation',
+            title: '2. Community',
+            icon: Icons.groups_outlined,
+            rows: [
+              ('Religion', _displayVal(p.religion)),
+              ('Caste', _displayVal(p.caste)),
+              ('Gotra', _displayVal(p.gotra)),
+            ],
+          ),
+          _SectionCard(
+            title: '3. Horoscope',
+            icon: Icons.auto_awesome_outlined,
+            rows: [
+              ('Time of Birth', _displayVal(p.timeOfBirth)),
+              ('Place of Birth', _displayVal(p.placeOfBirth)),
+              ('Rashi', _displayVal(p.rashi)),
+              ('Nakshatra', _displayVal(p.nakshatra)),
+              ('Pada', _displayVal(p.pada)),
+              ('Manglik', _displayVal(p.manglik)),
+              ('Graha Details', _displayVal(p.grahaDetails)),
+            ],
+          ),
+          _SectionCard(
+            title: '4. Education & Career',
             icon: Icons.work_outline,
             rows: [
-              ('Qualification', p.education),
-              ('Institution', p.institution),
-              ('Occupation', p.occupation),
-              ('Employer', p.employer),
-              ('Work Location', p.workLocation),
-              ('Annual Income', p.annualIncome),
+              ('Qualification', _displayVal(p.education)),
+              ('Occupation', _displayVal(p.occupation)),
+              ('Company', _displayVal(p.employer)),
+              ('Annual Income', _displayVal(p.annualIncome)),
             ],
           ),
           _SectionCard(
-            title: 'Family Details',
+            title: '5. Family',
             icon: Icons.family_restroom_outlined,
             rows: [
-              ('Father', '${p.fatherName} (${p.fatherOccupation})'),
-              ('Mother', '${p.motherName} (${p.motherOccupation})'),
-              ('Brothers', p.brothers),
-              ('Sisters', p.sisters),
-              ('Family Type', p.familyType),
-              ('Family Location', p.familyLocation),
+              ('Father', _displayVal(p.fatherName)),
+              ("Father's Age", _displayVal(p.fatherOccupation)),
+              ('Mother', _displayVal(p.motherName)),
+              ("Mother's Age", _displayVal(p.motherOccupation)),
+              ('Brothers', _displayVal(p.brothers)),
+              ('Brother Details', _displayVal(p.brotherDetails)),
+              ('Sisters', _displayVal(p.sisters)),
+              ('Sister Details', _displayVal(p.sisterDetails)),
+              ('Native Place', _displayVal(p.nativePlace)),
             ],
           ),
           _SectionCard(
-            title: 'Partner Preferences',
-            icon: Icons.favorite_border,
+            title: '6. Lifestyle & Location',
+            icon: Icons.location_on_outlined,
             rows: [
-              ('Age Range', p.partnerAgeRange),
-              ('Height Range', p.partnerHeightRange),
-              ('Education', p.partnerEducation),
-              ('Preferred Location', p.partnerLocation),
-            ],
-          ),
-          _SectionCard(
-            title: 'About & Hobbies',
-            icon: Icons.notes_outlined,
-            rows: [
-              ('About Me', p.aboutMe),
-              ('Hobbies', p.hobbies),
+              ('Diet', _displayVal(p.diet)),
+              ('Smoking', _displayVal(p.smoking)),
+              ('Drinking', _displayVal(p.drinking)),
+              ('Hobbies', _displayVal(p.hobbies)),
+              ('City', _displayVal(p.city.isNotEmpty ? p.city : p.currentLocation)),
+              ('State', _displayVal(p.state)),
+              ('Country', _displayVal(p.country)),
+              ('Willing to Relocate', _displayVal(p.willingToRelocate)),
             ],
           ),
           const SizedBox(height: 24),
@@ -398,6 +420,201 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     }
 
     return null;
+  }
+}
+
+String _displayVal(String value) {
+  final t = value.trim();
+  return t.isEmpty ? '—' : t;
+}
+
+class _ConnectionStatusCard extends StatelessWidget {
+  const _ConnectionStatusCard({
+    required this.status,
+    this.requestDate,
+    this.responseDate,
+  });
+
+  final RequestStatus status;
+  final String? requestDate;
+  final String? responseDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final isAccepted = status == RequestStatus.accepted;
+    final isRejected = status == RequestStatus.rejected;
+
+    const successColor = Color(0xFF16A34A);
+    const dangerColor = Color(0xFFDC2626);
+    const mutedColor = Color(0xFF64748B);
+    const borderColor = Color(0xFFCBD5E1);
+
+    final Color lineColor = isAccepted
+        ? successColor
+        : isRejected
+            ? dangerColor
+            : borderColor;
+
+    final Color stage2Color = isAccepted
+        ? successColor
+        : isRejected
+            ? dangerColor
+            : mutedColor;
+
+    final String stage2Label = isAccepted
+        ? 'Groom Accepted'
+        : isRejected
+            ? 'Groom Rejected'
+            : 'Pending';
+
+    final String stage2Sub =
+        responseDate != null && responseDate!.trim().isNotEmpty
+            ? responseDate!
+            : (isAccepted || isRejected ? 'Responded' : 'Awaiting response');
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.timeline_rounded, size: 18, color: Color(0xFF0284C7)),
+                SizedBox(width: 8),
+                Text(
+                  'Connection Status',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 18),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      color: successColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 15,
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      height: 3,
+                      color: lineColor,
+                    ),
+                  ),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: isAccepted
+                          ? successColor
+                          : isRejected
+                              ? dangerColor
+                              : Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isAccepted
+                            ? successColor
+                            : isRejected
+                                ? dangerColor
+                                : mutedColor.withValues(alpha: 0.45),
+                        width: 2,
+                      ),
+                    ),
+                    child: isAccepted
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 15,
+                          )
+                        : isRejected
+                            ? const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 15,
+                              )
+                            : null,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Request Sent (Bride)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: successColor,
+                        ),
+                      ),
+                      Text(
+                        requestDate != null && requestDate!.trim().isNotEmpty
+                            ? requestDate!
+                            : 'Sent',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: mutedColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        stage2Label,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: stage2Color,
+                        ),
+                      ),
+                      Text(
+                        stage2Sub,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: mutedColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -526,9 +743,12 @@ class _ProfileFullViewPhotoPageState extends State<_ProfileFullViewPhotoPage> {
             child: InteractiveViewer(
               minScale: 1,
               maxScale: 4,
-              child: photos[index].startsWith('assets/')
-                  ? Image.asset(photos[index], fit: BoxFit.contain)
-                  : Padding(
+              child: (photos[index].startsWith('http://') ||
+                      photos[index].startsWith('https://'))
+                  ? Image.network(photos[index], fit: BoxFit.contain)
+                  : photos[index].startsWith('assets/')
+                      ? Image.asset(photos[index], fit: BoxFit.contain)
+                      : Padding(
                       padding: const EdgeInsets.all(20),
                       child: AspectRatio(
                         aspectRatio: 3 / 4,

@@ -1,7 +1,9 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../data/demo_data.dart';
 import '../models/user_role.dart';
+import '../services/api_client.dart';
+import '../services/client_store.dart';
 
 class PaymentScreen extends StatelessWidget {
   const PaymentScreen({
@@ -45,15 +47,41 @@ class PaymentScreen extends StatelessWidget {
             child: const Text('Close'),
           ),
           FilledButton.icon(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Downloaded ${payment.receiptNumber}.pdf (Demo)',
-                  ),
-                ),
-              );
+              if (payment.backendId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Receipt PDF not available.')),
+                );
+                return;
+              }
+              try {
+                final bytes = await ClientApiClient.instance.downloadReceiptPdf(
+                  payment.backendId!,
+                );
+                final savedPath = await FilePicker.saveFile(
+                  dialogTitle: 'Save Receipt PDF',
+                  fileName: '${payment.receiptNumber}.pdf',
+                  bytes: bytes,
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        savedPath != null
+                            ? 'Saved receipt to $savedPath'
+                            : 'Downloaded ${payment.receiptNumber}.pdf (${bytes.length} bytes)',
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to download PDF: $e')),
+                  );
+                }
+              }
             },
             icon: const Icon(Icons.download_rounded, size: 18),
             label: const Text('Download PDF'),
@@ -65,6 +93,17 @@ class PaymentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = ClientStore.instance;
+    final payments = store.payments;
+    final statusUpper = store.subscriptionStatus.toUpperCase();
+    final isActive = statusUpper == 'ACTIVE';
+    final statusLabel = isActive
+        ? 'Active'
+        : (statusUpper.isEmpty ? 'Inactive' : statusUpper);
+    final progressValue = isActive
+        ? (1.0 - (store.subscriptionDaysRemaining / 180.0)).clamp(0.05, 1.0)
+        : 0.0;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       children: [
@@ -109,12 +148,14 @@ class PaymentScreen extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF5CB85C),
+                      color: isActive
+                          ? const Color(0xFF5CB85C)
+                          : const Color(0xFFEF4444),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Text(
-                      'Active',
-                      style: TextStyle(
+                    child: Text(
+                      statusLabel,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -124,9 +165,11 @@ class PaymentScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Membership plan',
-                style: TextStyle(
+              Text(
+                store.subscriptionDaysRemaining > 0
+                    ? '${store.subscriptionDaysRemaining} days remaining'
+                    : 'Membership plan',
+                style: const TextStyle(
                   fontSize: 13,
                   color: Color(0xFF475569),
                 ),
@@ -134,27 +177,33 @@ class PaymentScreen extends StatelessWidget {
               const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: const LinearProgressIndicator(
-                  value: 0.18,
+                child: LinearProgressIndicator(
+                  value: progressValue,
                   minHeight: 6,
                   backgroundColor: Colors.white,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0C4A6E)),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFF0C4A6E),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '01 Nov 2026',
-                    style: TextStyle(
+                    store.subscriptionStart.isNotEmpty
+                        ? store.subscriptionStart
+                        : '—',
+                    style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF475569),
                     ),
                   ),
                   Text(
-                    '30 Apr 2027',
-                    style: TextStyle(
+                    store.subscriptionExpiry.isNotEmpty
+                        ? store.subscriptionExpiry
+                        : '—',
+                    style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF475569),
                     ),
@@ -176,8 +225,17 @@ class PaymentScreen extends StatelessWidget {
         ),
         const SizedBox(height: 6),
 
-        ...List.generate(DemoData.demoPayments.length, (index) {
-          final payment = DemoData.demoPayments[index];
+        if (payments.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Text(
+              'No payments recorded yet.',
+              style: TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
+            ),
+          )
+        else
+          ...List.generate(payments.length, (index) {
+            final payment = payments[index];
           return Column(
             children: [
               Padding(

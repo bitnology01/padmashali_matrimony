@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/api_client.dart';
+import '../services/client_store.dart';
+import 'change_password_screen.dart';
 import 'main_shell_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -11,9 +14,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _usernameController = TextEditingController(text: 'ananya.brd1001');
-  final _passwordController = TextEditingController(text: 'demo1234');
-  UserRole _selectedRole = UserRole.bride;
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+  bool _obscurePassword = true;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -22,20 +27,116 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _onRoleChanged(UserRole role) {
+  Future<void> _handleLogin() async {
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    if (username.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please enter both username and password.';
+      });
+      return;
+    }
+
     setState(() {
-      _selectedRole = role;
-      _usernameController.text =
-          role == UserRole.bride ? 'ananya.brd1001' : 'rohan.grm1001';
+      _isLoading = true;
+      _errorMessage = null;
     });
+
+    try {
+      final res = await ClientApiClient.instance.login(
+        username: username,
+        password: password,
+      );
+      final roleStr = (res['role'] as String? ?? '').toUpperCase();
+      if (roleStr != 'BRIDE' && roleStr != 'GROOM') {
+        await ClientApiClient.instance.logout();
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              'This app is for Bride and Groom accounts only.';
+        });
+        return;
+      }
+
+      final role = roleStr == 'GROOM' ? UserRole.groom : UserRole.bride;
+      final mustChangePassword = res['must_change_password'] == true;
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      if (mustChangePassword) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ChangePasswordScreen(
+              isFirstLogin: true,
+              role: role,
+            ),
+          ),
+        );
+      } else {
+        ClientStore.instance.loadAll(role);
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => MainShellScreen(role: role),
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage =
+            'Unable to reach server. Check your network or server URL.';
+      });
+    }
   }
 
-  void _handleLogin() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => MainShellScreen(role: _selectedRole),
+  Future<void> _showServerSettingsDialog() async {
+    final controller =
+        TextEditingController(text: ClientApiClient.instance.baseUrl);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Server URL'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Backend Base URL',
+            hintText: 'http://127.0.0.1:8000',
+          ),
+          keyboardType: TextInputType.url,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
+    if (saved == true && controller.text.trim().isNotEmpty) {
+      await ClientApiClient.instance.setBaseUrl(controller.text.trim());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Server URL updated to ${ClientApiClient.instance.baseUrl}',
+            ),
+          ),
+        );
+      }
+    }
+    controller.dispose();
   }
 
   @override
@@ -116,34 +217,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Bride / Groom Segmented Toggle
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF8FF),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: _RoleTab(
-                                    label: 'Bride',
-                                    selected: _selectedRole == UserRole.bride,
-                                    onTap: () => _onRoleChanged(UserRole.bride),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _RoleTab(
-                                    label: 'Groom',
-                                    selected: _selectedRole == UserRole.groom,
-                                    onTap: () => _onRoleChanged(UserRole.groom),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
                           // Username
                           TextField(
                             controller: _usernameController,
@@ -175,11 +248,23 @@ class _LoginScreenState extends State<LoginScreen> {
                           // Password
                           TextField(
                             controller: _passwordController,
-                            obscureText: true,
+                            obscureText: _obscurePassword,
+                            onSubmitted: (_) => _isLoading ? null : _handleLogin(),
                             decoration: InputDecoration(
                               hintText: 'Password',
                               filled: true,
                               fillColor: const Color(0xFFF8FCFF),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: const Color(0xFF64748B),
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 14,
@@ -199,11 +284,35 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
+                          if (_errorMessage != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFFECACA),
+                                ),
+                              ),
+                              child: Text(
+                                _errorMessage!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFFB91C1C),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 18),
 
                           // Continue Button
                           FilledButton(
-                            onPressed: _handleLogin,
+                            onPressed: _isLoading ? null : _handleLogin,
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFF0284C7),
                               foregroundColor: Colors.white,
@@ -212,18 +321,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            child: const Text(
-                              'Continue',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Continue',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 24),
                     const Text(
                       'Need access? Contact support.',
                       style: TextStyle(
@@ -231,57 +349,23 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Color(0xFF64748B),
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      onPressed: _showServerSettingsDialog,
+                      icon: const Icon(Icons.dns_outlined, size: 16),
+                      label: const Text('Server Settings'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF0284C7),
+                        textStyle: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoleTab extends StatelessWidget {
-  const _RoleTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.10),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: selected
-                ? const Color(0xFF0284C7)
-                : const Color(0xFF475569),
           ),
         ),
       ),

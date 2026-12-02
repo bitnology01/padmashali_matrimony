@@ -44,6 +44,15 @@ class ProfileGridCard extends StatelessWidget {
               children: [
                 // Full-bleed photo background
                 if (profile.primaryPhoto != null &&
+                    (profile.primaryPhoto!.startsWith('http://') ||
+                        profile.primaryPhoto!.startsWith('https://')))
+                  Image.network(
+                    profile.primaryPhoto!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    errorBuilder: (_, _, _) => _FallbackAvatarBg(profile: profile),
+                  )
+                else if (profile.primaryPhoto != null &&
                     profile.primaryPhoto!.startsWith('assets/'))
                   Image.asset(
                     profile.primaryPhoto!,
@@ -51,28 +60,7 @@ class ProfileGridCard extends StatelessWidget {
                     alignment: Alignment.topCenter,
                   )
                 else
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          profile.avatarColor.withValues(alpha: 0.75),
-                          const Color(0xFFBAE6FD),
-                          const Color(0xFFF0F9FF),
-                        ],
-                        stops: const [0.0, 0.58, 1.0],
-                      ),
-                    ),
-                    child: Align(
-                      alignment: const Alignment(0, -0.15),
-                      child: Icon(
-                        Icons.person,
-                        size: 132,
-                        color: Colors.white.withValues(alpha: 0.45),
-                      ),
-                    ),
-                  ),
+                  _FallbackAvatarBg(profile: profile),
 
                 // Bottom frosted fade
                 Positioned(
@@ -117,7 +105,9 @@ class ProfileGridCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${profile.age} yrs • $city',
+                        city.isNotEmpty
+                            ? '${profile.age} yrs • $city'
+                            : '${profile.age} yrs',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -126,86 +116,44 @@ class ProfileGridCard extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0xFFBAE6FD),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.location_on_outlined,
-                                    size: 12,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Flexible(
-                                    child: Text(
-                                      city,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFF0C4A6E),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: onReviewTap,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        Colors.black.withValues(alpha: 0.10),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Text(
-                                'Review',
-                                style: TextStyle(
-                                  color: Color(0xFF0F172A),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FallbackAvatarBg extends StatelessWidget {
+  const _FallbackAvatarBg({required this.profile});
+
+  final ProfileModel profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            profile.avatarColor.withValues(alpha: 0.75),
+            const Color(0xFFBAE6FD),
+            const Color(0xFFF0F9FF),
+          ],
+          stops: const [0.0, 0.58, 1.0],
+        ),
+      ),
+      child: Align(
+        alignment: const Alignment(0, -0.15),
+        child: Icon(
+          Icons.person,
+          size: 132,
+          color: Colors.white.withValues(alpha: 0.45),
         ),
       ),
     );

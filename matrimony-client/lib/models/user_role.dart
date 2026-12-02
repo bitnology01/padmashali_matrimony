@@ -30,18 +30,38 @@ enum RequestStatus {
 
 class ProfileModel {
   const ProfileModel({
+    this.backendId,
     required this.profileCode,
     required this.fullName,
     required this.role,
     required this.age,
     required this.dob,
     required this.height,
+    this.weight = '',
     required this.maritalStatus,
+    this.religion = '',
+    this.caste = '',
+    this.gotra = '',
     required this.community,
     required this.motherTongue,
+    this.knownLanguages = '',
+    this.timeOfBirth = '',
+    this.placeOfBirth = '',
+    this.rashi = '',
+    this.nakshatra = '',
+    this.pada = '',
+    this.manglik = '',
+    this.grahaDetails = '',
+    this.kundliImageUrl = '',
     required this.nativePlace,
     required this.currentLocation,
     required this.phone,
+    this.whatsappNumber = '',
+    this.email = '',
+    this.addressLine = '',
+    this.city = '',
+    this.state = '',
+    this.country = '',
     required this.education,
     required this.institution,
     required this.occupation,
@@ -53,9 +73,15 @@ class ProfileModel {
     required this.motherName,
     required this.motherOccupation,
     required this.brothers,
+    this.brotherDetails = '',
     required this.sisters,
+    this.sisterDetails = '',
     required this.familyType,
     required this.familyLocation,
+    this.diet = '',
+    this.smoking = '',
+    this.drinking = '',
+    this.willingToRelocate = '',
     required this.partnerAgeRange,
     required this.partnerHeightRange,
     required this.partnerEducation,
@@ -64,9 +90,11 @@ class ProfileModel {
     required this.hobbies,
     required this.avatarColor,
     this.photos = const ['Photo 1', 'Photo 2'],
+    this.photoIds = const [],
     this.primaryPhotoIndex = 0,
   });
 
+  final int? backendId;
   final String profileCode;
   final String fullName;
   final UserRole role;
@@ -74,11 +102,34 @@ class ProfileModel {
   final String dob;
   final String height;
   final String maritalStatus;
+  final String religion;
+  final String caste;
+  final String gotra;
   final String community;
   final String motherTongue;
+  final String knownLanguages;
+  final String timeOfBirth;
+  final String placeOfBirth;
+  final String rashi;
+  final String nakshatra;
+  final String pada;
+  final String manglik;
+  final String grahaDetails;
+  final String kundliImageUrl;
+  final String weight;
   final String nativePlace;
   final String currentLocation;
   final String phone;
+  final String whatsappNumber;
+  final String email;
+  final String addressLine;
+  final String city;
+  final String state;
+  final String country;
+  final String diet;
+  final String smoking;
+  final String drinking;
+  final String willingToRelocate;
 
   final String education;
   final String institution;
@@ -92,7 +143,9 @@ class ProfileModel {
   final String motherName;
   final String motherOccupation;
   final String brothers;
+  final String brotherDetails;
   final String sisters;
+  final String sisterDetails;
   final String familyType;
   final String familyLocation;
 
@@ -105,6 +158,7 @@ class ProfileModel {
   final String hobbies;
   final Color avatarColor;
   final List<String> photos;
+  final List<int?> photoIds;
   final int primaryPhotoIndex;
 
   String? get primaryPhoto {
@@ -121,6 +175,7 @@ class ProfileModel {
 
   ProfileModel copyWith({
     String? currentLocation,
+    String? education,
     String? occupation,
     String? employer,
     String? workLocation,
@@ -128,22 +183,43 @@ class ProfileModel {
     String? aboutMe,
     String? hobbies,
     List<String>? photos,
+    List<int?>? photoIds,
     int? primaryPhotoIndex,
   }) {
     return ProfileModel(
+      backendId: backendId,
       profileCode: profileCode,
       fullName: fullName,
       role: role,
       age: age,
       dob: dob,
       height: height,
+      weight: weight,
       maritalStatus: maritalStatus,
+      religion: religion,
+      caste: caste,
+      gotra: gotra,
       community: community,
       motherTongue: motherTongue,
+      knownLanguages: knownLanguages,
+      timeOfBirth: timeOfBirth,
+      placeOfBirth: placeOfBirth,
+      rashi: rashi,
+      nakshatra: nakshatra,
+      pada: pada,
+      manglik: manglik,
+      grahaDetails: grahaDetails,
+      kundliImageUrl: kundliImageUrl,
       nativePlace: nativePlace,
       currentLocation: currentLocation ?? this.currentLocation,
       phone: phone,
-      education: education,
+      whatsappNumber: whatsappNumber,
+      email: email,
+      addressLine: addressLine,
+      city: city,
+      state: state,
+      country: country,
+      education: education ?? this.education,
       institution: institution,
       occupation: occupation ?? this.occupation,
       employer: employer ?? this.employer,
@@ -154,9 +230,15 @@ class ProfileModel {
       motherName: motherName,
       motherOccupation: motherOccupation,
       brothers: brothers,
+      brotherDetails: brotherDetails,
       sisters: sisters,
+      sisterDetails: sisterDetails,
       familyType: familyType,
       familyLocation: familyLocation,
+      diet: diet,
+      smoking: smoking,
+      drinking: drinking,
+      willingToRelocate: willingToRelocate,
       partnerAgeRange: partnerAgeRange,
       partnerHeightRange: partnerHeightRange,
       partnerEducation: partnerEducation,
@@ -165,6 +247,7 @@ class ProfileModel {
       hobbies: hobbies ?? this.hobbies,
       avatarColor: avatarColor,
       photos: photos ?? this.photos,
+      photoIds: photoIds ?? this.photoIds,
       primaryPhotoIndex: primaryPhotoIndex ?? this.primaryPhotoIndex,
     );
   }
@@ -201,6 +284,7 @@ class MatchRequestModel {
 
 class PaymentModel {
   const PaymentModel({
+    this.backendId,
     required this.receiptNumber,
     required this.amount,
     required this.paymentDate,
@@ -211,6 +295,7 @@ class PaymentModel {
     required this.periodExpiry,
   });
 
+  final int? backendId;
   final String receiptNumber;
   final String amount;
   final String paymentDate;
