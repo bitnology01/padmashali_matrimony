@@ -1,0 +1,45 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+firebase-service-account*.json
+*.pem
+*.key
+
+# Python / FastAPI
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local SQLite dev databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Neon CLI artifacts
+node_modules/
+npm-debug.log*
+.neon/
+
+# Flutter / Dart (for admin_app & user_app)
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+Padmashali Matrimony – Product Requirements Document.pdf
+BACKEND_API_DOCUMENT.md

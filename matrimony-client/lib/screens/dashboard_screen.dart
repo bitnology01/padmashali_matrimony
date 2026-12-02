@@ -1,0 +1,367 @@
+import 'package:flutter/material.dart';
+
+import '../models/user_role.dart';
+import '../widgets/profile_grid_card.dart';
+import 'profile_detail_screen.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({
+    super.key,
+    required this.role,
+    required this.currentUser,
+    required this.grooms,
+    required this.requests,
+    required this.onNavigateToBrowseOrAssigned,
+    required this.onNavigateToRequests,
+    required this.onSendRequest,
+    required this.onRespondRequest,
+  });
+
+  final UserRole role;
+  final ProfileModel currentUser;
+  final List<ProfileModel> grooms;
+  final List<MatchRequestModel> requests;
+  final VoidCallback onNavigateToBrowseOrAssigned;
+  final VoidCallback onNavigateToRequests;
+  final void Function(ProfileModel groom) onSendRequest;
+  final void Function(String requestId, RequestStatus status) onRespondRequest;
+
+  RequestStatus? _requestStatusForProfile(String profileCode) {
+    for (final req in requests) {
+      if (req.profile.profileCode == profileCode) return req.status;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (role == UserRole.bride) {
+      return _BrideDashboardTabs(
+        grooms: grooms,
+        requests: requests,
+        statusLookup: _requestStatusForProfile,
+        onSendRequest: onSendRequest,
+      );
+    }
+
+    final pendingGroomRequests = requests
+        .where((r) => r.status == RequestStatus.pending)
+        .toList();
+    final acceptedGroomRequests = requests
+        .where((r) => r.status == RequestStatus.accepted)
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Text(
+            "Admin suggested Bride's",
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _PaginatedProfileGrid(
+          profiles: pendingGroomRequests.map((r) => r.profile).toList(),
+          emptyMessage: 'No pending bride requests.',
+          shrinkWrap: true,
+          onReviewTap: (bride) {
+            final req = pendingGroomRequests.firstWhere(
+              (r) => r.profile.profileCode == bride.profileCode,
+            );
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProfileDetailScreen(
+                  profile: bride,
+                  viewerRole: UserRole.groom,
+                  requestStatus: req.status,
+                  onRespond: (decision) => onRespondRequest(req.id, decision),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Text(
+            'Your connected with',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _PaginatedProfileGrid(
+          profiles: acceptedGroomRequests.map((r) => r.profile).toList(),
+          emptyMessage: 'No accepted connections yet.',
+          shrinkWrap: true,
+          onReviewTap: (bride) {
+            final req = acceptedGroomRequests.firstWhere(
+              (r) => r.profile.profileCode == bride.profileCode,
+            );
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProfileDetailScreen(
+                  profile: bride,
+                  viewerRole: UserRole.groom,
+                  requestStatus: req.status,
+                  onRespond: (decision) => onRespondRequest(req.id, decision),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _BrideDashboardTabs extends StatelessWidget {
+  const _BrideDashboardTabs({
+    required this.grooms,
+    required this.requests,
+    required this.statusLookup,
+    required this.onSendRequest,
+  });
+
+  final List<ProfileModel> grooms;
+  final List<MatchRequestModel> requests;
+  final RequestStatus? Function(String profileCode) statusLookup;
+  final void Function(ProfileModel groom) onSendRequest;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final acceptedProfiles = requests
+        .where((r) => r.status == RequestStatus.accepted)
+        .map((r) => r.profile)
+        .toList();
+    final pendingProfiles = requests
+        .where((r) => r.status == RequestStatus.pending)
+        .map((r) => r.profile)
+        .toList();
+
+    void openGroomDetail(ProfileModel groom) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ProfileDetailScreen(
+            profile: groom,
+            viewerRole: UserRole.bride,
+            requestStatus: statusLookup(groom.profileCode),
+            onSendRequest: () => onSendRequest(groom),
+          ),
+        ),
+      );
+    }
+
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          Container(
+            color: Colors.white,
+            child: TabBar(
+              isScrollable: false,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              labelColor: colorScheme.primary,
+              unselectedLabelColor: const Color(0xFF64748B),
+              indicatorColor: colorScheme.primary,
+              indicatorWeight: 3,
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+              ),
+              tabs: [
+                Tab(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Added (${grooms.length})'),
+                  ),
+                ),
+                Tab(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Accepted (${acceptedProfiles.length})'),
+                  ),
+                ),
+                Tab(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Pending (${pendingProfiles.length})'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _PaginatedProfileGrid(
+                  profiles: grooms,
+                  emptyMessage: 'No groom profiles added yet.',
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+                  onReviewTap: openGroomDetail,
+                ),
+                _PaginatedProfileGrid(
+                  profiles: acceptedProfiles,
+                  emptyMessage: 'No accepted profiles yet.',
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+                  onReviewTap: openGroomDetail,
+                ),
+                _PaginatedProfileGrid(
+                  profiles: pendingProfiles,
+                  emptyMessage: 'No pending requests sent.',
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+                  onReviewTap: openGroomDetail,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaginatedProfileGrid extends StatefulWidget {
+  const _PaginatedProfileGrid({
+    required this.profiles,
+    required this.emptyMessage,
+    required this.onReviewTap,
+    this.shrinkWrap = false,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final List<ProfileModel> profiles;
+  final String emptyMessage;
+  final void Function(ProfileModel profile) onReviewTap;
+  final bool shrinkWrap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<_PaginatedProfileGrid> createState() => _PaginatedProfileGridState();
+}
+
+class _PaginatedProfileGridState extends State<_PaginatedProfileGrid> {
+  static const int _pageSize = 4;
+  int _currentPage = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.profiles.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Center(child: Text(widget.emptyMessage)),
+      );
+    }
+
+    final totalPages = (widget.profiles.length / _pageSize).ceil();
+    final safePage = _currentPage.clamp(0, totalPages - 1);
+    final start = safePage * _pageSize;
+    final end = (start + _pageSize).clamp(0, widget.profiles.length);
+    final pageItems = widget.profiles.sublist(start, end);
+    final showPagination = widget.profiles.length > _pageSize;
+
+    final grid = GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: pageItems.length,
+      itemBuilder: (context, index) {
+        final profile = pageItems[index];
+        return ProfileGridCard(
+          profile: profile,
+          onReviewTap: () => widget.onReviewTap(profile),
+        );
+      },
+    );
+
+    final paginationBar = showPagination
+        ? Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: safePage > 0
+                      ? () => setState(() => _currentPage = safePage - 1)
+                      : null,
+                  icon: const Icon(Icons.chevron_left, size: 18),
+                  label: const Text('Prev'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Text(
+                    'Page ${safePage + 1} of $totalPages',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0C4A6E),
+                    ),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: safePage < totalPages - 1
+                      ? () => setState(() => _currentPage = safePage + 1)
+                      : null,
+                  icon: const Icon(Icons.chevron_right, size: 18),
+                  iconAlignment: IconAlignment.end,
+                  label: const Text('Next'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
+
+    if (widget.shrinkWrap) {
+      return Padding(
+        padding: widget.padding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [grid, paginationBar],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: widget.padding,
+            child: grid,
+          ),
+        ),
+        if (showPagination)
+          SafeArea(
+            top: false,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Color(0xFFE0F2FE)),
+                ),
+              ),
+              child: paginationBar,
+            ),
+          ),
+      ],
+    );
+  }
+}

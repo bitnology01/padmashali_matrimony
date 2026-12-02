@@ -1,0 +1,101 @@
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import require_groom
+from app.models import MatchRequest, MatchRequestStatus, Profile, User
+from app.schemas.schemas import MatchRequestOut, MatchRequestRespond, ProfilePublicOut
+from app.services.cloudinary_service import get_signed_image_url
+from app.services.notification_service import create_notification
+
+router = APIRouter(tags=["Groom"])
+
+
+def _sign_images(profile: Profile) -> Profile:
+    for img in profile.images:
+        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    return profile
+
+
+@router.get("/api/groom/assigned-brides", response_model=list[MatchRequestOut])
+def get_assigned_brides(
+    status_filter: MatchRequestStatus | None = None,
+    current_user: User = Depends(require_groom),
+    db: Session = Depends(get_db),
+):
+    """List incoming Bride requests addressed to the logged-in Groom."""
+    groom_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not groom_profile:
+        return []
+
+    query = db.query(MatchRequest).filter(MatchRequest.groom_profile_id == groom_profile.id)
+    if status_filter:
+        query = query.filter(MatchRequest.status == status_filter)
+    return query.order_by(MatchRequest.request_date.desc()).all()
+
+
+@router.get("/api/groom/assigned-brides/{bride_profile_id}", response_model=ProfilePublicOut)
+def get_assigned_bride_detail(
+    bride_profile_id: int,
+    current_user: User = Depends(require_groom),
+    db: Session = Depends(get_db),
+):
+    """View full profile of a Bride who sent a request to this Groom. Rejects all other Brides."""
+    groom_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not groom_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Groom profile not found")
+
+    req = (
+        db.query(MatchRequest)
+        .filter(
+            MatchRequest.bride_profile_id == bride_profile_id,
+            MatchRequest.groom_profile_id == groom_profile.id,
+        )
+        .first()
+    )
+    if not req:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view this Bride profile")
+
+    bride = db.get(Profile, bride_profile_id)
+    if not bride:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bride profile not found")
+    return _sign_images(bride)
+
+
+@router.patch("/api/requests/{request_id}/respond", response_model=MatchRequestOut)
+def respond_to_request(
+    request_id: int,
+    payload: MatchRequestRespond,
+    current_user: User = Depends(require_groom),
+    db: Session = Depends(get_db),
+):
+    """Accept or Reject a PENDING request addressed to the logged-in Groom."""
+    groom_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not groom_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Groom profile not found")
+
+    req = db.get(MatchRequest, request_id)
+    if not req or req.groom_profile_id != groom_profile.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to respond to this request")
+
+    if req.status != MatchRequestStatus.PENDING:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request has already been responded to")
+
+    req.status = MatchRequestStatus.ACCEPTED if payload.action == "ACCEPT" else MatchRequestStatus.REJECTED
+    req.response_date = datetime.now(timezone.utc)
+    req.responded_by = current_user.id
+
+    bride = db.get(Profile, req.bride_profile_id)
+    if bride:
+        create_notification(
+            db,
+            user_id=bride.user_id,
+            title=f"Request {req.status.value.title()}",
+            message=f"Groom {groom_profile.profile_code} has {req.status.value.lower()} your request.",
+            notification_type=f"REQUEST_{req.status.value}",
+        )
+
+    db.commit()
+    db.refresh(req)
+    return req

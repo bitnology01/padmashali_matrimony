@@ -1,0 +1,275 @@
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_current_active_user, require_bride_or_groom
+from app.models import (
+    AppSetting,
+    CompanyDetail,
+    Notification,
+    Payment,
+    Profile,
+    ProfileImage,
+    Receipt,
+    Subscription,
+    User,
+    UserDevice,
+    UserRole,
+)
+from app.schemas.schemas import (
+    DeviceTokenRequest,
+    NotificationOut,
+    PaymentOut,
+    ProfileImageOut,
+    ProfilePublicOut,
+    SubscriptionOut,
+    UserProfileUpdate,
+)
+from app.services.cloudinary_service import delete_profile_image, get_signed_image_url, upload_profile_image
+from app.services.pdf_service import generate_receipt_pdf
+
+router = APIRouter(tags=["Shared User (Bride & Groom)"])
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _attach_signed_urls(profile: Profile) -> Profile:
+    for img in profile.images:
+        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    return profile
+
+
+@router.get("/api/profiles/me", response_model=ProfilePublicOut)
+def get_my_profile(
+    current_user: User = Depends(require_bride_or_groom),
+    db: Session = Depends(get_db),
+):
+    """Fetch the logged-in Bride or Groom's own profile."""
+    profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+    return _attach_signed_urls(profile)
+
+
+@router.patch("/api/profiles/me", response_model=ProfilePublicOut)
+def update_my_profile(
+    payload: UserProfileUpdate,
+    current_user: User = Depends(require_bride_or_groom),
+    db: Session = Depends(get_db),
+):
+    """Update only user-editable fields on the logged-in user's own profile."""
+    profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(profile, field, value)
+
+    db.commit()
+    db.refresh(profile)
+    return _attach_signed_urls(profile)
+
+
+@router.post("/api/profiles/{profile_id}/images", response_model=ProfileImageOut, status_code=status.HTTP_201_CREATED)
+async def upload_photo(
+    profile_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Upload a profile photo (max 3 per profile). Admin can upload to any; users only to own."""
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to upload to this profile")
+
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG, PNG, or WEBP images are allowed")
+
+    file_bytes = await file.read()
+    if len(file_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit")
+
+    settings_row = db.query(AppSetting).first()
+    max_photos = settings_row.max_photos_per_profile if settings_row else 3
+
+    existing_count = db.query(ProfileImage).filter(ProfileImage.profile_id == profile_id).count()
+    if existing_count >= max_photos:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Maximum {max_photos} photos allowed per profile")
+
+    folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}"
+    public_id, url = upload_profile_image(file_bytes, folder)
+
+    img = ProfileImage(
+        profile_id=profile.id,
+        cloudinary_public_id=public_id,
+        image_url=url,
+        is_primary=(existing_count == 0),
+        display_order=existing_count + 1,
+        uploaded_by=current_user.id,
+    )
+    db.add(img)
+    db.commit()
+    db.refresh(img)
+    img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    return img
+
+
+@router.delete("/api/profiles/{profile_id}/images/{image_id}")
+def delete_photo(
+    profile_id: int,
+    image_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a photo from a profile. Admin can delete any; users only their own."""
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to delete this photo")
+
+    img = db.query(ProfileImage).filter(ProfileImage.id == image_id, ProfileImage.profile_id == profile_id).first()
+    if not img:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+
+    delete_profile_image(img.cloudinary_public_id)
+    db.delete(img)
+    db.commit()
+    return {"message": "Photo deleted"}
+
+
+@router.patch("/api/profiles/{profile_id}/images/{image_id}/primary")
+def set_primary_photo(
+    profile_id: int,
+    image_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Mark one photo as the primary profile photo."""
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+
+    img = db.query(ProfileImage).filter(ProfileImage.id == image_id, ProfileImage.profile_id == profile_id).first()
+    if not img:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+
+    db.query(ProfileImage).filter(ProfileImage.profile_id == profile_id).update({"is_primary": False})
+    img.is_primary = True
+    db.commit()
+    return {"message": "Primary photo updated"}
+
+
+@router.get("/api/subscriptions/me", response_model=list[SubscriptionOut])
+def get_my_subscriptions(
+    current_user: User = Depends(require_bride_or_groom),
+    db: Session = Depends(get_db),
+):
+    """Return the logged-in user's subscription history."""
+    return db.query(Subscription).filter(Subscription.user_id == current_user.id).order_by(Subscription.id.desc()).all()
+
+
+@router.get("/api/payments/my-payments", response_model=list[PaymentOut])
+def get_my_payments(
+    current_user: User = Depends(require_bride_or_groom),
+    db: Session = Depends(get_db),
+):
+    """Return the logged-in user's payment history (read-only)."""
+    return db.query(Payment).filter(Payment.user_id == current_user.id).order_by(Payment.id.desc()).all()
+
+
+@router.get("/api/receipts/{receipt_id}")
+def download_receipt(
+    receipt_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Generate and stream the PDF receipt. Users can download only their own; Admin can download any."""
+    receipt = db.get(Receipt, receipt_id)
+    if not receipt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+
+    payment = receipt.payment
+    if current_user.role != UserRole.ADMIN and payment.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this receipt")
+
+    profile = db.query(Profile).filter(Profile.user_id == payment.user_id).first()
+    company = db.query(CompanyDetail).first()
+    sub = payment.subscription
+
+    pdf_bytes = generate_receipt_pdf(
+        company_name=company.company_name if company else "Padmashali Matrimony",
+        receipt_number=receipt.receipt_number,
+        payment_date=str(payment.payment_date),
+        customer_name=profile.full_name if profile else f"User #{payment.user_id}",
+        profile_code=profile.profile_code if profile else "N/A",
+        amount=str(payment.amount),
+        payment_mode=payment.payment_mode.value,
+        transaction_reference=payment.transaction_reference,
+        subscription_period=f"{sub.start_date} to {sub.expiry_date}" if sub else "N/A",
+        payment_status=payment.payment_status.value,
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{receipt.receipt_number}.pdf"'},
+    )
+
+
+@router.get("/api/notifications", response_model=list[NotificationOut])
+def get_notifications(
+    skip: int = 0,
+    limit: int = 50,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Return paginated in-app notifications for the current user."""
+    return (
+        db.query(Notification)
+        .filter(Notification.user_id == current_user.id)
+        .order_by(Notification.created_at.desc())
+        .offset(skip)
+        .limit(min(limit, 100))
+        .all()
+    )
+
+
+@router.patch("/api/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Mark a notification as read."""
+    notif = db.query(Notification).filter(Notification.id == notification_id, Notification.user_id == current_user.id).first()
+    if not notif:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    notif.is_read = True
+    db.commit()
+    return {"message": "Notification marked as read"}
+
+
+@router.post("/api/notifications/device-token")
+def register_device_token(
+    payload: DeviceTokenRequest,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Register or update the user's FCM device token."""
+    existing = db.query(UserDevice).filter(UserDevice.fcm_token == payload.fcm_token).first()
+    if existing:
+        existing.user_id = current_user.id
+        existing.platform = payload.platform
+    else:
+        db.add(UserDevice(user_id=current_user.id, fcm_token=payload.fcm_token, platform=payload.platform))
+    db.commit()
+    return {"message": "Device token registered"}

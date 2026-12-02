@@ -1,0 +1,110 @@
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_current_user
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
+    hash_password,
+    verify_password,
+)
+from app.models import CompanyDetail, User
+from app.schemas.schemas import (
+    ChangePasswordRequest,
+    CompanyDetailOut,
+    LoginRequest,
+    RefreshRequest,
+    TokenResponse,
+)
+
+router = APIRouter(tags=["Auth & Public"])
+limiter = Limiter(key_func=get_remote_address)
+
+
+@router.post("/api/auth/login", response_model=TokenResponse)
+@limiter.limit("10/minute")
+def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
+    """Authenticate Admin, Bride, or Groom and return JWT tokens + role."""
+    user = db.query(User).filter(User.username == payload.username).first()
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
+
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is suspended or deactivated")
+
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+
+    access_token = create_access_token(str(user.id), user.role.value)
+    refresh_token = create_refresh_token(str(user.id), user.role.value)
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        role=user.role,
+        must_change_password=user.must_change_password,
+        user_id=user.id,
+        profile_id=user.profile.id if user.profile else None,
+    )
+
+
+@router.post("/api/auth/refresh", response_model=TokenResponse)
+def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
+    """Exchange a valid refresh token for a new access & refresh token pair."""
+    try:
+        decoded = decode_refresh_token(payload.refresh_token)
+        user_id = int(decoded["sub"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+
+    user = db.get(User, user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is inactive")
+
+    return TokenResponse(
+        access_token=create_access_token(str(user.id), user.role.value),
+        refresh_token=create_refresh_token(str(user.id), user.role.value),
+        role=user.role,
+        must_change_password=user.must_change_password,
+        user_id=user.id,
+        profile_id=user.profile.id if user.profile else None,
+    )
+
+
+@router.post("/api/auth/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Change current or temporary password and clear must_change_password."""
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.must_change_password = False
+    db.commit()
+    return {"message": "Password updated successfully"}
+
+
+@router.post("/api/auth/logout")
+def logout(current_user: User = Depends(get_current_user)):
+    """Client-side token discard & session logout."""
+    return {"message": "Logged out successfully"}
+
+
+@router.get("/api/company-details", response_model=CompanyDetailOut)
+def get_company_details(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return About Us, contact info, terms, and privacy policy."""
+    details = db.query(CompanyDetail).first()
+    if not details:
+        return CompanyDetailOut(company_name="Padmashali Matrimony")
+    return details

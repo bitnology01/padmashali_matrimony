@@ -1,0 +1,252 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.models import MatchRequestStatus, PaymentMode, PaymentStatus, ProfileStatus, SubscriptionStatus, UserRole
+
+
+# ---------------------------------------------------------------------------
+# Auth
+# ---------------------------------------------------------------------------
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64)
+    password: str = Field(..., min_length=4, max_length=128)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    role: UserRole
+    must_change_password: bool
+    user_id: int
+    profile_id: int | None = None
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=4, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+# ---------------------------------------------------------------------------
+# Profiles & Images
+# ---------------------------------------------------------------------------
+class ProfileImageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    cloudinary_public_id: str
+    image_url: str
+    is_primary: bool
+    display_order: int
+
+
+class ProfileBase(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=150)
+    date_of_birth: date | None = None
+    height_cm: int | None = Field(default=None, ge=100, le=250)
+    marital_status: str | None = None
+    community_details: str | None = None
+    mother_tongue: str | None = None
+    native_place: str | None = None
+    current_location: str | None = None
+    contact_number: str | None = None
+    education: str | None = None
+    institution: str | None = None
+    occupation: str | None = None
+    employer_or_business: str | None = None
+    work_location: str | None = None
+    income: Decimal | None = None
+    address: dict[str, Any] | None = None
+    family_details: dict[str, Any] | None = None
+    partner_preferences: dict[str, Any] | None = None
+    about_me: str | None = None
+    hobbies: str | None = None
+    other_details: str | None = None
+
+
+class UserProfileUpdate(BaseModel):
+    """Fields that Bride/Groom can edit themselves."""
+    current_location: str | None = None
+    education: str | None = None
+    occupation: str | None = None
+    employer_or_business: str | None = None
+    work_location: str | None = None
+    income: Decimal | None = None
+    about_me: str | None = None
+    hobbies: str | None = None
+    partner_preferences: dict[str, Any] | None = None
+
+
+class ProfilePublicOut(ProfileBase):
+    """Profile view for Brides/Grooms — excludes admin_remarks."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    profile_code: str
+    gender: str
+    profile_status: ProfileStatus
+    images: list[ProfileImageOut] = []
+
+
+class AdminProfileOut(ProfilePublicOut):
+    user_id: int
+    admin_remarks: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminProfileUpdate(ProfileBase):
+    admin_remarks: str | None = None
+
+
+class ProfileStatusUpdate(BaseModel):
+    profile_status: ProfileStatus
+    is_active: bool | None = None
+
+
+class AdminCreateAccountRequest(BaseModel):
+    gender: str = Field(..., pattern="^(BRIDE|GROOM)$")
+    mobile_number: str = Field(..., min_length=8, max_length=20)
+    profile: ProfileBase
+    admin_remarks: str | None = None
+    # Optional initial payment & subscription
+    amount: Decimal | None = Field(default=None, ge=0)
+    payment_date: date | None = None
+    payment_mode: PaymentMode = PaymentMode.CASH
+    transaction_reference: str | None = None
+    payment_status: PaymentStatus = PaymentStatus.PAID
+    subscription_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class AdminCreateAccountResponse(BaseModel):
+    profile_id: int
+    profile_code: str
+    user_id: int
+    username: str
+    temporary_password: str  # Shown once at creation
+    subscription_expiry: date
+    receipt_number: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# OCR
+# ---------------------------------------------------------------------------
+class OcrExtractRequest(BaseModel):
+    raw_text: str = Field(..., min_length=5, max_length=20000)
+
+
+class OcrExtractResponse(BaseModel):
+    extracted_fields: dict[str, Any]
+    warnings: list[str] = []
+
+
+# ---------------------------------------------------------------------------
+# Matchmaking Requests
+# ---------------------------------------------------------------------------
+class MatchRequestCreate(BaseModel):
+    groom_profile_id: int
+
+
+class MatchRequestRespond(BaseModel):
+    action: str = Field(..., pattern="^(ACCEPT|REJECT)$")
+
+
+class MatchRequestOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    bride_profile_id: int
+    groom_profile_id: int
+    request_date: datetime
+    status: MatchRequestStatus
+    response_date: datetime | None = None
+
+
+# ---------------------------------------------------------------------------
+# Payments, Subscriptions & Receipts
+# ---------------------------------------------------------------------------
+class PaymentCreate(BaseModel):
+    user_id: int
+    amount: Decimal = Field(..., ge=0)
+    payment_date: date
+    payment_mode: PaymentMode
+    transaction_reference: str | None = None
+    payment_status: PaymentStatus = PaymentStatus.PAID
+    subscription_days: int | None = Field(default=None, ge=1, le=3650)
+    admin_remarks: str | None = None
+
+
+class PaymentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    subscription_id: int | None = None
+    amount: Decimal
+    payment_date: date
+    payment_mode: PaymentMode
+    transaction_reference: str | None = None
+    payment_status: PaymentStatus
+    created_at: datetime
+
+
+class SubscriptionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    start_date: date
+    expiry_date: date
+    subscription_status: SubscriptionStatus
+
+
+# ---------------------------------------------------------------------------
+# Notifications, Settings & Company
+# ---------------------------------------------------------------------------
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    message: str
+    notification_type: str
+    is_read: bool
+    created_at: datetime
+
+
+class DeviceTokenRequest(BaseModel):
+    fcm_token: str = Field(..., min_length=10, max_length=512)
+    platform: str = Field(default="android", pattern="^(android|ios)$")
+
+
+class AppSettingsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    default_subscription_days: int
+    expiry_reminder_days: int
+    require_groom_subscription: bool
+    max_photos_per_profile: int
+
+
+class AppSettingsUpdate(BaseModel):
+    default_subscription_days: int | None = Field(default=None, ge=1, le=3650)
+    expiry_reminder_days: int | None = Field(default=None, ge=1, le=90)
+    require_groom_subscription: bool | None = None
+    max_photos_per_profile: int | None = Field(default=None, ge=1, le=10)
+
+
+class CompanyDetailOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    company_name: str
+    contact_email: str | None = None
+    contact_phone: str | None = None
+    about_text: str | None = None
+    terms_and_conditions: str | None = None
+    privacy_policy: str | None = None
