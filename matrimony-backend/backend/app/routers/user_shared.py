@@ -168,6 +168,40 @@ def set_primary_photo(
     return {"message": "Primary photo updated"}
 
 
+@router.post("/api/profiles/{profile_id}/kundli")
+async def upload_kundli_image(
+    profile_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Upload a Kundli image for a profile and store its URL in horoscope_details."""
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG, PNG, or WEBP images are allowed")
+
+    file_bytes = await file.read()
+    if len(file_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit")
+
+    folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}/kundli"
+    public_id, _ = upload_profile_image(file_bytes, folder)
+    signed_url = get_signed_image_url(public_id)
+
+    horoscope = dict(profile.horoscope_details or {})
+    horoscope["kundli_image_url"] = signed_url
+    horoscope["kundli_public_id"] = public_id
+    profile.horoscope_details = horoscope
+    db.commit()
+    return {"kundli_image_url": signed_url, "kundli_public_id": public_id}
+
+
 @router.get("/api/subscriptions/me", response_model=list[SubscriptionOut])
 def get_my_subscriptions(
     current_user: User = Depends(require_bride_or_groom),

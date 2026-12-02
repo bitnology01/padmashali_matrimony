@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy import inspect, text
 
 from app.core.config import get_settings
 from app.core.database import Base, engine
@@ -10,11 +11,41 @@ from app.routers import admin, auth, bride, groom, internal, user_shared
 
 settings = get_settings()
 
+_PROFILE_EXTRA_COLUMNS = [
+    ("weight_kg", "INTEGER", "INTEGER"),
+    ("religion", "VARCHAR(80)", "VARCHAR(80)"),
+    ("caste", "VARCHAR(80)", "VARCHAR(80)"),
+    ("gotra", "VARCHAR(80)", "VARCHAR(80)"),
+    ("whatsapp_number", "VARCHAR(20)", "VARCHAR(20)"),
+    ("email", "VARCHAR(150)", "VARCHAR(150)"),
+    ("education_field", "VARCHAR(150)", "VARCHAR(150)"),
+    ("horoscope_details", "JSONB", "JSON"),
+    ("lifestyle_details", "JSONB", "JSON"),
+    ("known_languages", "VARCHAR(255)", "VARCHAR(255)"),
+]
+
+
+def _ensure_profile_columns() -> None:
+    inspector = inspect(engine)
+    is_pg = engine.dialect.name == "postgresql"
+    with engine.begin() as conn:
+        if "users" in inspector.get_table_names():
+            user_cols = {col["name"] for col in inspector.get_columns("users")}
+            if "admin_encrypted_password" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN admin_encrypted_password TEXT"))
+        if "profiles" in inspector.get_table_names():
+            existing = {col["name"] for col in inspector.get_columns("profiles")}
+            for col_name, pg_type, sqlite_type in _PROFILE_EXTRA_COLUMNS:
+                if col_name not in existing:
+                    col_type = pg_type if is_pg else sqlite_type
+                    conn.execute(text(f"ALTER TABLE profiles ADD COLUMN {col_name} {col_type}"))
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Create tables on startup for dev/initial setup (use Alembic in production)
     Base.metadata.create_all(bind=engine)
+    _ensure_profile_columns()
     yield
 
 

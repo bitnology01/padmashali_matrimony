@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../data/demo_data.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
 import 'dashboard_screen.dart';
 import 'general_screens.dart';
 import 'login_screen.dart';
@@ -17,6 +19,7 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _selectedIndex = 0;
+  DateTime _lastAutoRefresh = DateTime.now();
 
   static const List<({String label, IconData icon})> _navItems = [
     (label: 'Dashboard', icon: Icons.dashboard_outlined),
@@ -30,6 +33,12 @@ class _AdminShellState extends State<AdminShell> {
 
   void _selectIndex(int index) {
     setState(() => _selectedIndex = index);
+    final store = DemoStore.instance;
+    if (!store.isLoading &&
+        DateTime.now().difference(_lastAutoRefresh).inSeconds >= 20) {
+      _lastAutoRefresh = DateTime.now();
+      store.loadAllFromBackend();
+    }
   }
 
   Widget _buildBody() {
@@ -53,13 +62,62 @@ class _AdminShellState extends State<AdminShell> {
     }
   }
 
+  void _openNotificationsPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 900;
+    final store = DemoStore.instance;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(_navItems[_selectedIndex].label),
+        actions: [
+          AnimatedBuilder(
+            animation: store,
+            builder: (context, _) {
+              final unread = store.unreadNotificationCount;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    IconButton(
+                      tooltip: 'Notifications',
+                      onPressed: _openNotificationsPage,
+                      icon: const Icon(Icons.notifications_outlined),
+                    ),
+                    if (unread > 0)
+                      Positioned(
+                        right: 8,
+                        top: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: AppColors.danger,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ),
       drawer: isWide
           ? null
@@ -73,22 +131,47 @@ class _AdminShellState extends State<AdminShell> {
                 },
               ),
             ),
-      body: Row(
+      body: Column(
         children: [
-          if (isWide)
-            Container(
-              width: 230,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(right: BorderSide(color: AppColors.border)),
-              ),
-              child: _SidebarContent(
-                items: _navItems,
-                selectedIndex: _selectedIndex,
-                onSelect: _selectIndex,
-              ),
+          AnimatedBuilder(
+            animation: store,
+            builder: (context, _) {
+              if (store.lastError == null) return const SizedBox.shrink();
+              return MaterialBanner(
+                backgroundColor: AppColors.dangerBg,
+                content: Text(
+                  store.lastError!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => store.loadAllFromBackend(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              );
+            },
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                if (isWide)
+                  Container(
+                    width: 230,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(right: BorderSide(color: AppColors.border)),
+                    ),
+                    child: _SidebarContent(
+                      items: _navItems,
+                      selectedIndex: _selectedIndex,
+                      onSelect: _selectIndex,
+                    ),
+                  ),
+                Expanded(child: _buildBody()),
+              ],
             ),
-          Expanded(child: _buildBody()),
+          ),
         ],
       ),
     );
@@ -225,6 +308,110 @@ class _SidebarContent extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DemoStore.instance;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: [
+          AnimatedBuilder(
+            animation: store,
+            builder: (context, _) {
+              if (store.unreadNotificationCount == 0) {
+                return const SizedBox.shrink();
+              }
+              return TextButton(
+                onPressed: () => store.markAllNotificationsReadRemote(),
+                child: const Text('Mark all read'),
+              );
+            },
+          ),
+        ],
+      ),
+      body: AnimatedBuilder(
+        animation: store,
+        builder: (context, _) {
+          final items = store.notifications;
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => store.loadAllFromBackend(),
+            child: items.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(height: 160),
+                      Center(
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.notifications_none_rounded,
+                              size: 48,
+                              color: AppColors.textSecondary,
+                            ),
+                            SizedBox(height: 10),
+                            Text(
+                              'No notifications yet.',
+                              style: TextStyle(color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final n = items[idx];
+                      return Card(
+                        color: n.isRead
+                            ? Colors.white
+                            : AppColors.primaryContainer.withValues(alpha: 0.45),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: n.isRead
+                                ? AppColors.background
+                                : AppColors.primaryContainer,
+                            child: Icon(
+                              n.isRead
+                                  ? Icons.notifications_none_rounded
+                                  : Icons.notifications_active_rounded,
+                              color: n.isRead
+                                  ? AppColors.textSecondary
+                                  : AppColors.primary,
+                            ),
+                          ),
+                          title: Text(
+                            n.title,
+                            style: TextStyle(
+                              fontWeight:
+                                  n.isRead ? FontWeight.w600 : FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${n.message}\n${formatDateTime(n.timestamp)}',
+                          ),
+                          isThreeLine: true,
+                          onTap: n.isRead
+                              ? null
+                              : () => store.markNotificationReadRemote(n.id),
+                        ),
+                      );
+                    },
+                  ),
+          );
+        },
+      ),
     );
   }
 }

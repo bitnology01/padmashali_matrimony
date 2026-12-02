@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'login_screen.dart';
@@ -76,6 +77,7 @@ class AboutUsScreen extends StatelessWidget {
   void _editCompanyDialog(BuildContext context) {
     final c = DemoStore.instance.companyDetails;
     final nameCtrl = TextEditingController(text: c.companyName);
+    final taglineCtrl = TextEditingController(text: c.tagline);
     final phoneCtrl = TextEditingController(text: c.phone);
     final emailCtrl = TextEditingController(text: c.email);
     final addrCtrl = TextEditingController(text: c.address);
@@ -93,6 +95,13 @@ class AboutUsScreen extends StatelessWidget {
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(labelText: 'Company Name'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: taglineCtrl,
+                  maxLines: 2,
+                  decoration:
+                      const InputDecoration(labelText: 'About Text / Tagline'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -120,16 +129,25 @@ class AboutUsScreen extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              DemoStore.instance.updateCompanyDetails(
-                c.copyWith(
-                  companyName: nameCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                  email: emailCtrl.text.trim(),
-                  address: addrCtrl.text.trim(),
-                ),
-              );
-              Navigator.pop(ctx);
+            onPressed: () async {
+              try {
+                await DemoStore.instance.updateCompanyDetailsRemote(
+                  c.copyWith(
+                    companyName: nameCtrl.text.trim(),
+                    tagline: taglineCtrl.text.trim(),
+                    phone: phoneCtrl.text.trim(),
+                    email: emailCtrl.text.trim(),
+                    address: addrCtrl.text.trim(),
+                  ),
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text('Failed to save: $e')),
+                  );
+                }
+              }
             },
             child: const Text('Save'),
           ),
@@ -179,11 +197,11 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 14),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              const Text(
                                 'Padmashali Admin',
                                 style: TextStyle(
                                   fontSize: 16,
@@ -191,10 +209,10 @@ class SettingsScreen extends StatelessWidget {
                                   color: AppColors.textPrimary,
                                 ),
                               ),
-                              SizedBox(height: 2),
+                              const SizedBox(height: 2),
                               Text(
-                                'admin@padmashali • Full Access',
-                                style: TextStyle(
+                                '${ApiClient.instance.username ?? "admin"} • Full Access',
+                                style: const TextStyle(
                                   fontSize: 12.5,
                                   color: AppColors.textSecondary,
                                 ),
@@ -238,7 +256,10 @@ class SettingsScreen extends StatelessWidget {
                           title: 'Default Subscription',
                           subtitle: 'Used when creating new accounts',
                           trailing: _pillDropdown<int>(
-                            value: s.defaultSubscriptionMonths,
+                            value: [3, 6, 12, 24]
+                                    .contains(s.defaultSubscriptionMonths)
+                                ? s.defaultSubscriptionMonths
+                                : 12,
                             items: const [
                               DropdownMenuItem(
                                   value: 3, child: Text('3 Months')),
@@ -249,10 +270,12 @@ class SettingsScreen extends StatelessWidget {
                               DropdownMenuItem(
                                   value: 24, child: Text('24 Months')),
                             ],
-                            onChanged: (v) {
+                            onChanged: (v) async {
                               if (v != null) {
-                                store.updateSettings(
-                                    s.copyWith(defaultSubscriptionMonths: v));
+                                await _saveSettings(
+                                  context,
+                                  s.copyWith(defaultSubscriptionMonths: v),
+                                );
                               }
                             },
                           ),
@@ -263,7 +286,9 @@ class SettingsScreen extends StatelessWidget {
                           title: 'Expiry Reminder',
                           subtitle: 'Days before expiry to highlight accounts',
                           trailing: _pillDropdown<int>(
-                            value: s.reminderLeadDays,
+                            value: [3, 7, 10, 14].contains(s.reminderLeadDays)
+                                ? s.reminderLeadDays
+                                : 7,
                             items: const [
                               DropdownMenuItem(value: 3, child: Text('3 Days')),
                               DropdownMenuItem(value: 7, child: Text('7 Days')),
@@ -272,23 +297,28 @@ class SettingsScreen extends StatelessWidget {
                               DropdownMenuItem(
                                   value: 14, child: Text('14 Days')),
                             ],
-                            onChanged: (v) {
+                            onChanged: (v) async {
                               if (v != null) {
-                                store.updateSettings(
-                                    s.copyWith(reminderLeadDays: v));
+                                await _saveSettings(
+                                  context,
+                                  s.copyWith(reminderLeadDays: v),
+                                );
                               }
                             },
                           ),
                         ),
                         const Divider(height: 22, color: AppColors.border),
                         _settingRow(
-                          icon: Icons.translate_rounded,
-                          title: 'Marathi Biodata Scan',
-                          subtitle: 'Review extracted details before saving',
+                          icon: Icons.verified_user_outlined,
+                          title: 'Require Groom Subscription',
+                          subtitle:
+                              'Require active subscription for Groom actions',
                           trailing: Switch(
-                            value: s.marathiOcrEnabled,
-                            onChanged: (v) => store.updateSettings(
-                                s.copyWith(marathiOcrEnabled: v)),
+                            value: s.requireGroomSubscription,
+                            onChanged: (v) => _saveSettings(
+                              context,
+                              s.copyWith(requireGroomSubscription: v),
+                            ),
                           ),
                         ),
                         const Divider(height: 22, color: AppColors.border),
@@ -296,21 +326,33 @@ class SettingsScreen extends StatelessWidget {
                           icon: Icons.photo_library_outlined,
                           title: 'Max Photos Per Profile',
                           subtitle: 'Limit across Admin and member uploads',
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '${s.maxPhotosPerProfile} photos',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
+                          trailing: _pillDropdown<int>(
+                            value: s.maxPhotosPerProfile.clamp(1, 10),
+                            items: List.generate(
+                              10,
+                              (i) => DropdownMenuItem(
+                                value: i + 1,
+                                child: Text('${i + 1} photos'),
                               ),
                             ),
+                            onChanged: (v) async {
+                              if (v != null) {
+                                await _saveSettings(
+                                  context,
+                                  s.copyWith(maxPhotosPerProfile: v),
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                        const Divider(height: 22, color: AppColors.border),
+                        _settingRow(
+                          icon: Icons.lock_reset_rounded,
+                          title: 'Admin Password',
+                          subtitle: 'Change your Admin Portal password',
+                          trailing: OutlinedButton(
+                            onPressed: () => _showChangePasswordDialog(context),
+                            child: const Text('Change'),
                           ),
                         ),
                       ],
@@ -402,7 +444,10 @@ class SettingsScreen extends StatelessWidget {
                     foregroundColor: AppColors.danger,
                     side: const BorderSide(color: AppColors.danger),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
+                    await ApiClient.instance.logout();
+                    DemoStore.instance.clearAll();
+                    if (!context.mounted) return;
                     Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(builder: (_) => const LoginScreen()),
                       (_) => false,
@@ -417,6 +462,120 @@ class SettingsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _saveSettings(
+      BuildContext context, dynamic nextSettings) async {
+    try {
+      await DemoStore.instance.updateSettingsRemote(nextSettings);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Settings saved to server.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update settings: $e')),
+        );
+      }
+    }
+  }
+
+  void _showChangePasswordDialog(BuildContext context) {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? error;
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Change Admin Password'),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: currentCtrl,
+                  obscureText: true,
+                  decoration:
+                      const InputDecoration(labelText: 'Current Password'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: newCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New Password'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: confirmCtrl,
+                  obscureText: true,
+                  decoration:
+                      const InputDecoration(labelText: 'Confirm New Password'),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(error!,
+                      style: const TextStyle(
+                          color: AppColors.danger, fontSize: 12.5)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (newCtrl.text.length < 8) {
+                        setDialogState(() => error =
+                            'New password must be at least 8 characters.');
+                        return;
+                      }
+                      if (newCtrl.text != confirmCtrl.text) {
+                        setDialogState(
+                            () => error = 'New passwords do not match.');
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await ApiClient.instance.changePassword(
+                          currentPassword: currentCtrl.text,
+                          newPassword: newCtrl.text,
+                        );
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content:
+                                    Text('Password updated successfully.')),
+                          );
+                        }
+                      } catch (e) {
+                        setDialogState(() {
+                          saving = false;
+                          error = e.toString();
+                        });
+                      }
+                    },
+              child: const Text('Update'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

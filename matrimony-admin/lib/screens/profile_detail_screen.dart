@@ -1,7 +1,10 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'payments_screen.dart';
@@ -45,8 +48,16 @@ class ProfileDetailScreen extends StatelessWidget {
                 },
                 icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
               ),
+              if (profile.userId != null)
+                IconButton(
+                  tooltip: 'Reset User Password',
+                  onPressed: () =>
+                      _resetPassword(context, store, profile.userId!),
+                  icon: const Icon(Icons.lock_reset_rounded,
+                      color: AppColors.warning),
+                ),
               IconButton(
-                tooltip: 'Delete Profile',
+                tooltip: 'Delete Profile Permanently',
                 onPressed: () async {
                   final confirmed = await showDialog<bool>(
                     context: context,
@@ -56,11 +67,11 @@ class ProfileDetailScreen extends StatelessWidget {
                           Icon(Icons.warning_amber_rounded,
                               color: AppColors.danger),
                           SizedBox(width: 8),
-                          Text('Are you sure?'),
+                          Text('Delete Profile?'),
                         ],
                       ),
                       content: Text(
-                        'Are you sure you want to delete ${profile.fullName}? This action cannot be undone.',
+                        'Permanently delete ${profile.fullName} (${profile.id}) along with their account, photos, payments, and match requests from the database? This cannot be undone.',
                       ),
                       actions: [
                         TextButton(
@@ -70,6 +81,7 @@ class ProfileDetailScreen extends StatelessWidget {
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.danger,
+                            foregroundColor: Colors.white,
                           ),
                           onPressed: () => Navigator.pop(ctx, true),
                           child: const Text('Yes, Delete'),
@@ -78,13 +90,27 @@ class ProfileDetailScreen extends StatelessWidget {
                     ),
                   );
                   if (confirmed == true && context.mounted) {
-                    store.deleteProfile(profile.id);
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${profile.fullName} deleted.'),
-                      ),
-                    );
+                    try {
+                      await runWithSkyBlurLoader(
+                        context: context,
+                        message: 'Deleting ${profile.fullName}...\nPlease wait',
+                        task: () => store.deleteProfileRemote(profile.id),
+                      );
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('${profile.fullName} deleted.'),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Delete failed: $e')),
+                        );
+                      }
+                    }
                   }
                 },
                 icon: const Icon(
@@ -110,8 +136,29 @@ class ProfileDetailScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             flex: 3,
-                            child: Container(
-                              height: 112,
+                            child: GestureDetector(
+                              onTap: () {
+                                final urls = profile.photos
+                                    .map((e) => e.imageUrl)
+                                    .whereType<String>()
+                                    .where((u) => u.isNotEmpty)
+                                    .toList();
+                                if (urls.isNotEmpty) {
+                                  _openFullScreenGallery(
+                                    context,
+                                    imageUrls: urls,
+                                    title: profile.fullName,
+                                  );
+                                } else if (profile.avatarAsset != null) {
+                                  _openFullScreenGallery(
+                                    context,
+                                    assetPaths: [profile.avatarAsset!],
+                                    title: profile.fullName,
+                                  );
+                                }
+                              },
+                              child: Container(
+                                height: 112,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
                                 gradient: const LinearGradient(
@@ -123,24 +170,35 @@ class ProfileDetailScreen extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              child: profile.avatarAsset != null
+                              child: profile.primaryImageUrl != null
                                   ? ClipRRect(
                                       borderRadius: BorderRadius.circular(14),
-                                      child: Image.asset(
-                                        profile.avatarAsset!,
+                                      child: Image.network(
+                                        profile.primaryImageUrl!,
                                         fit: BoxFit.cover,
                                         alignment: Alignment.topCenter,
                                       ),
                                     )
-                                  : Center(
-                                      child: Icon(
-                                        profile.gender == ProfileGender.bride
-                                            ? Icons.person_3_rounded
-                                            : Icons.person_rounded,
-                                        size: 64,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
+                                  : profile.avatarAsset != null
+                                      ? ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          child: Image.asset(
+                                            profile.avatarAsset!,
+                                            fit: BoxFit.cover,
+                                            alignment: Alignment.topCenter,
+                                          ),
+                                        )
+                                      : Center(
+                                          child: Icon(
+                                            profile.gender == ProfileGender.bride
+                                                ? Icons.person_3_rounded
+                                                : Icons.person_rounded,
+                                            size: 64,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -180,25 +238,21 @@ class ProfileDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  _CredentialsCard(
+                    username: profile.username,
+                    password: profile.currentPassword,
+                  ),
+                  const SizedBox(height: 12),
 
-                  // Photos (max 3)
+                  // Photos
                   SectionCard(
-                    title: 'Photos (${profile.photos.length} / 3)',
+                    title:
+                        'Photos (${profile.photos.length} / ${store.settings.maxPhotosPerProfile})',
                     trailing: TextButton.icon(
-                      onPressed: profile.photos.length >= 3
+                      onPressed: profile.photos.length >=
+                              store.settings.maxPhotosPerProfile
                           ? null
-                          : () {
-                              final next = List<ProfilePhoto>.from(
-                                  profile.photos)
-                                ..add(ProfilePhoto(
-                                  id: 'PH-${DateTime.now().millisecondsSinceEpoch}',
-                                  label:
-                                      'Photo ${profile.photos.length + 1}',
-                                  isPrimary: profile.photos.isEmpty,
-                                ));
-                              store.updateProfile(
-                                  profile.copyWith(photos: next));
-                            },
+                          : () => _pickAndUploadPhoto(context, store, profile),
                       icon: const Icon(Icons.add_a_photo_outlined, size: 18),
                       label: const Text('Add Photo'),
                     ),
@@ -206,7 +260,9 @@ class ProfileDetailScreen extends StatelessWidget {
                         ? const Text('No photos uploaded yet.',
                             style: TextStyle(color: AppColors.textSecondary))
                         : Row(
-                            children: List.generate(3, (idx) {
+                            children: List.generate(
+                                store.settings.maxPhotosPerProfile.clamp(1, 3),
+                                (idx) {
                               if (idx >= profile.photos.length) {
                                 return Expanded(
                                   child: Padding(
@@ -251,65 +307,132 @@ class ProfileDetailScreen extends StatelessWidget {
                                     child: Column(
                                       children: [
                                         Expanded(
-                                          child: Container(
-                                            width: double.infinity,
-                                            decoration: BoxDecoration(
-                                              color: AppColors.primaryContainer,
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              final urls = profile.photos
+                                                  .map((e) => e.imageUrl)
+                                                  .whereType<String>()
+                                                  .where((u) => u.isNotEmpty)
+                                                  .toList();
+                                              if (urls.isNotEmpty) {
+                                                _openFullScreenGallery(
+                                                  context,
+                                                  imageUrls: urls,
+                                                  initialIndex: idx.clamp(
+                                                      0, urls.length - 1),
+                                                  title: profile.fullName,
+                                                );
+                                              } else if (profile.avatarAsset !=
+                                                  null) {
+                                                _openFullScreenGallery(
+                                                  context,
+                                                  assetPaths: [
+                                                    profile.avatarAsset!
+                                                  ],
+                                                  title: profile.fullName,
+                                                );
+                                              }
+                                            },
+                                            child: Container(
+                                              width: double.infinity,
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    AppColors.primaryContainer,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: ph.imageUrl != null
+                                                  ? ClipRRect(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                      child: Image.network(
+                                                        ph.imageUrl!,
+                                                        fit: BoxFit.cover,
+                                                        alignment:
+                                                            Alignment.topCenter,
+                                                      ),
+                                                    )
+                                                  : profile.avatarAsset != null
+                                                      ? ClipRRect(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(8),
+                                                          child: Image.asset(
+                                                            profile
+                                                                .avatarAsset!,
+                                                            fit: BoxFit.cover,
+                                                            alignment: Alignment
+                                                                .topCenter,
+                                                          ),
+                                                        )
+                                                      : const Icon(
+                                                          Icons.person_rounded,
+                                                          size: 32,
+                                                          color:
+                                                              AppColors.primary,
+                                                        ),
                                             ),
-                                            child: profile.avatarAsset != null
-                                                ? ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8),
-                                                    child: Image.asset(
-                                                      profile.avatarAsset!,
-                                                      fit: BoxFit.cover,
-                                                      alignment:
-                                                          Alignment.topCenter,
-                                                    ),
-                                                  )
-                                                : const Icon(
-                                                    Icons.person_rounded,
-                                                    size: 32,
-                                                    color: AppColors.primary,
-                                                  ),
                                           ),
                                         ),
                                         const SizedBox(height: 4),
                                         Row(
                                           children: [
                                             Expanded(
-                                              child: Text(
-                                                ph.isPrimary
-                                                    ? 'Primary'
-                                                    : ph.label,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: ph.isPrimary
-                                                      ? AppColors.primary
-                                                      : AppColors.textSecondary,
+                                              child: InkWell(
+                                                onTap: ph.isPrimary
+                                                    ? null
+                                                    : () async {
+                                                        try {
+                                                          await store
+                                                              .setPrimaryPhotoRemote(
+                                                                  profile, ph);
+                                                        } catch (e) {
+                                                          if (context.mounted) {
+                                                            ScaffoldMessenger
+                                                                    .of(context)
+                                                                .showSnackBar(
+                                                              SnackBar(
+                                                                  content: Text(
+                                                                      'Failed: $e')),
+                                                            );
+                                                          }
+                                                        }
+                                                      },
+                                                child: Text(
+                                                  ph.isPrimary
+                                                      ? 'Primary'
+                                                      : 'Set Primary',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: ph.isPrimary
+                                                        ? AppColors.primary
+                                                        : AppColors
+                                                            .textSecondary,
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                             InkWell(
-                                              onTap: () {
-                                                final next =
-                                                    List<ProfilePhoto>.from(
-                                                        profile.photos)
-                                                      ..removeAt(idx);
-                                                if (next.isNotEmpty &&
-                                                    !next.any(
-                                                        (x) => x.isPrimary)) {
-                                                  next[0] = next[0]
-                                                      .copyWith(isPrimary: true);
+                                              onTap: () async {
+                                                try {
+                                                  await store.deletePhotoRemote(
+                                                      profile, ph);
+                                                } catch (e) {
+                                                  if (context.mounted) {
+                                                    ScaffoldMessenger.of(
+                                                            context)
+                                                        .showSnackBar(
+                                                      SnackBar(
+                                                          content:
+                                                              Text('Failed: $e')),
+                                                    );
+                                                  }
                                                 }
-                                                store.updateProfile(profile
-                                                    .copyWith(photos: next));
                                               },
                                               child: const Icon(
                                                 Icons.delete_outline_rounded,
@@ -329,73 +452,158 @@ class ProfileDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // 5 Profile Sections
+                  // 7 Profile Categories
                   SectionCard(
-                    title: '1. Personal & Contact Details',
+                    title: '1. BASIC',
                     child: Column(
                       children: [
                         _kv('Username', profile.username),
+                        _kv('Name', profile.fullName),
+                        _kv(
+                            'Gender',
+                            profile.gender == ProfileGender.bride
+                                ? 'Bride'
+                                : 'Groom'),
                         _kv('Date of Birth',
                             '${formatDate(profile.dateOfBirth)} (${profile.age} yrs)'),
-                        _kv('Community / Gotra', profile.communityDetails),
+                        _kv('Height', profile.height),
+                        _kv('Weight', profile.weight),
+                        _kv('Marital Status', profile.maritalStatus),
                         _kv('Mother Tongue', profile.motherTongue),
-                        _kv('Native Place', profile.nativePlace),
-                        _kv('Current Location', profile.currentLocation),
-                        _kv('Contact Number', profile.contactNumber),
+                        _kv('Known Languages', profile.knownLanguages),
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
                   SectionCard(
-                    title: '2. Education & Occupation',
+                    title: '2. COMMUNITY',
+                    child: Column(
+                      children: [
+                        _kv('Religion', profile.religion),
+                        _kv('Caste', profile.caste),
+                        _kv('Gotra', profile.gotra),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SectionCard(
+                    title: '3. HOROSCOPE',
+                    trailing: TextButton.icon(
+                      onPressed: () async {
+                        final file = await FilePicker.pickFile(
+                          type: FileType.image,
+                        );
+                        if (file == null) return;
+                        final bytes = await file.xFile.readAsBytes();
+                        try {
+                          await store.uploadKundliRemote(
+                              profile, bytes, file.name);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('Kundli image uploaded.')),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                  content: Text('Kundli upload failed: $e')),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.upload_file_outlined, size: 18),
+                      label: Text(profile.kundliImageUrl.isNotEmpty
+                          ? 'Replace Kundli'
+                          : 'Upload Kundli'),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _kv('Time of Birth', profile.timeOfBirth),
+                        _kv('Place of Birth', profile.placeOfBirth),
+                        _kv('Rashi', profile.rashi),
+                        _kv('Nakshatra', profile.nakshatra),
+                        _kv('Pada', profile.pada),
+                        _kv('Manglik', profile.manglik),
+                        _kv('Graha Details', profile.grahaDetails),
+                        if (profile.kundliImageUrl.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          GestureDetector(
+                            onTap: () => _openFullScreenGallery(
+                              context,
+                              imageUrls: [profile.kundliImageUrl],
+                              title: '${profile.fullName} • Kundli',
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                profile.kundliImageUrl,
+                                height: 180,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SectionCard(
+                    title: '4. EDUCATION & CAREER',
                     child: Column(
                       children: [
                         _kv('Qualification', profile.qualification),
-                        _kv('Institution', profile.institution),
                         _kv('Occupation', profile.occupation),
-                        _kv('Employer / Business', profile.employerOrBusiness),
-                        _kv('Work Location', profile.workLocation),
+                        _kv('Company', profile.employerOrBusiness),
                         _kv('Annual Income', profile.annualIncome),
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
                   SectionCard(
-                    title: '3. Family Details',
+                    title: '5. FAMILY',
                     child: Column(
                       children: [
                         _kv('Father', profile.fatherNameAndOccupation),
+                        _kv("Father's Age", profile.fatherAge),
                         _kv('Mother', profile.motherNameAndOccupation),
+                        _kv("Mother's Age", profile.motherAge),
                         _kv('Brothers', profile.brothers),
+                        _kv('Brother Details', profile.brotherDetails),
                         _kv('Sisters', profile.sisters),
-                        _kv('Family Type & Location',
-                            profile.familyTypeAndLocation),
-                        _kv('Notes', profile.familyNotes),
+                        _kv('Sister Details', profile.sisterDetails),
+                        _kv('Native Place', profile.nativePlace),
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
                   SectionCard(
-                    title: '4. Partner Preferences',
+                    title: '6. LIFESTYLE & LOCATION',
                     child: Column(
                       children: [
-                        _kv('Age Range', profile.preferredAgeRange),
-                        _kv('Height Range', profile.preferredHeightRange),
-                        _kv('Education', profile.preferredEducation),
-                        _kv('Occupation', profile.preferredOccupation),
-                        _kv('Location', profile.preferredLocation),
-                        _kv('Other', profile.preferredOther),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SectionCard(
-                    title: '5. Additional Details',
-                    child: Column(
-                      children: [
-                        _kv('About Me', profile.aboutMe),
+                        _kv('Diet', profile.diet),
+                        _kv('Smoking', profile.smoking),
+                        _kv('Drinking', profile.drinking),
                         _kv('Hobbies', profile.hobbies),
-                        _kv('Other Details', profile.otherDetails),
+                        _kv('City', profile.city),
+                        _kv('State', profile.state),
+                        _kv('Country', profile.country),
+                        _kv('Willing to Relocate', profile.willingToRelocate),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SectionCard(
+                    title: '7. CONTACT & ADDRESS',
+                    child: Column(
+                      children: [
+                        _kv('Mobile Number', profile.contactNumber),
+                        _kv('WhatsApp Number', profile.whatsappNumber),
+                        _kv('Email', profile.email),
+                        _kv('Address', profile.addressLine),
+                        _kv('Private Admin Remarks', profile.adminRemarks),
                       ],
                     ),
                   ),
@@ -535,6 +743,142 @@ class ProfileDetailScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _resetPassword(
+      BuildContext context, DemoStore store, int userId) async {
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? error;
+    bool saving = false;
+
+    final updatedUsername = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Reset User Password'),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: newCtrl,
+                  obscureText: true,
+                  decoration: skyInputDecoration('Enter new password (min 8 chars)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: confirmCtrl,
+                  obscureText: true,
+                  decoration: skyInputDecoration('Confirm new password'),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final np = newCtrl.text;
+                      if (np.length < 8) {
+                        setDialogState(() =>
+                            error = 'Password must be at least 8 characters.');
+                        return;
+                      }
+                      if (np != confirmCtrl.text) {
+                        setDialogState(
+                            () => error = 'Passwords do not match.');
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        final res = await store.resetUserPasswordRemote(
+                          userId,
+                          newPassword: np,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, res.username);
+                      } catch (e) {
+                        setDialogState(() {
+                          saving = false;
+                          error = e.toString();
+                        });
+                      }
+                    },
+              child: Text(saving ? 'Updating...' : 'Update Password'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (updatedUsername != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Password updated for $updatedUsername.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto(
+      BuildContext context, DemoStore store, Profile profile) async {
+    final file = await FilePicker.pickFile(
+      type: FileType.image,
+    );
+    if (file == null) return;
+    final bytes = await file.xFile.readAsBytes();
+    try {
+      await store.uploadPhotoRemote(profile, bytes, file.name);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo uploaded.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Photo upload failed: $e')),
+        );
+      }
+    }
+  }
+
+  void _openFullScreenGallery(
+    BuildContext context, {
+    List<String> imageUrls = const [],
+    List<String> assetPaths = const [],
+    int initialIndex = 0,
+    required String title,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _FullScreenImageViewer(
+          imageUrls: imageUrls,
+          assetPaths: assetPaths,
+          initialIndex: initialIndex,
+          title: title,
+        ),
+      ),
+    );
+  }
+
   Widget _ringCircle({
     required Profile? profile,
     required String fallbackName,
@@ -644,24 +988,105 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
+  // Basic
   late final TextEditingController _name =
       TextEditingController(text: widget.profile.fullName);
   late final TextEditingController _height =
       TextEditingController(text: widget.profile.height);
-  late final TextEditingController _location =
-      TextEditingController(text: widget.profile.currentLocation);
-  late final TextEditingController _contact =
-      TextEditingController(text: widget.profile.contactNumber);
+  late final TextEditingController _weight =
+      TextEditingController(text: widget.profile.weight);
+  late final TextEditingController _maritalStatus =
+      TextEditingController(text: widget.profile.maritalStatus);
+  late final TextEditingController _motherTongue =
+      TextEditingController(text: widget.profile.motherTongue);
+  late final TextEditingController _knownLanguages =
+      TextEditingController(text: widget.profile.knownLanguages);
+
+  // Community
+  late final TextEditingController _religion =
+      TextEditingController(text: widget.profile.religion);
+  late final TextEditingController _caste =
+      TextEditingController(text: widget.profile.caste);
+  late final TextEditingController _gotra =
+      TextEditingController(text: widget.profile.gotra);
+
+  // Horoscope
+  late final TextEditingController _timeOfBirth =
+      TextEditingController(text: widget.profile.timeOfBirth);
+  late final TextEditingController _placeOfBirth =
+      TextEditingController(text: widget.profile.placeOfBirth);
+  late final TextEditingController _rashi =
+      TextEditingController(text: widget.profile.rashi);
+  late final TextEditingController _nakshatra =
+      TextEditingController(text: widget.profile.nakshatra);
+  late final TextEditingController _pada =
+      TextEditingController(text: widget.profile.pada);
+  late final TextEditingController _manglik =
+      TextEditingController(text: widget.profile.manglik);
+  late final TextEditingController _grahaDetails =
+      TextEditingController(text: widget.profile.grahaDetails);
+
+  // Education & Career
   late final TextEditingController _qualification =
       TextEditingController(text: widget.profile.qualification);
+  late final TextEditingController _college =
+      TextEditingController(text: widget.profile.institution);
+  late final TextEditingController _field =
+      TextEditingController(text: widget.profile.educationField);
   late final TextEditingController _occupation =
       TextEditingController(text: widget.profile.occupation);
+  late final TextEditingController _company =
+      TextEditingController(text: widget.profile.employerOrBusiness);
   late final TextEditingController _income =
       TextEditingController(text: widget.profile.annualIncome);
-  late final TextEditingController _familyNotes =
-      TextEditingController(text: widget.profile.familyNotes);
-  late final TextEditingController _aboutMe =
-      TextEditingController(text: widget.profile.aboutMe);
+
+  // Family
+  late final TextEditingController _father =
+      TextEditingController(text: widget.profile.fatherNameAndOccupation);
+  late final TextEditingController _fatherAge =
+      TextEditingController(text: widget.profile.fatherAge);
+  late final TextEditingController _mother =
+      TextEditingController(text: widget.profile.motherNameAndOccupation);
+  late final TextEditingController _motherAge =
+      TextEditingController(text: widget.profile.motherAge);
+  late final TextEditingController _brothers =
+      TextEditingController(text: widget.profile.brothers);
+  late final TextEditingController _brotherDetails =
+      TextEditingController(text: widget.profile.brotherDetails);
+  late final TextEditingController _sisters =
+      TextEditingController(text: widget.profile.sisters);
+  late final TextEditingController _sisterDetails =
+      TextEditingController(text: widget.profile.sisterDetails);
+  late final TextEditingController _nativePlace =
+      TextEditingController(text: widget.profile.nativePlace);
+
+  // Lifestyle & Location
+  late final TextEditingController _diet =
+      TextEditingController(text: widget.profile.diet);
+  late final TextEditingController _smoking =
+      TextEditingController(text: widget.profile.smoking);
+  late final TextEditingController _drinking =
+      TextEditingController(text: widget.profile.drinking);
+  late final TextEditingController _hobbies =
+      TextEditingController(text: widget.profile.hobbies);
+  late final TextEditingController _city =
+      TextEditingController(text: widget.profile.city);
+  late final TextEditingController _state =
+      TextEditingController(text: widget.profile.state);
+  late final TextEditingController _country =
+      TextEditingController(text: widget.profile.country);
+  late final TextEditingController _willingToRelocate =
+      TextEditingController(text: widget.profile.willingToRelocate);
+
+  // Contact & Address
+  late final TextEditingController _contact =
+      TextEditingController(text: widget.profile.contactNumber);
+  late final TextEditingController _whatsapp =
+      TextEditingController(text: widget.profile.whatsappNumber);
+  late final TextEditingController _email =
+      TextEditingController(text: widget.profile.email);
+  late final TextEditingController _addressLine =
+      TextEditingController(text: widget.profile.addressLine);
   late final TextEditingController _adminRemarks =
       TextEditingController(text: widget.profile.adminRemarks);
 
@@ -670,13 +1095,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     for (final c in [
       _name,
       _height,
-      _location,
-      _contact,
+      _weight,
+      _maritalStatus,
+      _motherTongue,
+      _knownLanguages,
+      _religion,
+      _caste,
+      _gotra,
+      _timeOfBirth,
+      _placeOfBirth,
+      _rashi,
+      _nakshatra,
+      _pada,
+      _manglik,
+      _grahaDetails,
       _qualification,
+      _college,
+      _field,
       _occupation,
+      _company,
       _income,
-      _familyNotes,
-      _aboutMe,
+      _father,
+      _fatherAge,
+      _mother,
+      _motherAge,
+      _brothers,
+      _brotherDetails,
+      _sisters,
+      _sisterDetails,
+      _nativePlace,
+      _diet,
+      _smoking,
+      _drinking,
+      _hobbies,
+      _city,
+      _state,
+      _country,
+      _willingToRelocate,
+      _contact,
+      _whatsapp,
+      _email,
+      _addressLine,
       _adminRemarks,
     ]) {
       c.dispose();
@@ -684,138 +1143,588 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (!BackendMapper.hasValidHeightInches(_height.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Height inches must be between 0 and 11 (12 in = 1 ft).'),
+        ),
+      );
+      return;
+    }
+    setState(() => _saving = true);
     final updated = widget.profile.copyWith(
       fullName: _name.text.trim(),
       height: _height.text.trim(),
-      currentLocation: _location.text.trim(),
-      contactNumber: _contact.text.trim(),
+      weight: _weight.text.trim(),
+      maritalStatus: _maritalStatus.text.trim(),
+      motherTongue: _motherTongue.text.trim(),
+      knownLanguages: _knownLanguages.text.trim(),
+      religion: _religion.text.trim(),
+      caste: _caste.text.trim(),
+      gotra: _gotra.text.trim(),
+      timeOfBirth: _timeOfBirth.text.trim(),
+      placeOfBirth: _placeOfBirth.text.trim(),
+      rashi: _rashi.text.trim(),
+      nakshatra: _nakshatra.text.trim(),
+      pada: _pada.text.trim(),
+      manglik: _manglik.text.trim(),
+      grahaDetails: _grahaDetails.text.trim(),
       qualification: _qualification.text.trim(),
+      institution: _college.text.trim(),
+      educationField: _field.text.trim(),
       occupation: _occupation.text.trim(),
+      employerOrBusiness: _company.text.trim(),
       annualIncome: _income.text.trim(),
-      familyNotes: _familyNotes.text.trim(),
-      aboutMe: _aboutMe.text.trim(),
+      fatherNameAndOccupation: _father.text.trim(),
+      fatherAge: _fatherAge.text.trim(),
+      motherNameAndOccupation: _mother.text.trim(),
+      motherAge: _motherAge.text.trim(),
+      brothers: _brothers.text.trim(),
+      brotherDetails: _brotherDetails.text.trim(),
+      sisters: _sisters.text.trim(),
+      sisterDetails: _sisterDetails.text.trim(),
+      nativePlace: _nativePlace.text.trim(),
+      diet: _diet.text.trim(),
+      smoking: _smoking.text.trim(),
+      drinking: _drinking.text.trim(),
+      hobbies: _hobbies.text.trim(),
+      city: _city.text.trim(),
+      state: _state.text.trim(),
+      country: _country.text.trim(),
+      willingToRelocate: _willingToRelocate.text.trim(),
+      contactNumber: _contact.text.trim(),
+      whatsappNumber: _whatsapp.text.trim(),
+      email: _email.text.trim(),
+      addressLine: _addressLine.text.trim(),
       adminRemarks: _adminRemarks.text.trim(),
     );
-    DemoStore.instance.updateProfile(updated);
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile details saved.')),
+    try {
+      await DemoStore.instance.updateProfileRemote(updated);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile details saved.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save profile: $e')),
+        );
+      }
+    }
+  }
+
+  Widget _editField(
+    TextEditingController ctrl,
+    String label, {
+    int maxLines = 1,
+    String? hint,
+  }) {
+    return LabeledField(
+      label: label,
+      child: TextField(
+        controller: ctrl,
+        maxLines: maxLines,
+        decoration: skyInputDecoration(hint ?? 'Enter $label'),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text('Edit ${widget.profile.fullName}'),
-        actions: [
-          TextButton(onPressed: _save, child: const Text('Save')),
-          const SizedBox(width: 8),
-        ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: 680),
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              SectionCard(
-                title: 'Edit Profile Fields',
+              NumberedFormCard(
+                number: 1,
+                title: 'Basic details',
                 child: Column(
                   children: [
-                    TextField(
-                      controller: _name,
-                      decoration: const InputDecoration(labelText: 'Full Name'),
+                    _editField(_name, 'Name'),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_height, 'Height')),
+                        const SizedBox(width: 12),
+                        Expanded(child: _editField(_weight, 'Weight')),
+                      ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            controller: _height,
-                            decoration:
-                                const InputDecoration(labelText: 'Height'),
+                            child: _editField(_maritalStatus, 'Marital status')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _editField(_motherTongue, 'Mother tongue')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _editField(_knownLanguages, 'Known languages (optional)'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              NumberedFormCard(
+                number: 2,
+                title: 'Community',
+                child: Row(
+                  children: [
+                    Expanded(child: _editField(_religion, 'Religion')),
+                    const SizedBox(width: 12),
+                    Expanded(child: _editField(_caste, 'Caste')),
+                    const SizedBox(width: 12),
+                    Expanded(child: _editField(_gotra, 'Gotra')),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              NumberedFormCard(
+                number: 3,
+                title: 'Horoscope',
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                            child: _editField(_timeOfBirth, 'Time of birth')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _editField(_placeOfBirth, 'Place of birth')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: LabeledField(
+                            label: 'Rashi',
+                            child: DropdownButtonFormField<String>(
+                              initialValue: kRashiOptions.contains(_rashi.text)
+                                  ? _rashi.text
+                                  : null,
+                              isExpanded: true,
+                              decoration: skyInputDecoration('Select Rashi'),
+                              items: kRashiOptions
+                                  .map((r) => DropdownMenuItem(
+                                      value: r,
+                                      child: Text(r,
+                                          overflow: TextOverflow.ellipsis)))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setState(() => _rashi.text = v);
+                              },
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: TextField(
-                            controller: _contact,
-                            decoration: const InputDecoration(
-                                labelText: 'Contact Number'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _location,
-                      decoration:
-                          const InputDecoration(labelText: 'Current Location'),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _qualification,
-                            decoration: const InputDecoration(
-                                labelText: 'Qualification'),
+                          child: LabeledField(
+                            label: 'Nakshatra',
+                            child: DropdownButtonFormField<String>(
+                              initialValue:
+                                  kNakshatraOptions.contains(_nakshatra.text)
+                                      ? _nakshatra.text
+                                      : null,
+                              isExpanded: true,
+                              decoration:
+                                  skyInputDecoration('Select Nakshatra'),
+                              items: kNakshatraOptions
+                                  .map((n) => DropdownMenuItem(
+                                      value: n,
+                                      child: Text(n,
+                                          overflow: TextOverflow.ellipsis)))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _nakshatra.text = v);
+                                }
+                              },
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _occupation,
-                            decoration:
-                                const InputDecoration(labelText: 'Occupation'),
-                          ),
-                        ),
+                        Expanded(child: _editField(_pada, 'Pada')),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _income,
-                      decoration:
-                          const InputDecoration(labelText: 'Annual Income'),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _familyNotes,
-                      maxLines: 2,
-                      decoration:
-                          const InputDecoration(labelText: 'Family Notes'),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _aboutMe,
-                      maxLines: 2,
-                      decoration: const InputDecoration(labelText: 'About Me'),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _adminRemarks,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Private Admin Remarks',
-                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_manglik, 'Manglik')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            flex: 2,
+                            child: _editField(_grahaDetails, 'Graha details')),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
+              const SizedBox(height: 14),
+              NumberedFormCard(
+                number: 4,
+                title: 'Education & career',
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                            child: _editField(_qualification, 'Qualification')),
+                        const SizedBox(width: 12),
+                        Expanded(child: _editField(_occupation, 'Occupation')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_company, 'Company')),
+                        const SizedBox(width: 12),
+                        Expanded(child: _editField(_income, 'Annual income')),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              NumberedFormCard(
+                number: 5,
+                title: 'Family',
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(flex: 2, child: _editField(_father, 'Father')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _editField(_fatherAge, "Father's age")),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(flex: 2, child: _editField(_mother, 'Mother')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _editField(_motherAge, "Mother's age")),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_brothers, 'Brothers')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            flex: 2,
+                            child:
+                                _editField(_brotherDetails, 'Brother details')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_sisters, 'Sisters')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            flex: 2,
+                            child:
+                                _editField(_sisterDetails, 'Sister details')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _editField(_nativePlace, 'Native place'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              NumberedFormCard(
+                number: 6,
+                title: 'Lifestyle & location',
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_diet, 'Diet')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_smoking, 'Smoking')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_drinking, 'Drinking')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _editField(_hobbies, 'Hobbies'),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_city, 'City')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_state, 'State')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_country, 'Country')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _editField(_willingToRelocate, 'Willing to relocate'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              NumberedFormCard(
+                number: 7,
+                title: 'Contact & address',
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_contact, 'Mobile number')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: _editField(_whatsapp, 'WhatsApp number')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _editField(_email, 'Email'),
+                    const SizedBox(height: 12),
+                    _editField(_addressLine, 'Full address', maxLines: 2),
+                    const SizedBox(height: 12),
+                    _editField(_adminRemarks, 'Private admin remarks',
+                        maxLines: 2),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    elevation: 0,
+                  ),
+                  onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save Changes'),
+                  label: Text(
+                    _saving ? 'Saving...' : 'Save changes',
+                    style: const TextStyle(
+                        fontSize: 15.5, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FullScreenImageViewer extends StatefulWidget {
+  final List<String> imageUrls;
+  final List<String> assetPaths;
+  final int initialIndex;
+  final String title;
+
+  const _FullScreenImageViewer({
+    required this.imageUrls,
+    required this.assetPaths,
+    required this.initialIndex,
+    required this.title,
+  });
+
+  @override
+  State<_FullScreenImageViewer> createState() => _FullScreenImageViewerState();
+}
+
+class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
+  late final PageController _pageController =
+      PageController(initialPage: widget.initialIndex);
+  late int _currentIndex = widget.initialIndex;
+
+  int get _total => widget.imageUrls.isNotEmpty
+      ? widget.imageUrls.length
+      : widget.assetPaths.length;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(
+          _total > 1
+              ? '${widget.title} (${_currentIndex + 1}/$_total)'
+              : widget.title,
+          style: const TextStyle(color: Colors.white, fontSize: 16),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded, color: Colors.white),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: PageView.builder(
+        controller: _pageController,
+        itemCount: _total,
+        onPageChanged: (i) => setState(() => _currentIndex = i),
+        itemBuilder: (_, idx) {
+          final child = widget.imageUrls.isNotEmpty
+              ? Image.network(
+                  widget.imageUrls[idx],
+                  fit: BoxFit.contain,
+                )
+              : Image.asset(
+                  widget.assetPaths[idx],
+                  fit: BoxFit.contain,
+                );
+          return InteractiveViewer(
+            minScale: 0.8,
+            maxScale: 4.0,
+            child: Center(child: child),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CredentialsCard extends StatefulWidget {
+  final String username;
+  final String password;
+
+  const _CredentialsCard({
+    required this.username,
+    required this.password,
+  });
+
+  @override
+  State<_CredentialsCard> createState() => _CredentialsCardState();
+}
+
+class _CredentialsCardState extends State<_CredentialsCard> {
+  bool _obscurePassword = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPassword = widget.password.isNotEmpty;
+    final displayPassword = !hasPassword
+        ? 'Not recorded (use Reset Password)'
+        : (_obscurePassword ? '••••••••••' : widget.password);
+
+    return SectionCard(
+      title: 'Login Credentials',
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const SizedBox(
+                width: 110,
+                child: Text(
+                  'Username',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: SelectableText(
+                  widget.username,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'monospace',
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copy Username',
+                icon: const Icon(Icons.copy_rounded,
+                    size: 18, color: AppColors.primary),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: widget.username));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Username copied!')),
+                  );
+                },
+              ),
+            ],
+          ),
+          const Divider(height: 10, color: AppColors.border),
+          Row(
+            children: [
+              const SizedBox(
+                width: 110,
+                child: Text(
+                  'Password',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: SelectableText(
+                  displayPassword,
+                  style: TextStyle(
+                    fontSize: hasPassword ? 14 : 12.5,
+                    fontWeight: hasPassword ? FontWeight.w700 : FontWeight.w500,
+                    fontFamily: hasPassword ? 'monospace' : null,
+                    color: hasPassword
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              if (hasPassword) ...[
+                IconButton(
+                  tooltip: _obscurePassword ? 'Show Password' : 'Hide Password',
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+                IconButton(
+                  tooltip: 'Copy Password',
+                  icon: const Icon(Icons.copy_rounded,
+                      size: 18, color: AppColors.primary),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: widget.password));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Password copied!')),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ],
       ),
     );
   }

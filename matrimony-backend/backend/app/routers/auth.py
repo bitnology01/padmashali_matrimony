@@ -10,6 +10,7 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_refresh_token,
+    encrypt_admin_password,
     hash_password,
     verify_password,
 )
@@ -87,6 +88,7 @@ def change_password(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
 
     current_user.password_hash = hash_password(payload.new_password)
+    current_user.admin_encrypted_password = encrypt_admin_password(payload.new_password)
     current_user.must_change_password = False
     db.commit()
     return {"message": "Password updated successfully"}

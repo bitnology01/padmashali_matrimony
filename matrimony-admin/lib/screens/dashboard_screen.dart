@@ -78,9 +78,26 @@ class _DashboardScreenState extends State<DashboardScreen>
                     p.contactNumber.toLowerCase().contains(q);
               }).toList();
 
-        return ListView(
-          padding: const EdgeInsets.all(16),
+        final isSearching = _query.trim().isNotEmpty;
+        final isInitialLoading = store.isLoading && profiles.isEmpty;
+        final tabProfiles =
+            _tabController.index == 0 ? store.brides : store.grooms;
+        final totalPages =
+            (tabProfiles.length / _pageSize).ceil().clamp(1, 999);
+        final safePage = _page.clamp(0, totalPages - 1);
+        final start = safePage * _pageSize;
+        final pageItems = tabProfiles.skip(start).take(_pageSize).toList();
+
+        return Column(
           children: [
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () => store.loadAllFromBackend(),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
             // Search Box (Profile ID, Name, or Mobile Number)
             TextField(
               controller: _searchController,
@@ -177,38 +194,49 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 18),
 
             // Count Cards: 1 row, 3 cards (Total Users, Total Brides, Total Grooms)
-            Row(
-              children: [
-                Expanded(
-                  child: KpiStatCard(
-                    title: 'Total Users',
-                    value: '${profiles.length}',
-                    icon: Icons.people_outline_rounded,
-                    color: AppColors.primary,
+            if (isInitialLoading)
+              const Row(
+                children: [
+                  Expanded(child: SkySkeletonBox(height: 82, borderRadius: 14)),
+                  SizedBox(width: 10),
+                  Expanded(child: SkySkeletonBox(height: 82, borderRadius: 14)),
+                  SizedBox(width: 10),
+                  Expanded(child: SkySkeletonBox(height: 82, borderRadius: 14)),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: KpiStatCard(
+                      title: 'Total Users',
+                      value: '${profiles.length}',
+                      icon: Icons.people_outline_rounded,
+                      color: AppColors.primary,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: KpiStatCard(
-                    title: 'Total Brides',
-                    value: '$bridesCount',
-                    icon: Icons.female_rounded,
-                    color: const Color(0xFF0284C7),
-                    onTap: () => _tabController.animateTo(0),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KpiStatCard(
+                      title: 'Total Brides',
+                      value: '$bridesCount',
+                      icon: Icons.female_rounded,
+                      color: const Color(0xFF0284C7),
+                      onTap: () => _tabController.animateTo(0),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: KpiStatCard(
-                    title: 'Total Grooms',
-                    value: '$groomsCount',
-                    icon: Icons.male_rounded,
-                    color: const Color(0xFF0369A1),
-                    onTap: () => _tabController.animateTo(1),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KpiStatCard(
+                      title: 'Total Grooms',
+                      value: '$groomsCount',
+                      icon: Icons.male_rounded,
+                      color: const Color(0xFF0369A1),
+                      onTap: () => _tabController.animateTo(1),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
             const SizedBox(height: 16),
 
             // Profile Cards with sliding Brides / Grooms tabs (2 per row, 6 per page)
@@ -257,54 +285,65 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ),
             const SizedBox(height: 12),
-            Builder(
-              builder: (context) {
-                final tabProfiles = _tabController.index == 0
-                    ? store.brides
-                    : store.grooms;
-                final totalPages =
-                    (tabProfiles.length / _pageSize).ceil().clamp(1, 999);
-                final safePage = _page.clamp(0, totalPages - 1);
-                final start = safePage * _pageSize;
-                final pageItems =
-                    tabProfiles.skip(start).take(_pageSize).toList();
-                return Column(
-                  children: [
-                    GridView.builder(
-                      itemCount: pageItems.length,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        mainAxisExtent: 252,
-                      ),
-                      itemBuilder: (_, i) {
-                        final p = pageItems[i];
-                        return ProfileShowcaseCard(
-                          profile: p,
-                          onTap: () => _openProfile(p),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    PaginationBar(
-                      currentPage: safePage,
-                      totalPages: totalPages,
-                      totalItems: tabProfiles.length,
-                      startItem: tabProfiles.isEmpty ? 0 : start + 1,
-                      endItem: start + pageItems.length,
-                      onPageChanged: (p) => setState(() => _page = p),
-                    ),
-                  ],
-                );
-              },
-            ),
+            if (isInitialLoading)
+              GridView.builder(
+                itemCount: 6,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  mainAxisExtent: 252,
+                ),
+                itemBuilder: (_, __) => const ProfileShowcaseSkeletonCard(),
+              )
+            else
+              GridView.builder(
+                itemCount: pageItems.length,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  mainAxisExtent: 252,
+                ),
+                itemBuilder: (_, i) {
+                  final p = pageItems[i];
+                  return ProfileShowcaseCard(
+                    profile: p,
+                    onTap: () => _openProfile(p),
+                  );
+                },
+              ),
             ],
           ],
-        );
+        ),
+              ),
+      ),
+      if (!isSearching)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: PaginationBar(
+              currentPage: safePage,
+              totalPages: totalPages,
+              totalItems: tabProfiles.length,
+              startItem: tabProfiles.isEmpty ? 0 : start + 1,
+              endItem: start + pageItems.length,
+              onPageChanged: (p) => setState(() => _page = p),
+            ),
+          ),
+        ),
+    ],
+  );
       },
     );
   }

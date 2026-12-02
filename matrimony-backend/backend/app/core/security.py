@@ -1,5 +1,8 @@
+import base64
+import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from cryptography.fernet import Fernet, InvalidToken
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -9,6 +12,26 @@ settings = get_settings()
 
 # Argon2id primary, bcrypt supported for legacy hashes
 pwd_context = CryptContext(schemes=["argon2", "bcrypt"], deprecated="auto")
+
+_FERNET_KEY = base64.urlsafe_b64encode(
+    hashlib.sha256(settings.JWT_SECRET_KEY.encode("utf-8")).digest()
+)
+_fernet = Fernet(_FERNET_KEY)
+
+
+def encrypt_admin_password(plain_password: str) -> str:
+    """Encrypt password for Admin-only viewing."""
+    return _fernet.encrypt(plain_password.encode("utf-8")).decode("utf-8")
+
+
+def decrypt_admin_password(token: str | None) -> str | None:
+    """Decrypt Admin-visible password if present and valid."""
+    if not token:
+        return None
+    try:
+        return _fernet.decrypt(token.encode("utf-8")).decode("utf-8")
+    except (InvalidToken, ValueError):
+        return None
 
 
 def hash_password(password: str) -> str:

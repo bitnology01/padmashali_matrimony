@@ -1,8 +1,11 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -25,6 +28,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   // Step 0: Type & Method, Step 1: OCR Scanner (if OCR), Step 2: 5-Section Form,
   // Step 3: Photo Upload, Step 4: Payment Entry, Step 5: Success & Credentials
   int _step = 0;
+  int _formSubStep = 0;
+  int _brothersCount = 0;
+  int _sistersCount = 0;
   ProfileGender _gender = ProfileGender.bride;
   bool _useOcr = false;
 
@@ -34,45 +40,94 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   String _ocrLanguage = 'English';
   String _ocrExtractedPreview = '';
 
-  // Form controllers
+  // 1. BASIC
   final _fullName = TextEditingController();
   DateTime _dob = DateTime(1999, 6, 15);
+  int _heightFeet = 5;
+  int _heightInches = 5;
   final _height = TextEditingController(text: '5 ft 5 in');
+  final _weight = TextEditingController();
   String _maritalStatus = 'Never Married';
-  final _community = TextEditingController(text: 'Padmashali');
-  final _motherTongue = TextEditingController(text: 'Telugu / Marathi');
-  final _nativePlace = TextEditingController();
-  final _currentLocation = TextEditingController();
-  final _contactNumber = TextEditingController();
+  final _motherTongue = TextEditingController(text: 'Telugu');
+  final _knownLanguages = TextEditingController();
 
+  // 2. COMMUNITY
+  final _religion = TextEditingController(text: 'Hindu');
+  final _caste = TextEditingController(text: 'Padmashali');
+  final _gotra = TextEditingController();
+  final _community = TextEditingController(text: 'Padmashali');
+
+  // 3. HOROSCOPE
+  final _timeOfBirth = TextEditingController();
+  final _birthTimeOnly = TextEditingController();
+  String _birthAmPm = 'AM';
+  final _placeOfBirth = TextEditingController();
+  final _rashi = TextEditingController();
+  final _nakshatra = TextEditingController();
+  final _pada = TextEditingController();
+  String _manglik = 'No';
+  final _grahaDetails = TextEditingController();
+  ({Uint8List bytes, String filename})? _kundliFile;
+
+  // 4. EDUCATION & CAREER
   final _qualification = TextEditingController();
   final _institution = TextEditingController();
+  final _educationField = TextEditingController();
   final _occupation = TextEditingController();
   final _employer = TextEditingController();
   final _workLocation = TextEditingController();
   final _annualIncome = TextEditingController();
 
+  // 5. FAMILY
+  final _fatherName = TextEditingController();
+  final _fatherOccupation = TextEditingController();
   final _father = TextEditingController();
+  final _fatherAge = TextEditingController();
+  final _motherName = TextEditingController();
+  final _motherOccupation = TextEditingController();
   final _mother = TextEditingController();
-  final _brothers = TextEditingController(text: '1 (Unmarried)');
-  final _sisters = TextEditingController(text: 'None');
+  final _motherAge = TextEditingController();
+  final _brothers = TextEditingController(text: '0');
+  final _brotherDetails = TextEditingController();
+  final _sisters = TextEditingController(text: '0');
+  final _sisterDetails = TextEditingController();
+  final _nativePlace = TextEditingController();
   final _familyTypeLocation = TextEditingController();
   final _familyNotes = TextEditingController();
 
-  final _prefAge = TextEditingController(text: '24 - 29 yrs');
-  final _prefHeight = TextEditingController(text: '5 ft 4 in - 5 ft 11 in');
+  // 6. LIFESTYLE & LOCATION
+  String _diet = 'Vegetarian';
+  String _smoking = 'No';
+  String _drinking = 'No';
+  final _hobbies = TextEditingController();
+  final _city = TextEditingController();
+  final _state = TextEditingController();
+  final _country = TextEditingController(text: 'India');
+  String _willingToRelocate = 'Yes';
+  final _currentLocation = TextEditingController();
+
+  // 7. CONTACT & ADDRESS
+  final _contactNumber = TextEditingController();
+  final _whatsappNumber = TextEditingController();
+  final _email = TextEditingController();
+  final _addressLine = TextEditingController();
+
+  final _prefAge = TextEditingController();
+  final _prefHeight = TextEditingController();
   final _prefEdu = TextEditingController();
   final _prefOcc = TextEditingController();
   final _prefLoc = TextEditingController();
   final _prefOther = TextEditingController();
 
   final _aboutMe = TextEditingController();
-  final _hobbies = TextEditingController();
   final _otherDetails = TextEditingController();
   final _adminRemarks = TextEditingController();
 
   // Photos (max 3)
   final List<ProfilePhoto> _photos = [];
+  final List<({Uint8List bytes, String filename})> _photoFiles = [];
+  final _scrollController = ScrollController();
+  bool _submitting = false;
 
   // Payment
   bool _recordPayment = true;
@@ -115,26 +170,54 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     for (final c in [
       _fullName,
       _height,
+      _weight,
+      _religion,
+      _caste,
+      _gotra,
       _community,
       _motherTongue,
+      _knownLanguages,
+      _timeOfBirth,
+      _birthTimeOnly,
+      _placeOfBirth,
+      _rashi,
+      _nakshatra,
+      _pada,
+      _grahaDetails,
       _nativePlace,
       _currentLocation,
       _contactNumber,
+      _whatsappNumber,
+      _email,
+      _addressLine,
       _qualification,
       _institution,
+      _educationField,
       _occupation,
       _employer,
       _workLocation,
       _annualIncome,
+      _fatherName,
+      _fatherOccupation,
       _father,
+      _fatherAge,
+      _motherName,
+      _motherOccupation,
       _mother,
+      _motherAge,
       _brothers,
+      _brotherDetails,
       _sisters,
+      _sisterDetails,
       _familyTypeLocation,
       _familyNotes,
+      _city,
+      _state,
+      _country,
       _prefAge,
       _prefHeight,
       _prefEdu,
@@ -213,7 +296,97 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     });
   }
 
-  void _completeAccountCreation() {
+  Future<void> _extractFromTextDialog() async {
+    final textCtrl = TextEditingController();
+    final rawText = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Extract Biodata Text (Backend OCR)'),
+        content: SizedBox(
+          width: 440,
+          child: TextField(
+            controller: textCtrl,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              hintText: 'Paste biodata text here (Name, DOB, Height, Education, Occupation, Income, Contact...)',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, textCtrl.text.trim()),
+            child: const Text('Extract'),
+          ),
+        ],
+      ),
+    );
+    if (rawText == null || rawText.length < 5) return;
+    setState(() {
+      _ocrScanning = true;
+      _ocrFailed = false;
+    });
+    try {
+      final res = await DemoStore.instance.extractOcrRemote(rawText);
+      final f = res.fields;
+      if (f['full_name'] != null) _fullName.text = f['full_name'].toString();
+      if (f['date_of_birth'] != null) {
+        _dob = BackendMapper.parseDate(f['date_of_birth'], fallback: _dob);
+      }
+      if (f['height_cm'] != null) {
+        _height.text = BackendMapper.formatHeightFromCm(
+            int.tryParse(f['height_cm'].toString()));
+      }
+      if (f['education'] != null) {
+        _qualification.text = f['education'].toString();
+      }
+      if (f['occupation'] != null) {
+        _occupation.text = f['occupation'].toString();
+      }
+      if (f['income'] != null) {
+        _annualIncome.text = BackendMapper.formatIncome(f['income']);
+      }
+      if (f['contact_number'] != null) {
+        _contactNumber.text = f['contact_number'].toString();
+      }
+      if (f['current_location'] != null) {
+        _currentLocation.text = f['current_location'].toString();
+      }
+      if (f['native_place'] != null) {
+        _nativePlace.text = f['native_place'].toString();
+      }
+      if (!mounted) return;
+      setState(() {
+        _ocrScanning = false;
+        _ocrFailed = false;
+        _ocrExtractedPreview = f.entries
+            .map((e) => '${e.key}: ${e.value}')
+            .join('\n');
+      });
+      if (res.warnings.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('OCR warnings: ${res.warnings.join(", ")}')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _ocrScanning = false;
+        _ocrFailed = true;
+        _ocrExtractedPreview = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('OCR extract failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _completeAccountCreation() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
     final store = DemoStore.instance;
     final id = store.nextProfileId(_gender);
     final now = DateTime.now();
@@ -249,26 +422,69 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       fullName: name,
       dateOfBirth: _dob,
       height: _height.text.trim(),
+      weight: _weight.text.trim(),
       maritalStatus: _maritalStatus,
+      religion: _religion.text.trim(),
+      caste: _caste.text.trim(),
+      gotra: _gotra.text.trim(),
       communityDetails: _community.text.trim(),
       motherTongue: _motherTongue.text.trim(),
+      knownLanguages: _knownLanguages.text.trim(),
+      timeOfBirth: _birthTimeOnly.text.trim().isNotEmpty
+          ? '${_birthTimeOnly.text.trim()} $_birthAmPm'
+          : _timeOfBirth.text.trim(),
+      placeOfBirth: _placeOfBirth.text.trim(),
+      rashi: _rashi.text.trim(),
+      nakshatra: _nakshatra.text.trim(),
+      pada: _pada.text.trim(),
+      manglik: _manglik,
+      grahaDetails: _grahaDetails.text.trim(),
       nativePlace: _nativePlace.text.trim(),
-      currentLocation: _currentLocation.text.trim(),
+      currentLocation: [_city.text.trim(), _state.text.trim(), _country.text.trim()]
+              .where((e) => e.isNotEmpty)
+              .isNotEmpty
+          ? [_city.text.trim(), _state.text.trim(), _country.text.trim()]
+              .where((e) => e.isNotEmpty)
+              .join(', ')
+          : _currentLocation.text.trim(),
       contactNumber: _contactNumber.text.trim().isEmpty
           ? '+91 98000 00000'
           : _contactNumber.text.trim(),
+      whatsappNumber: _whatsappNumber.text.trim(),
+      email: _email.text.trim(),
+      addressLine: _addressLine.text.trim(),
       qualification: _qualification.text.trim(),
       institution: _institution.text.trim(),
+      educationField: _educationField.text.trim(),
       occupation: _occupation.text.trim(),
       employerOrBusiness: _employer.text.trim(),
       workLocation: _workLocation.text.trim(),
       annualIncome: _annualIncome.text.trim(),
-      fatherNameAndOccupation: _father.text.trim(),
-      motherNameAndOccupation: _mother.text.trim(),
+      fatherNameAndOccupation: _fatherName.text.trim().isNotEmpty
+          ? (_fatherOccupation.text.trim().isNotEmpty
+              ? '${_fatherName.text.trim()} (${_fatherOccupation.text.trim()})'
+              : _fatherName.text.trim())
+          : _father.text.trim(),
+      fatherAge: _fatherAge.text.trim(),
+      motherNameAndOccupation: _motherName.text.trim().isNotEmpty
+          ? (_motherOccupation.text.trim().isNotEmpty
+              ? '${_motherName.text.trim()} (${_motherOccupation.text.trim()})'
+              : _motherName.text.trim())
+          : _mother.text.trim(),
+      motherAge: _motherAge.text.trim(),
       brothers: _brothers.text.trim(),
+      brotherDetails: _brotherDetails.text.trim(),
       sisters: _sisters.text.trim(),
+      sisterDetails: _sisterDetails.text.trim(),
       familyTypeAndLocation: _familyTypeLocation.text.trim(),
       familyNotes: _familyNotes.text.trim(),
+      diet: _diet,
+      smoking: _smoking,
+      drinking: _drinking,
+      city: _city.text.trim(),
+      state: _state.text.trim(),
+      country: _country.text.trim(),
+      willingToRelocate: _willingToRelocate,
       preferredAgeRange: _prefAge.text.trim(),
       preferredHeightRange: _prefHeight.text.trim(),
       preferredEducation: _prefEdu.text.trim(),
@@ -311,58 +527,195 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       );
     }
 
-    final result = store.createAccount(profile: profile, payment: payment);
-    setState(() {
-      _createdProfile = result.profile;
-      _createdPayment = result.payment;
-      _tempPassword = result.tempPassword;
-      _step = 5;
+    final subDays = subExpiry.difference(subStart).inDays.clamp(1, 3650);
+    try {
+      final result = await store.createAccountRemote(
+        profile: profile,
+        payment: payment,
+        subscriptionDays: subDays,
+        photoFiles: _photoFiles,
+        kundliFile: _kundliFile,
+      );
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _createdProfile = result.profile;
+        _createdPayment = result.payment;
+        _tempPassword = result.tempPassword;
+        _step = 5;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Account creation failed: $e')),
+        );
+      }
+    }
+  }
+
+  void _scrollToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final titles = [
-      'Profile Type & Method',
-      'OCR Biodata Scanner',
-      _useOcr ? 'OCR Review & Confirm' : 'Manual Profile Entry',
-      'Profile Photo Upload (Max 3)',
-      'Payment & Subscription',
-      'Account Created',
-    ];
+    final int currentStage;
+    final String subtitle;
+    if (_step == 0) {
+      currentStage = 0;
+      subtitle = 'Step 1 of 7 · Profile type & method';
+    } else if (_step == 1) {
+      currentStage = 0;
+      subtitle = 'Step 1 of 7 · Biodata OCR scan';
+    } else if (_step == 2) {
+      currentStage = _formSubStep + 1; // 1..4 -> Step 2..5 of 7
+      const formLabels = [
+        'Step 2 of 7 · Basic details & community',
+        'Step 3 of 7 · Horoscope & career',
+        'Step 4 of 7 · Family & lifestyle',
+        'Step 5 of 7 · Contact & address',
+      ];
+      subtitle = formLabels[_formSubStep];
+    } else if (_step == 3) {
+      currentStage = 5;
+      subtitle = 'Step 6 of 7 · Profile photos';
+    } else if (_step == 4) {
+      currentStage = 6;
+      subtitle = 'Step 7 of 7 · Payment & subscription';
+    } else {
+      currentStage = 6;
+      subtitle = 'Account Created';
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[_step]),
-        leading: _step == 5
-            ? IconButton(
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(context).pop(),
-              )
-            : null,
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            children: [
-              if (_step < 5)
-                LinearProgressIndicator(
-                  value: (_step + 1) / 5,
-                  minHeight: 4,
-                  backgroundColor: AppColors.border,
-                  color: AppColors.primary,
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () {
+                              if (_step == 0 || _step == 5) {
+                                Navigator.of(context).pop();
+                              } else if (_step == 2 && _formSubStep > 0) {
+                                setState(() => _formSubStep--);
+                              } else {
+                                setState(() {
+                                  if (_step == 2 && !_useOcr) {
+                                    _step = 0;
+                                  } else {
+                                    _step = _step - 1;
+                                  }
+                                });
+                              }
+                            },
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Icon(
+                                _step == 5
+                                    ? Icons.close_rounded
+                                    : Icons.chevron_left_rounded,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _step == 5
+                                      ? 'Profile created'
+                                      : 'Create your profile',
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  subtitle,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_step < 5) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: List.generate(
+                            7,
+                            (i) {
+                              final active = i <= currentStage;
+                              return Expanded(
+                                child: Container(
+                                  height: 3.5,
+                                  margin: EdgeInsets.only(right: i < 6 ? 5 : 0),
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: _buildStepBody(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                    child: _buildStepBody(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+      if (_submitting)
+        const SkyBlurLoadingOverlay(
+          message: 'Creating account & saving details...\nPlease wait',
+        ),
+    ],
+  ),
     );
   }
 
@@ -491,23 +844,13 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => setState(() => _step = _useOcr ? 1 : 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _useOcr ? 'Open OCR Scanner' : 'Continue to Form',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward_rounded, size: 18),
-                ],
-              ),
+            const SizedBox(height: 18),
+            SkyPillActionsRow(
+              onNext: () {
+                setState(() => _step = _useOcr ? 1 : 2);
+                _scrollToTop();
+              },
+              nextLabel: _useOcr ? 'Open OCR Scanner' : 'Save & continue',
             ),
           ],
         ),
@@ -720,12 +1063,11 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           ),
                           const SizedBox(height: 20),
                           ElevatedButton.icon(
-                            onPressed: _ocrScanning
-                                ? null
-                                : () => _simulateOcrScan(fail: false),
-                            icon: const Icon(Icons.camera_alt_outlined,
+                            onPressed:
+                                _ocrScanning ? null : _extractFromTextDialog,
+                            icon: const Icon(Icons.text_snippet_outlined,
                                 size: 18),
-                            label: const Text('Capture Photo (Demo)'),
+                            label: const Text('Paste Biodata Text (Backend OCR)'),
                           ),
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
@@ -735,9 +1077,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             onPressed: _ocrScanning
                                 ? null
                                 : () => _simulateOcrScan(fail: false),
-                            icon: const Icon(Icons.photo_library_outlined,
+                            icon: const Icon(Icons.auto_fix_high_outlined,
                                 size: 18),
-                            label: const Text('Pick from Gallery'),
+                            label: const Text('Auto-fill Sample Biodata'),
                           ),
                           const SizedBox(height: 8),
                           TextButton(
@@ -798,29 +1140,54 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                  ),
-                  onPressed: () => setState(() => _step = 0),
-                  child: const Text('Back'),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => setState(() => _step = 2),
-                    icon: const Icon(Icons.check_box_outlined, size: 18),
-                    label: const Text('Review & Correct Fields'),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 18),
+            SkyPillActionsRow(
+              onBack: () {
+                setState(() => _step = 0);
+                _scrollToTop();
+              },
+              onNext: () {
+                setState(() => _step = 2);
+                _scrollToTop();
+              },
+              nextLabel: 'Save & continue',
             ),
           ],
         ),
       ),
     );
+  }
+
+  bool _validateCurrentFormSubStep() {
+    final missing = <String>[];
+    if (_formSubStep == 0) {
+      if (_fullName.text.trim().length < 2) missing.add('Full name');
+      if (_maritalStatus.trim().isEmpty) missing.add('Marital status');
+      if (_religion.text.trim().isEmpty) missing.add('Religion');
+      if (_caste.text.trim().isEmpty) missing.add('Caste');
+    } else if (_formSubStep == 1) {
+      if (_birthTimeOnly.text.trim().isEmpty) missing.add('Time of birth');
+      if (_placeOfBirth.text.trim().isEmpty) missing.add('Place of birth');
+      if (_rashi.text.trim().isEmpty) missing.add('Rashi');
+      if (_nakshatra.text.trim().isEmpty) missing.add('Nakshatra');
+    } else if (_formSubStep == 2) {
+      if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
+      if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
+    } else if (_formSubStep == 3) {
+      if (_contactNumber.text.trim().length < 8) missing.add('Mobile number');
+      if (_whatsappNumber.text.trim().length < 8) {
+        missing.add('WhatsApp number');
+      }
+      if (_addressLine.text.trim().isEmpty) missing.add('Address');
+    }
+    if (missing.isEmpty) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.danger,
+        content: Text('Please fill required fields: ${missing.join(", ")}'),
+      ),
+    );
+    return false;
   }
 
   Widget _buildProfileFormStep() {
@@ -848,205 +1215,836 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               ],
             ),
           ),
-        SectionCard(
-          title: '1. Personal Details',
+        if (_formSubStep == 0) ...[
+        NumberedFormCard(
+          number: 1,
+          title: 'Basic details',
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _field(_fullName, 'Full Name *'),
-              const SizedBox(height: 10),
+              LabeledField(
+                label: 'Full name',
+                isRequired: true,
+                child: TextField(
+                  controller: _fullName,
+                  decoration: skyInputDecoration('Enter full name'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Profile for',
+                child: SkySegmentedToggle<ProfileGender>(
+                  value: _gender,
+                  options: const [
+                    (value: ProfileGender.groom, label: 'Groom'),
+                    (value: ProfileGender.bride, label: 'Bride'),
+                  ],
+                  onChanged: (v) => setState(() => _gender = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Date of birth',
+                isRequired: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () async {
+                    final picked = await showSkyBirthDatePicker(
+                      context: context,
+                      initialDate: _dob,
+                      firstYear: 1970,
+                      lastYear: 2008,
+                    );
+                    if (picked != null) setState(() => _dob = picked);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            formatDate(_dob),
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$_calculatedAge yrs',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
-                    child: InkWell(
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _dob,
-                          firstDate: DateTime(1975),
-                          lastDate: DateTime(2008),
-                        );
-                        if (picked != null) setState(() => _dob = picked);
-                      },
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Date of Birth (Auto-Age)',
-                        ),
-                        child: Text(
-                          '${formatDate(_dob)}  ($_calculatedAge yrs)',
-                        ),
+                    child: LabeledField(
+                      label: 'Height (Feet)',
+                      child: DropdownButtonFormField<int>(
+                        initialValue: _heightFeet,
+                        isExpanded: true,
+                        decoration: skyInputDecoration('Feet'),
+                        items: [4, 5, 6, 7]
+                            .map((ft) => DropdownMenuItem(
+                                value: ft, child: Text('$ft ft')))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() {
+                              _heightFeet = v;
+                              _height.text = '$_heightFeet ft $_heightInches in';
+                            });
+                          }
+                        },
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: _field(_height, 'Height')),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _maritalStatus,
-                      isExpanded: true,
-                      decoration:
-                          const InputDecoration(labelText: 'Marital Status'),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'Never Married',
-                            child: Text('Never Married')),
-                        DropdownMenuItem(
-                            value: 'Divorced', child: Text('Divorced')),
-                        DropdownMenuItem(
-                            value: 'Widowed', child: Text('Widowed')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => _maritalStatus = v);
-                      },
+                    child: LabeledField(
+                      label: 'Inches (0-11)',
+                      child: DropdownButtonFormField<int>(
+                        initialValue: _heightInches,
+                        isExpanded: true,
+                        decoration: skyInputDecoration('Inches'),
+                        items: List.generate(
+                          12,
+                          (i) => DropdownMenuItem(value: i, child: Text('$i in')),
+                        ),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() {
+                              _heightInches = v;
+                              _height.text = '$_heightFeet ft $_heightInches in';
+                            });
+                          }
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: _field(_motherTongue, 'Mother Tongue')),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Weight (kg)',
+                      child: TextField(
+                        controller: _weight,
+                        keyboardType: TextInputType.number,
+                        decoration: skyInputDecoration('e.g. 68'),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-              _field(_community, 'Community / Gotra Details'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _field(_nativePlace, 'Native Place')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_currentLocation, 'Current Location')),
-                ],
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Marital status',
+                isRequired: true,
+                child: SkyChoiceChips(
+                  options: const [
+                    'Never Married',
+                    'Divorced',
+                    'Widowed',
+                    'Awaiting divorce',
+                  ],
+                  value: _maritalStatus,
+                  onChanged: (v) => setState(() => _maritalStatus = v),
+                ),
               ),
-              const SizedBox(height: 10),
-              _field(_contactNumber, 'Contact Number *'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        SectionCard(
-          title: '2. Education & Occupation',
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(child: _field(_qualification, 'Qualification')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_institution, 'Institution')),
-                ],
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Mother tongue',
+                child: TextField(
+                  controller: _motherTongue,
+                  decoration: skyInputDecoration('e.g. Telugu / Marathi'),
+                ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _field(_occupation, 'Occupation')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_employer, 'Employer / Business')),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _field(_workLocation, 'Work Location')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_annualIncome, 'Annual Income')),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        SectionCard(
-          title: '3. Family Details',
-          child: Column(
-            children: [
-              _field(_father, 'Father\'s Name & Occupation'),
-              const SizedBox(height: 10),
-              _field(_mother, 'Mother\'s Name & Occupation'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _field(_brothers, 'Brothers')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_sisters, 'Sisters')),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _field(_familyTypeLocation, 'Family Type & Location'),
-              const SizedBox(height: 10),
-              _field(_familyNotes, 'Additional Family Notes (Optional)',
-                  maxLines: 2),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        SectionCard(
-          title: '4. Partner Preferences (Optional)',
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(child: _field(_prefAge, 'Preferred Age Range')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_prefHeight, 'Preferred Height Range')),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _field(_prefEdu, 'Preferred Education')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_prefOcc, 'Preferred Occupation')),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _field(_prefLoc, 'Preferred Location')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _field(_prefOther, 'Other Preferences')),
-                ],
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Known languages',
+                optionalText: '(optional)',
+                child: TextField(
+                  controller: _knownLanguages,
+                  decoration:
+                      skyInputDecoration('e.g. Telugu, Marathi, Hindi, English'),
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        SectionCard(
-          title: '5. Additional Details & Private Admin Remarks',
+        NumberedFormCard(
+          number: 2,
+          title: 'Community',
           child: Column(
             children: [
-              _field(_aboutMe, 'About Me (Optional)', maxLines: 2),
-              const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _field(_hobbies, 'Hobbies (Optional)')),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Religion',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _religion,
+                        decoration: skyInputDecoration('e.g. Hindu'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Caste',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _caste,
+                        decoration: skyInputDecoration('e.g. Padmashali'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Gotra',
+                optionalText: '(optional)',
+                child: TextField(
+                  controller: _gotra,
+                  decoration: skyInputDecoration('Enter gotra'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        ],
+        if (_formSubStep == 1) ...[
+        NumberedFormCard(
+          number: 3,
+          title: 'Horoscope',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: LabeledField(
+                      label: 'Time of birth',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _birthTimeOnly,
+                        decoration: skyInputDecoration('e.g. 08:30'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: LabeledField(
+                      label: 'AM / PM',
+                      child: SkySegmentedToggle<String>(
+                        value: _birthAmPm,
+                        options: const [
+                          (value: 'AM', label: 'AM'),
+                          (value: 'PM', label: 'PM'),
+                        ],
+                        onChanged: (v) => setState(() => _birthAmPm = v),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Place of birth',
+                isRequired: true,
+                child: TextField(
+                  controller: _placeOfBirth,
+                  decoration: skyInputDecoration('City / Town'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Rashi',
+                      isRequired: true,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: kRashiOptions.contains(_rashi.text)
+                            ? _rashi.text
+                            : null,
+                        isExpanded: true,
+                        decoration: skyInputDecoration('Select Rashi'),
+                        items: kRashiOptions
+                            .map((r) => DropdownMenuItem(
+                                value: r,
+                                child: Text(r, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _rashi.text = v);
+                        },
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
-                      child: _field(_otherDetails, 'Other Details (Optional)')),
+                    child: LabeledField(
+                      label: 'Nakshatra',
+                      isRequired: true,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: kNakshatraOptions.contains(_nakshatra.text)
+                            ? _nakshatra.text
+                            : null,
+                        isExpanded: true,
+                        decoration: skyInputDecoration('Select Nakshatra'),
+                        items: kNakshatraOptions
+                            .map((n) => DropdownMenuItem(
+                                value: n,
+                                child: Text(n, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _nakshatra.text = v);
+                        },
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-              _field(
-                _adminRemarks,
-                'Private Admin Remarks (Never visible to users)',
-                maxLines: 2,
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Pada',
+                child: SkySegmentedToggle<String>(
+                  value: ['1', '2', '3', '4'].contains(_pada.text.trim())
+                      ? _pada.text.trim()
+                      : '1',
+                  options: const [
+                    (value: '1', label: '1'),
+                    (value: '2', label: '2'),
+                    (value: '3', label: '3'),
+                    (value: '4', label: '4'),
+                  ],
+                  onChanged: (v) => setState(() => _pada.text = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Manglik',
+                child: SkySegmentedToggle<String>(
+                  value: ['Yes', 'No', 'Not sure'].contains(_manglik)
+                      ? _manglik
+                      : 'No',
+                  options: const [
+                    (value: 'Yes', label: 'Yes'),
+                    (value: 'No', label: 'No'),
+                    (value: 'Not sure', label: 'Not sure'),
+                  ],
+                  onChanged: (v) => setState(() => _manglik = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Graha details',
+                optionalText: '(optional)',
+                child: TextField(
+                  controller: _grahaDetails,
+                  decoration: skyInputDecoration('Enter graha details'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Kundli image',
+                optionalText: '(optional)',
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          side: const BorderSide(color: AppColors.border),
+                        ),
+                        onPressed: () async {
+                          final file = await FilePicker.pickFile(
+                            type: FileType.image,
+                          );
+                          if (file == null) return;
+                          final bytes = await file.xFile.readAsBytes();
+                          setState(() {
+                            _kundliFile = (bytes: bytes, filename: file.name);
+                          });
+                        },
+                        icon: const Icon(Icons.upload_file_outlined, size: 18),
+                        label: Text(
+                          _kundliFile != null
+                              ? 'Kundli: ${_kundliFile!.filename}'
+                              : 'Upload Kundli Image',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (_kundliFile != null) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Remove Kundli Image',
+                        onPressed: () => setState(() => _kundliFile = null),
+                        icon: const Icon(Icons.close_rounded,
+                            color: AppColors.danger),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            OutlinedButton(
-              onPressed: () => setState(() => _step = _useOcr ? 1 : 0),
-              child: const Text('Back'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () => setState(() => _step = 3),
-              icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Continue to Photos'),
-            ),
-          ],
+        const SizedBox(height: 14),
+        NumberedFormCard(
+          number: 4,
+          title: 'Education & career',
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Qualification',
+                      child: TextField(
+                        controller: _qualification,
+                        decoration: skyInputDecoration('e.g. B.Tech / MBA'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Occupation',
+                      child: TextField(
+                        controller: _occupation,
+                        decoration: skyInputDecoration('e.g. Software Engineer'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Company',
+                      child: TextField(
+                        controller: _employer,
+                        decoration: skyInputDecoration('Company / Business'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Annual income',
+                      child: TextField(
+                        controller: _annualIncome,
+                        decoration: skyInputDecoration('e.g. 12 LPA'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        ],
+        if (_formSubStep == 2) ...[
+        NumberedFormCard(
+          number: 5,
+          title: 'Family',
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: LabeledField(
+                      label: "Father's name",
+                      isRequired: true,
+                      child: TextField(
+                        controller: _fatherName,
+                        decoration: skyInputDecoration('Full name'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: LabeledField(
+                      label: 'Occupation',
+                      child: TextField(
+                        controller: _fatherOccupation,
+                        decoration: skyInputDecoration('e.g. Business'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Age',
+                      child: TextField(
+                        controller: _fatherAge,
+                        keyboardType: TextInputType.number,
+                        decoration: skyInputDecoration('Age'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: LabeledField(
+                      label: "Mother's name",
+                      isRequired: true,
+                      child: TextField(
+                        controller: _motherName,
+                        decoration: skyInputDecoration('Full name'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: LabeledField(
+                      label: 'Occupation',
+                      child: TextField(
+                        controller: _motherOccupation,
+                        decoration: skyInputDecoration('e.g. Homemaker'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Age',
+                      child: TextField(
+                        controller: _motherAge,
+                        keyboardType: TextInputType.number,
+                        decoration: skyInputDecoration('Age'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Brothers',
+                      child: SkyCounterField(
+                        value: _brothersCount,
+                        onChanged: (v) {
+                          setState(() {
+                            _brothersCount = v;
+                            _brothers.text = '$v';
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Sisters',
+                      child: SkyCounterField(
+                        value: _sistersCount,
+                        onChanged: (v) {
+                          setState(() {
+                            _sistersCount = v;
+                            _sisters.text = '$v';
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: "Brothers' details",
+                child: TextField(
+                  controller: _brotherDetails,
+                  decoration: skyInputDecoration('Occupation, married or single'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: "Sisters' details",
+                child: TextField(
+                  controller: _sisterDetails,
+                  decoration: skyInputDecoration('Occupation, married or single'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Native place',
+                child: TextField(
+                  controller: _nativePlace,
+                  decoration: skyInputDecoration('e.g. Solapur, Maharashtra'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        NumberedFormCard(
+          number: 6,
+          title: 'Lifestyle & location',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LabeledField(
+                label: 'Diet',
+                child: SkySegmentedToggle<String>(
+                  value: ['Vegetarian', 'Eggetarian', 'Non-veg'].contains(_diet)
+                      ? _diet
+                      : 'Vegetarian',
+                  options: const [
+                    (value: 'Vegetarian', label: 'Vegetarian'),
+                    (value: 'Eggetarian', label: 'Eggetarian'),
+                    (value: 'Non-veg', label: 'Non-veg'),
+                  ],
+                  onChanged: (v) => setState(() => _diet = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Smoking',
+                child: SkySegmentedToggle<String>(
+                  value: ['No', 'Sometimes', 'Yes'].contains(_smoking)
+                      ? _smoking
+                      : 'No',
+                  options: const [
+                    (value: 'No', label: 'No'),
+                    (value: 'Sometimes', label: 'Sometimes'),
+                    (value: 'Yes', label: 'Yes'),
+                  ],
+                  onChanged: (v) => setState(() => _smoking = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Drinking',
+                child: SkySegmentedToggle<String>(
+                  value: ['No', 'Sometimes', 'Yes'].contains(_drinking)
+                      ? _drinking
+                      : 'No',
+                  options: const [
+                    (value: 'No', label: 'No'),
+                    (value: 'Sometimes', label: 'Sometimes'),
+                    (value: 'Yes', label: 'Yes'),
+                  ],
+                  onChanged: (v) => setState(() => _drinking = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Hobbies',
+                optionalText: '(optional)',
+                child: TextField(
+                  controller: _hobbies,
+                  decoration: skyInputDecoration('e.g. Reading, Music, Travel'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'City',
+                      child: TextField(
+                        controller: _city,
+                        decoration: skyInputDecoration('City'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'State',
+                      child: TextField(
+                        controller: _state,
+                        decoration: skyInputDecoration('State'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Country',
+                      child: TextField(
+                        controller: _country,
+                        decoration: skyInputDecoration('Country'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Willing to relocate',
+                child: SkySegmentedToggle<String>(
+                  value: ['Yes', 'No', 'Maybe'].contains(_willingToRelocate)
+                      ? _willingToRelocate
+                      : 'Yes',
+                  options: const [
+                    (value: 'Yes', label: 'Yes'),
+                    (value: 'No', label: 'No'),
+                    (value: 'Maybe', label: 'Maybe'),
+                  ],
+                  onChanged: (v) => setState(() => _willingToRelocate = v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        ],
+        if (_formSubStep == 3) ...[
+        NumberedFormCard(
+          number: 7,
+          title: 'Contact & address',
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Mobile number',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _contactNumber,
+                        keyboardType: TextInputType.phone,
+                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'WhatsApp number',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _whatsappNumber,
+                        keyboardType: TextInputType.phone,
+                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Email',
+                child: TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: skyInputDecoration('name@example.com'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Address',
+                isRequired: true,
+                child: TextField(
+                  controller: _addressLine,
+                  maxLines: 2,
+                  decoration: skyInputDecoration('House no, street, area'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Private admin remarks',
+                optionalText: '(optional)',
+                child: TextField(
+                  controller: _adminRemarks,
+                  maxLines: 2,
+                  decoration: skyInputDecoration('Notes for the admin team'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded,
+                      size: 14, color: AppColors.textSecondary),
+                  SizedBox(width: 6),
+                  Text(
+                    'Only the admin team can see this',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        ],
+        const SizedBox(height: 20),
+        SkyPillActionsRow(
+          onBack: _formSubStep > 0
+              ? () {
+                  setState(() => _formSubStep--);
+                  _scrollToTop();
+                }
+              : () {
+                  setState(() => _step = _useOcr ? 1 : 0);
+                  _scrollToTop();
+                },
+          onNext: () {
+            if (!_validateCurrentFormSubStep()) return;
+            setState(() {
+              if (_formSubStep < 3) {
+                _formSubStep++;
+              } else {
+                _step = 3;
+              }
+            });
+            _scrollToTop();
+          },
+          nextLabel:
+              _formSubStep < 3 ? 'Save & continue' : 'Continue to photos',
         ),
       ],
     );
@@ -1201,6 +2199,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                                     onTap: () {
                                                       setState(() {
                                                         _photos.removeAt(i);
+                                                        if (i < _photoFiles.length) {
+                                                          _photoFiles.removeAt(i);
+                                                        }
                                                         if (_photos
                                                                 .isNotEmpty &&
                                                             !_photos.any((p) =>
@@ -1270,24 +2271,46 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: _photos.length >= maxPhotos
-                                ? null
-                                : () {
-                                    setState(() {
-                                      final idx = _photos.length + 1;
-                                      _photos.add(
-                                        ProfilePhoto(
-                                          id: 'NEW-$idx',
-                                          label: 'Photo $idx',
-                                          isPrimary: _photos.isEmpty,
-                                        ),
+                          SizedBox(
+                            height: 48,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                shape: const StadiumBorder(),
+                                elevation: 0,
+                              ),
+                              onPressed: _photos.length >= maxPhotos
+                                  ? null
+                                  : () async {
+                                      final file = await FilePicker.pickFile(
+                                        type: FileType.image,
                                       );
-                                    });
-                                  },
-                            icon: const Icon(Icons.add_a_photo_outlined,
-                                size: 18),
-                            label: const Text('Add Demo Photo'),
+                                      if (file == null) return;
+                                      final bytes =
+                                          await file.xFile.readAsBytes();
+                                      setState(() {
+                                        final idx = _photos.length + 1;
+                                        _photoFiles.add((
+                                          bytes: bytes,
+                                          filename: file.name,
+                                        ));
+                                        _photos.add(
+                                          ProfilePhoto(
+                                            id: 'NEW-$idx',
+                                            label: file.name,
+                                            isPrimary: _photos.isEmpty,
+                                          ),
+                                        );
+                                      });
+                                    },
+                              icon: const Icon(Icons.add_a_photo_outlined,
+                                  size: 18),
+                              label: const Text(
+                                'Pick Photo',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1296,25 +2319,17 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                  ),
-                  onPressed: () => setState(() => _step = 2),
-                  child: const Text('Back'),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => setState(() => _step = 4),
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    label: const Text('Continue to Payment'),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 18),
+            SkyPillActionsRow(
+              onBack: () {
+                setState(() => _step = 2);
+                _scrollToTop();
+              },
+              onNext: () {
+                setState(() => _step = 4);
+                _scrollToTop();
+              },
+              nextLabel: 'Save & continue',
             ),
           ],
         ),
@@ -1607,25 +2622,16 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                  ),
-                  onPressed: () => setState(() => _step = 3),
-                  child: const Text('Back'),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _completeAccountCreation,
-                    icon: const Icon(Icons.check_circle_outline_rounded,
-                        size: 18),
-                    label: const Text('Create Account'),
-                  ),
-                ),
-              ],
+            SkyPillActionsRow(
+              onBack: _submitting
+                  ? null
+                  : () {
+                      setState(() => _step = 3);
+                      _scrollToTop();
+                    },
+              onNext: _submitting ? null : _completeAccountCreation,
+              nextLabel: _submitting ? 'Creating...' : 'Create Account',
+              nextIcon: Icons.check_circle_outline_rounded,
             ),
           ],
         ),
@@ -1841,37 +2847,95 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   ],
                 ),
                 const SizedBox(height: 22),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: credentialsText));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'Login details copied. You can now paste and share them.'),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.share_rounded, size: 18),
-                  label: const Text('Share Credentials'),
+                SizedBox(
+                  height: 50,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      elevation: 0,
+                    ),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: credentialsText));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'Login details copied. You can now paste and share them.'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    label: const Text(
+                      'Share Credentials',
+                      style: TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Ready to send SMS to ${p.contactNumber}.',
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.sms_outlined, size: 18),
-                  label: const Text('Send SMS'),
+                SizedBox(
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.border),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: () async {
+                      final phone =
+                          p.contactNumber.replaceAll(RegExp(r'\s+'), '');
+                      final smsBody =
+                          'Namaste ${p.fullName}! Welcome to Padmashali Matrimony.\n'
+                          'Your profile has been created.\n\n'
+                          'Profile ID: ${p.id}\n'
+                          'Username: ${p.username}\n'
+                          'Temporary Password: $_tempPassword\n\n'
+                          'Login here: https://padmashalimatrimony.in/app\n'
+                          '(Please change your password after first login.)';
+                      final smsUri = Uri(
+                        scheme: 'sms',
+                        path: phone,
+                        queryParameters: {'body': smsBody},
+                      );
+                      final launched = await launchUrl(
+                        smsUri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                      if (!launched && context.mounted) {
+                        await Clipboard.setData(ClipboardData(text: smsBody));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'SMS app unavailable on this device. Message copied for $phone.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.sms_outlined, size: 18),
+                    label: const Text(
+                      'Send SMS',
+                      style: TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 6),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Done'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 46,
+                  child: TextButton(
+                    style: TextButton.styleFrom(shape: const StadiumBorder()),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1953,18 +3017,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    int maxLines = 1,
-  }) {
-    return TextField(
-      controller: controller,
-      maxLines: maxLines,
-      decoration: InputDecoration(labelText: label),
     );
   }
 }

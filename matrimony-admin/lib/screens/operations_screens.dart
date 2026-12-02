@@ -145,22 +145,38 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                         color: AppColors.primaryContainer,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: p.avatarAsset != null
+                      child: p.primaryImageUrl != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: Image.asset(
-                                p.avatarAsset!,
+                              child: Image.network(
+                                p.primaryImageUrl!,
                                 fit: BoxFit.cover,
                                 alignment: Alignment.topCenter,
+                                errorBuilder: (_, __, ___) => Icon(
+                                  p.gender == ProfileGender.bride
+                                      ? Icons.person_3_rounded
+                                      : Icons.person_rounded,
+                                  color: AppColors.primary,
+                                  size: 30,
+                                ),
                               ),
                             )
-                          : Icon(
-                              p.gender == ProfileGender.bride
-                                  ? Icons.person_3_rounded
-                                  : Icons.person_rounded,
-                              color: AppColors.primary,
-                              size: 30,
-                            ),
+                          : p.avatarAsset != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.asset(
+                                    p.avatarAsset!,
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.topCenter,
+                                  ),
+                                )
+                              : Icon(
+                                  p.gender == ProfileGender.bride
+                                      ? Icons.person_3_rounded
+                                      : Icons.person_rounded,
+                                  color: AppColors.primary,
+                                  size: 30,
+                                ),
                     ),
                   ),
                 ),

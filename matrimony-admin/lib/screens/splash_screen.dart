@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/demo_data.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
+import 'admin_shell.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -17,10 +20,14 @@ class _SplashScreenState extends State<SplashScreen>
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  late final Future<bool> _sessionCheckFuture;
 
   @override
   void initState() {
     super.initState();
+    _sessionCheckFuture = ApiClient.instance
+        .tryRefreshSession()
+        .timeout(const Duration(seconds: 4), onTimeout: () => false);
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
@@ -52,8 +59,17 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  void _goToLogin() {
+  Future<void> _goToLogin() async {
     if (!mounted) return;
+    final hasSession = await _sessionCheckFuture;
+    if (!mounted) return;
+    if (hasSession) {
+      DemoStore.instance.loadAllFromBackend();
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const AdminShell()),
+      );
+      return;
+    }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );

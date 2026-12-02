@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -447,14 +448,30 @@ class DigitalBillScreen extends StatelessWidget {
         title: Text('Digital Bill • ${payment.receiptNumber}'),
         actions: [
           IconButton(
-            tooltip: 'Download PDF (Demo)',
+            tooltip: 'Download PDF',
             icon: const Icon(Icons.download_rounded),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Receipt ${payment.receiptNumber} saved as PDF.'),
-                ),
-              );
+            onPressed: () async {
+              final receiptId = int.tryParse(payment.id);
+              if (receiptId == null) return;
+              try {
+                final bytes =
+                    await ApiClient.instance.downloadReceiptPdf(receiptId);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Receipt ${payment.receiptNumber}.pdf fetched (${bytes.length} bytes).',
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('PDF download failed: $e')),
+                  );
+                }
+              }
             },
           ),
           IconButton(
@@ -796,7 +813,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: () {
+          onPressed: () async {
             final p = store.getProfileById(_selectedProfileId);
             if (p == null) return;
             final now = DateTime.now();
@@ -811,28 +828,33 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                     ? 'Pending: ₹$pendingText'
                     : '$baseRemarks • Pending: ₹$pendingText')
                 : baseRemarks;
-            store.recordPayment(
-              PaymentRecord(
-                id: 'PAY-${now.millisecondsSinceEpoch}',
-                receiptNumber: store.nextReceiptNumber(),
-                profileId: p.id,
-                customerName: p.fullName,
+            final subDays =
+                _endDate.difference(_startDate).inDays.clamp(1, 3650);
+            try {
+              await store.recordPaymentRemote(
+                profile: p,
                 amount: amt,
                 paymentDate: now,
                 paymentMode: _mode,
                 transactionReference: _txCtrl.text.trim(),
-                subscriptionStart: _startDate,
-                subscriptionExpiry: _endDate,
                 status: _status,
+                subscriptionDays: subDays,
                 adminRemarks: remarks,
-              ),
-            );
-            Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                  content:
-                      Text('Payment saved and digital receipt is ready.')),
-            );
+              );
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content:
+                        Text('Payment saved and digital receipt is ready.')),
+              );
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Failed to record payment: $e')),
+                );
+              }
+            }
           },
           child: const Text('Save Payment'),
         ),

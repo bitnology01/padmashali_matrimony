@@ -1,6 +1,6 @@
 enum ProfileGender { bride, groom }
 
-enum AccountStatus { active, suspended }
+enum AccountStatus { active, suspended, deactivated }
 
 enum SubscriptionStatus { active, expiringSoon, expired }
 
@@ -10,21 +10,82 @@ enum PaymentStatus { paid, unpaid, partial, refunded }
 
 enum MatchRequestStatus { pending, accepted, rejected, cancelled }
 
+const List<String> kRashiOptions = [
+  'Mesha (Aries)',
+  'Vrishabha (Taurus)',
+  'Mithuna (Gemini)',
+  'Karka (Cancer)',
+  'Simha (Leo)',
+  'Kanya (Virgo)',
+  'Tula (Libra)',
+  'Vrishchika (Scorpio)',
+  'Dhanu (Sagittarius)',
+  'Makara (Capricorn)',
+  'Kumbha (Aquarius)',
+  'Meena (Pisces)',
+];
+
+const List<String> kNakshatraOptions = [
+  'Ashwini',
+  'Bharani',
+  'Krittika',
+  'Rohini',
+  'Mrigashira',
+  'Ardra',
+  'Punarvasu',
+  'Pushya',
+  'Ashlesha',
+  'Magha',
+  'Purva Phalguni',
+  'Uttara Phalguni',
+  'Hasta',
+  'Chitra',
+  'Swati',
+  'Vishakha',
+  'Anuradha',
+  'Jyeshtha',
+  'Mula',
+  'Purva Ashadha',
+  'Uttara Ashadha',
+  'Shravana',
+  'Dhanishta',
+  'Shatabhisha',
+  'Purva Bhadrapada',
+  'Uttara Bhadrapada',
+  'Revati',
+];
+
 class ProfilePhoto {
   final String id;
+  final int? backendId;
   final String label;
+  final String? imageUrl;
+  final String? cloudinaryPublicId;
   final bool isPrimary;
 
   const ProfilePhoto({
     required this.id,
+    this.backendId,
     required this.label,
+    this.imageUrl,
+    this.cloudinaryPublicId,
     this.isPrimary = false,
   });
 
-  ProfilePhoto copyWith({String? id, String? label, bool? isPrimary}) {
+  ProfilePhoto copyWith({
+    String? id,
+    int? backendId,
+    String? label,
+    String? imageUrl,
+    String? cloudinaryPublicId,
+    bool? isPrimary,
+  }) {
     return ProfilePhoto(
       id: id ?? this.id,
+      backendId: backendId ?? this.backendId,
       label: label ?? this.label,
+      imageUrl: imageUrl ?? this.imageUrl,
+      cloudinaryPublicId: cloudinaryPublicId ?? this.cloudinaryPublicId,
       isPrimary: isPrimary ?? this.isPrimary,
     );
   }
@@ -32,8 +93,11 @@ class ProfilePhoto {
 
 class Profile {
   final String id; // e.g., BRD1001, GRM1001
+  final int? backendId;
+  final int? userId;
   final ProfileGender gender;
   final String username;
+  final String currentPassword;
   final AccountStatus accountStatus;
   final SubscriptionStatus subscriptionStatus;
   final DateTime subscriptionStart;
@@ -41,44 +105,78 @@ class Profile {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  // 1. Personal
+  // 1. Basic
   final String fullName;
   final DateTime dateOfBirth;
   final String height;
+  final String weight;
   final String maritalStatus;
-  final String communityDetails;
   final String motherTongue;
-  final String nativePlace;
-  final String currentLocation;
-  final String contactNumber;
+  final String knownLanguages;
 
-  // 2. Education & Occupation
+  // 2. Community
+  final String religion;
+  final String caste;
+  final String gotra;
+  final String communityDetails;
+
+  // 3. Horoscope
+  final String timeOfBirth;
+  final String placeOfBirth;
+  final String rashi;
+  final String nakshatra;
+  final String pada;
+  final String manglik;
+  final String grahaDetails;
+  final String kundliImageUrl;
+
+  // 4. Education & Career
   final String qualification;
-  final String institution;
+  final String institution; // College
+  final String educationField; // Field
   final String occupation;
-  final String employerOrBusiness;
+  final String employerOrBusiness; // Company
   final String workLocation;
   final String annualIncome;
 
-  // 3. Family
+  // 5. Family
   final String fatherNameAndOccupation;
+  final String fatherAge;
   final String motherNameAndOccupation;
+  final String motherAge;
   final String brothers;
+  final String brotherDetails;
   final String sisters;
+  final String sisterDetails;
+  final String nativePlace;
   final String familyTypeAndLocation;
   final String familyNotes;
 
-  // 4. Partner Preferences (Optional)
+  // 6. Lifestyle & Location
+  final String diet;
+  final String smoking;
+  final String drinking;
+  final String hobbies;
+  final String city;
+  final String state;
+  final String country;
+  final String willingToRelocate;
+  final String currentLocation;
+
+  // 7. Contact & Address
+  final String contactNumber; // Mobile number
+  final String whatsappNumber;
+  final String email;
+  final String addressLine;
+
+  // Optional / Legacy
   final String preferredAgeRange;
   final String preferredHeightRange;
   final String preferredEducation;
   final String preferredOccupation;
   final String preferredLocation;
   final String preferredOther;
-
-  // 5. Additional
   final String aboutMe;
-  final String hobbies;
   final String otherDetails;
   final String adminRemarks; // Private to Admin
 
@@ -88,8 +186,11 @@ class Profile {
 
   const Profile({
     required this.id,
+    this.backendId,
+    this.userId,
     required this.gender,
     required this.username,
+    this.currentPassword = '',
     required this.accountStatus,
     required this.subscriptionStatus,
     required this.subscriptionStart,
@@ -99,24 +200,52 @@ class Profile {
     required this.fullName,
     required this.dateOfBirth,
     required this.height,
+    this.weight = '',
     required this.maritalStatus,
-    required this.communityDetails,
+    this.religion = 'Hindu',
+    this.caste = 'Padmashali',
+    this.gotra = '',
+    this.communityDetails = '',
     required this.motherTongue,
+    this.knownLanguages = '',
+    this.timeOfBirth = '',
+    this.placeOfBirth = '',
+    this.rashi = '',
+    this.nakshatra = '',
+    this.pada = '',
+    this.manglik = '',
+    this.grahaDetails = '',
+    this.kundliImageUrl = '',
     required this.nativePlace,
-    required this.currentLocation,
+    this.currentLocation = '',
     required this.contactNumber,
+    this.whatsappNumber = '',
+    this.email = '',
+    this.addressLine = '',
     required this.qualification,
     required this.institution,
+    this.educationField = '',
     required this.occupation,
     required this.employerOrBusiness,
-    required this.workLocation,
+    this.workLocation = '',
     required this.annualIncome,
     required this.fatherNameAndOccupation,
+    this.fatherAge = '',
     required this.motherNameAndOccupation,
+    this.motherAge = '',
     required this.brothers,
+    this.brotherDetails = '',
     required this.sisters,
-    required this.familyTypeAndLocation,
-    required this.familyNotes,
+    this.sisterDetails = '',
+    this.familyTypeAndLocation = '',
+    this.familyNotes = '',
+    this.diet = '',
+    this.smoking = '',
+    this.drinking = '',
+    this.city = '',
+    this.state = '',
+    this.country = 'India',
+    this.willingToRelocate = '',
     this.preferredAgeRange = '',
     this.preferredHeightRange = '',
     this.preferredEducation = '',
@@ -156,7 +285,24 @@ class Profile {
     return SubscriptionStatus.active;
   }
 
+  String? get primaryImageUrl {
+    for (final ph in photos) {
+      if (ph.isPrimary && ph.imageUrl != null && ph.imageUrl!.isNotEmpty) {
+        return ph.imageUrl;
+      }
+    }
+    for (final ph in photos) {
+      if (ph.imageUrl != null && ph.imageUrl!.isNotEmpty) {
+        return ph.imageUrl;
+      }
+    }
+    return null;
+  }
+
   Profile copyWith({
+    int? backendId,
+    int? userId,
+    String? currentPassword,
     AccountStatus? accountStatus,
     SubscriptionStatus? subscriptionStatus,
     DateTime? subscriptionStart,
@@ -165,24 +311,52 @@ class Profile {
     String? fullName,
     DateTime? dateOfBirth,
     String? height,
+    String? weight,
     String? maritalStatus,
+    String? religion,
+    String? caste,
+    String? gotra,
     String? communityDetails,
     String? motherTongue,
+    String? knownLanguages,
+    String? timeOfBirth,
+    String? placeOfBirth,
+    String? rashi,
+    String? nakshatra,
+    String? pada,
+    String? manglik,
+    String? grahaDetails,
+    String? kundliImageUrl,
     String? nativePlace,
     String? currentLocation,
     String? contactNumber,
+    String? whatsappNumber,
+    String? email,
+    String? addressLine,
     String? qualification,
     String? institution,
+    String? educationField,
     String? occupation,
     String? employerOrBusiness,
     String? workLocation,
     String? annualIncome,
     String? fatherNameAndOccupation,
+    String? fatherAge,
     String? motherNameAndOccupation,
+    String? motherAge,
     String? brothers,
+    String? brotherDetails,
     String? sisters,
+    String? sisterDetails,
     String? familyTypeAndLocation,
     String? familyNotes,
+    String? diet,
+    String? smoking,
+    String? drinking,
+    String? city,
+    String? state,
+    String? country,
+    String? willingToRelocate,
     String? preferredAgeRange,
     String? preferredHeightRange,
     String? preferredEducation,
@@ -198,8 +372,11 @@ class Profile {
   }) {
     return Profile(
       id: id,
+      backendId: backendId ?? this.backendId,
+      userId: userId ?? this.userId,
       gender: gender,
       username: username,
+      currentPassword: currentPassword ?? this.currentPassword,
       accountStatus: accountStatus ?? this.accountStatus,
       subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
       subscriptionStart: subscriptionStart ?? this.subscriptionStart,
@@ -209,27 +386,55 @@ class Profile {
       fullName: fullName ?? this.fullName,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       height: height ?? this.height,
+      weight: weight ?? this.weight,
       maritalStatus: maritalStatus ?? this.maritalStatus,
+      religion: religion ?? this.religion,
+      caste: caste ?? this.caste,
+      gotra: gotra ?? this.gotra,
       communityDetails: communityDetails ?? this.communityDetails,
       motherTongue: motherTongue ?? this.motherTongue,
+      knownLanguages: knownLanguages ?? this.knownLanguages,
+      timeOfBirth: timeOfBirth ?? this.timeOfBirth,
+      placeOfBirth: placeOfBirth ?? this.placeOfBirth,
+      rashi: rashi ?? this.rashi,
+      nakshatra: nakshatra ?? this.nakshatra,
+      pada: pada ?? this.pada,
+      manglik: manglik ?? this.manglik,
+      grahaDetails: grahaDetails ?? this.grahaDetails,
+      kundliImageUrl: kundliImageUrl ?? this.kundliImageUrl,
       nativePlace: nativePlace ?? this.nativePlace,
       currentLocation: currentLocation ?? this.currentLocation,
       contactNumber: contactNumber ?? this.contactNumber,
+      whatsappNumber: whatsappNumber ?? this.whatsappNumber,
+      email: email ?? this.email,
+      addressLine: addressLine ?? this.addressLine,
       qualification: qualification ?? this.qualification,
       institution: institution ?? this.institution,
+      educationField: educationField ?? this.educationField,
       occupation: occupation ?? this.occupation,
       employerOrBusiness: employerOrBusiness ?? this.employerOrBusiness,
       workLocation: workLocation ?? this.workLocation,
       annualIncome: annualIncome ?? this.annualIncome,
       fatherNameAndOccupation:
           fatherNameAndOccupation ?? this.fatherNameAndOccupation,
+      fatherAge: fatherAge ?? this.fatherAge,
       motherNameAndOccupation:
           motherNameAndOccupation ?? this.motherNameAndOccupation,
+      motherAge: motherAge ?? this.motherAge,
       brothers: brothers ?? this.brothers,
+      brotherDetails: brotherDetails ?? this.brotherDetails,
       sisters: sisters ?? this.sisters,
+      sisterDetails: sisterDetails ?? this.sisterDetails,
       familyTypeAndLocation:
           familyTypeAndLocation ?? this.familyTypeAndLocation,
       familyNotes: familyNotes ?? this.familyNotes,
+      diet: diet ?? this.diet,
+      smoking: smoking ?? this.smoking,
+      drinking: drinking ?? this.drinking,
+      city: city ?? this.city,
+      state: state ?? this.state,
+      country: country ?? this.country,
+      willingToRelocate: willingToRelocate ?? this.willingToRelocate,
       preferredAgeRange: preferredAgeRange ?? this.preferredAgeRange,
       preferredHeightRange: preferredHeightRange ?? this.preferredHeightRange,
       preferredEducation: preferredEducation ?? this.preferredEducation,
@@ -389,32 +594,70 @@ class ActivityLogEntry {
 }
 
 class AppSettingsData {
+  final int defaultSubscriptionDays;
   final int defaultSubscriptionMonths;
   final int reminderLeadDays;
   final int maxPhotosPerProfile;
+  final bool requireGroomSubscription;
   final bool marathiOcrEnabled;
 
   const AppSettingsData({
+    this.defaultSubscriptionDays = 365,
     this.defaultSubscriptionMonths = 12,
     this.reminderLeadDays = 7,
     this.maxPhotosPerProfile = 3,
+    this.requireGroomSubscription = false,
     this.marathiOcrEnabled = true,
   });
 
   AppSettingsData copyWith({
+    int? defaultSubscriptionDays,
     int? defaultSubscriptionMonths,
     int? reminderLeadDays,
     int? maxPhotosPerProfile,
+    bool? requireGroomSubscription,
     bool? marathiOcrEnabled,
   }) {
+    final nextMonths = defaultSubscriptionMonths ??
+        (defaultSubscriptionDays != null
+            ? (defaultSubscriptionDays / 30).round().clamp(1, 36)
+            : this.defaultSubscriptionMonths);
+    final nextDays = defaultSubscriptionDays ??
+        (defaultSubscriptionMonths != null
+            ? defaultSubscriptionMonths * 30
+            : this.defaultSubscriptionDays);
     return AppSettingsData(
-      defaultSubscriptionMonths:
-          defaultSubscriptionMonths ?? this.defaultSubscriptionMonths,
+      defaultSubscriptionDays: nextDays,
+      defaultSubscriptionMonths: nextMonths,
       reminderLeadDays: reminderLeadDays ?? this.reminderLeadDays,
       maxPhotosPerProfile: maxPhotosPerProfile ?? this.maxPhotosPerProfile,
+      requireGroomSubscription:
+          requireGroomSubscription ?? this.requireGroomSubscription,
       marathiOcrEnabled: marathiOcrEnabled ?? this.marathiOcrEnabled,
     );
   }
+}
+
+class DashboardStats {
+  final int totalBrides;
+  final int totalGrooms;
+  final int activeProfiles;
+  final int expiredSubscriptions;
+  final int totalRequests;
+  final int pendingRequests;
+  final int acceptedRequests;
+  final int rejectedRequests;
+
+  const DashboardStats({
+    this.totalBrides = 0,
+    this.totalGrooms = 0,
+    this.activeProfiles = 0,
+    this.expiredSubscriptions = 0,
+    this.totalRequests = 0,
+    this.pendingRequests = 0,
+    this.acceptedRequests = 0,
+    this.rejectedRequests = 0,
+  });
 }
 
 class CompanyDetailsData {

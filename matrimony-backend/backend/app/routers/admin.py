@@ -6,20 +6,23 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import ist_today, require_admin
-from app.core.security import hash_password
+from app.core.security import decrypt_admin_password, encrypt_admin_password, hash_password
 from app.models import (
     AdminActivityLog,
     AppSetting,
     CompanyDetail,
     MatchRequest,
     MatchRequestStatus,
+    Notification,
     Payment,
     Profile,
+    ProfileImage,
     ProfileStatus,
     Receipt,
     Subscription,
     SubscriptionStatus,
     User,
+    UserDevice,
     UserRole,
 )
 from app.schemas.schemas import (
@@ -27,6 +30,7 @@ from app.schemas.schemas import (
     AdminCreateAccountResponse,
     AdminProfileOut,
     AdminProfileUpdate,
+    AdminResetPasswordRequest,
     AppSettingsOut,
     AppSettingsUpdate,
     CompanyDetailOut,
@@ -39,7 +43,7 @@ from app.schemas.schemas import (
     SubscriptionOut,
 )
 from app.services.audit_service import log_admin_action
-from app.services.cloudinary_service import get_signed_image_url
+from app.services.cloudinary_service import delete_profile_image, get_signed_image_url
 from app.services.ocr_service import parse_biodata_text
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
@@ -48,6 +52,17 @@ router = APIRouter(prefix="/api/admin", tags=["Admin"])
 def _generate_temp_password(length: int = 10) -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
     return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def _attach_admin_fields(profile: Profile) -> Profile:
+    for img in profile.images:
+        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    if profile.user:
+        profile.username = profile.user.username
+        profile.current_password = decrypt_admin_password(
+            profile.user.admin_encrypted_password
+        )
+    return profile
 
 
 def _next_profile_code(db: Session, gender: str) -> str:
@@ -100,6 +115,7 @@ def create_account_and_profile(
     user = User(
         username=username,
         password_hash=hash_password(temp_password),
+        admin_encrypted_password=encrypt_admin_password(temp_password),
         role=role,
         mobile_number=payload.mobile_number,
         is_active=True,
@@ -198,8 +214,7 @@ def list_profiles(
         )
     profiles = query.order_by(Profile.created_at.desc()).offset(skip).limit(limit).all()
     for p in profiles:
-        for img in p.images:
-            img.image_url = get_signed_image_url(img.cloudinary_public_id)
+        _attach_admin_fields(p)
     return profiles
 
 
@@ -213,9 +228,7 @@ def get_profile_detail(
     profile = db.get(Profile, profile_id)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
-    for img in profile.images:
-        img.image_url = get_signed_image_url(img.cloudinary_public_id)
-    return profile
+    return _attach_admin_fields(profile)
 
 
 @router.put("/profiles/{profile_id}", response_model=AdminProfileOut)
@@ -236,7 +249,7 @@ def update_profile(
     log_admin_action(db, current_user.id, "UPDATE_PROFILE", profile.profile_code)
     db.commit()
     db.refresh(profile)
-    return profile
+    return _attach_admin_fields(profile)
 
 
 @router.patch("/profiles/{profile_id}/status")
@@ -268,23 +281,100 @@ def update_profile_status(
     return {"message": "Status updated", "profile_status": profile.profile_status.value}
 
 
-@router.post("/users/{user_id}/reset-password")
-def reset_user_password(
-    user_id: int,
+@router.delete("/profiles/{profile_id}")
+def delete_profile_completely(
+    profile_id: int,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Issue a new temporary password for a user and force change on next login."""
+    """Permanently delete a profile, its user account, images, payments, receipts, subscriptions, and match requests."""
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    user = db.get(User, profile.user_id)
+    if user and user.role == UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete an Admin user")
+
+    profile_code = profile.profile_code
+    full_name = profile.full_name
+    user_id = profile.user_id
+
+    # 1. Remove images from Cloudinary (best-effort) and DB
+    for img in list(profile.images):
+        try:
+            delete_profile_image(img.cloudinary_public_id)
+        except Exception:
+            pass
+        db.delete(img)
+
+    kundli_public_id = (profile.horoscope_details or {}).get("kundli_public_id")
+    if kundli_public_id:
+        try:
+            delete_profile_image(str(kundli_public_id))
+        except Exception:
+            pass
+
+    # 2. Remove match requests referencing this profile
+    db.query(MatchRequest).filter(
+        (MatchRequest.bride_profile_id == profile_id)
+        | (MatchRequest.groom_profile_id == profile_id)
+    ).delete(synchronize_session=False)
+
+    # 3. Remove receipts, payments, subscriptions, notifications, and devices for this user
+    payment_ids = [
+        p.id for p in db.query(Payment.id).filter(Payment.user_id == user_id).all()
+    ]
+    if payment_ids:
+        db.query(Receipt).filter(Receipt.payment_id.in_(payment_ids)).delete(
+            synchronize_session=False
+        )
+    db.query(Payment).filter(Payment.user_id == user_id).delete(synchronize_session=False)
+    db.query(Subscription).filter(Subscription.user_id == user_id).delete(synchronize_session=False)
+    db.query(Notification).filter(Notification.user_id == user_id).delete(synchronize_session=False)
+    db.query(UserDevice).filter(UserDevice.user_id == user_id).delete(synchronize_session=False)
+
+    # 4. Delete profile and user
+    db.delete(profile)
+    db.flush()
+    if user:
+        db.delete(user)
+
+    log_admin_action(
+        db,
+        current_user.id,
+        "DELETE_PROFILE",
+        profile_code,
+        {"full_name": full_name, "user_id": user_id},
+    )
+    db.commit()
+    return {"message": f"Profile {profile_code} deleted completely"}
+
+
+@router.post("/users/{user_id}/reset-password")
+def reset_user_password(
+    user_id: int,
+    payload: AdminResetPasswordRequest | None = None,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Set a new password for a user (or generate a temporary password if none provided)."""
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
-    temp_password = _generate_temp_password()
-    user.password_hash = hash_password(temp_password)
-    user.must_change_password = True
+    if payload and payload.new_password:
+        new_password = payload.new_password
+        user.must_change_password = False
+    else:
+        new_password = _generate_temp_password()
+        user.must_change_password = True
+
+    user.password_hash = hash_password(new_password)
+    user.admin_encrypted_password = encrypt_admin_password(new_password)
     log_admin_action(db, current_user.id, "RESET_PASSWORD", user.username)
     db.commit()
-    return {"username": user.username, "temporary_password": temp_password}
+    return {"username": user.username, "temporary_password": new_password}
 
 
 @router.get("/requests", response_model=list[MatchRequestOut])

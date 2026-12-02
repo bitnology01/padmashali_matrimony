@@ -33,6 +33,10 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
 # ---------------------------------------------------------------------------
 # Profiles & Images
 # ---------------------------------------------------------------------------
@@ -50,20 +54,30 @@ class ProfileBase(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
     date_of_birth: date | None = None
     height_cm: int | None = Field(default=None, ge=100, le=250)
+    weight_kg: int | None = Field(default=None, ge=25, le=250)
     marital_status: str | None = None
+    religion: str | None = None
+    caste: str | None = None
+    gotra: str | None = None
     community_details: str | None = None
     mother_tongue: str | None = None
+    known_languages: str | None = None
     native_place: str | None = None
     current_location: str | None = None
     contact_number: str | None = None
+    whatsapp_number: str | None = None
+    email: str | None = None
     education: str | None = None
     institution: str | None = None
+    education_field: str | None = None
     occupation: str | None = None
     employer_or_business: str | None = None
     work_location: str | None = None
     income: Decimal | None = None
     address: dict[str, Any] | None = None
+    horoscope_details: dict[str, Any] | None = None
     family_details: dict[str, Any] | None = None
+    lifestyle_details: dict[str, Any] | None = None
     partner_preferences: dict[str, Any] | None = None
     about_me: str | None = None
     hobbies: str | None = None
@@ -96,6 +110,8 @@ class ProfilePublicOut(ProfileBase):
 
 class AdminProfileOut(ProfilePublicOut):
     user_id: int
+    username: str | None = None
+    current_password: str | None = None
     admin_remarks: str | None = None
     created_at: datetime
     updated_at: datetime

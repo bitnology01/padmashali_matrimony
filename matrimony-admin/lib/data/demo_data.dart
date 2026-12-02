@@ -1,26 +1,29 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/admin_models.dart';
+import '../services/api_client.dart';
+import '../services/backend_mapper.dart';
 
 class DemoStore extends ChangeNotifier {
-  DemoStore._internal() {
-    _seedData();
-  }
+  DemoStore._internal();
 
   static final DemoStore instance = DemoStore._internal();
+
+  final ApiClient _api = ApiClient.instance;
 
   final List<Profile> _profiles = [];
   final List<PaymentRecord> _payments = [];
   final List<MatchRequest> _requests = [];
   final List<AdminNotification> _notifications = [];
   final List<ActivityLogEntry> _activityLogs = [];
+  DashboardStats _dashboardStats = const DashboardStats();
   AppSettingsData _settings = const AppSettingsData();
   CompanyDetailsData _companyDetails = const CompanyDetailsData(
     companyName: 'Padmashali Matrimony',
     tagline: 'Trusted Community Matchmaking Service',
-    phone: '+91 98220 45123',
-    email: 'support@padmashalimatrimony.in',
-    address: '142, Sakhar Peth, Solapur, Maharashtra - 413005',
+    phone: '',
+    email: '',
+    address: '',
     termsSummary:
         'Accounts are created and verified by Padmashali Matrimony Admin. '
         'Subscriptions grant matchmaking access for the agreed period. '
@@ -30,6 +33,13 @@ class DemoStore extends ChangeNotifier {
         'never exposed to unauthorized users. Screenshot protection is '
         'enabled on profile views.',
   );
+
+  bool _isLoading = false;
+  String? _lastError;
+
+  bool get isLoading => _isLoading;
+  String? get lastError => _lastError;
+  DashboardStats get dashboardStats => _dashboardStats;
 
   List<Profile> get profiles => List.unmodifiable(_profiles);
   List<Profile> get brides =>
@@ -49,7 +59,23 @@ class DemoStore extends ChangeNotifier {
 
   Profile? getProfileById(String id) {
     for (final p in _profiles) {
-      if (p.id == id) return p;
+      if (p.id == id || p.backendId?.toString() == id) return p;
+    }
+    return null;
+  }
+
+  Profile? getProfileByBackendId(int? backendId) {
+    if (backendId == null) return null;
+    for (final p in _profiles) {
+      if (p.backendId == backendId) return p;
+    }
+    return null;
+  }
+
+  Profile? getProfileByUserId(int? userId) {
+    if (userId == null) return null;
+    for (final p in _profiles) {
+      if (p.userId == userId) return p;
     }
     return null;
   }
@@ -68,168 +94,495 @@ class DemoStore extends ChangeNotifier {
   }
 
   String nextReceiptNumber() {
-    return 'RCP-2026-${(101 + _payments.length).toString().padLeft(4, '0')}';
+    return 'RCPT-${DateTime.now().year}-${(1 + _payments.length).toString().padLeft(5, '0')}';
   }
 
-  ({Profile profile, PaymentRecord? payment, String tempPassword})
-      createAccount({
-    required Profile profile,
-    PaymentRecord? payment,
-  }) {
-    _profiles.insert(0, profile);
-    if (payment != null) {
-      _payments.insert(0, payment);
-    }
-    final tempPassword =
-        'PM@${profile.id.substring(3)}${DateTime.now().second.toString().padLeft(2, '0')}';
-    _notifications.insert(
-      0,
-      AdminNotification(
-        id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'New Account Created',
-        message:
-            '${profile.fullName} (${profile.id}) registered with ${payment != null ? "₹${payment.amount.toStringAsFixed(0)} payment" : "no payment"}.',
-        type: 'Account',
-        timestamp: DateTime.now(),
-      ),
-    );
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Created account & profile',
-        target: '${profile.id} - ${profile.fullName}',
-        timestamp: DateTime.now(),
-      ),
-    );
+  void clearAll() {
+    _profiles.clear();
+    _payments.clear();
+    _requests.clear();
+    _notifications.clear();
+    _activityLogs.clear();
+    _dashboardStats = const DashboardStats();
+    _lastError = null;
     notifyListeners();
-    return (profile: profile, payment: payment, tempPassword: tempPassword);
   }
 
-  void updateProfile(Profile updated) {
-    final idx = _profiles.indexWhere((p) => p.id == updated.id);
-    if (idx != -1) {
-      _profiles[idx] = updated.copyWith(updatedAt: DateTime.now());
-      _activityLogs.insert(
-        0,
-        ActivityLogEntry(
-          id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-          adminUser: 'Admin',
-          action: 'Edited profile details',
-          target: '${updated.id} - ${updated.fullName}',
-          timestamp: DateTime.now(),
-        ),
+  Future<void> loadAllFromBackend() async {
+    _isLoading = true;
+    _lastError = null;
+    notifyListeners();
+
+    try {
+      final results = await Future.wait([
+        _api.get('/api/admin/dashboard'),
+        _api.get('/api/admin/profiles', query: {'limit': 100}),
+        _api.get('/api/admin/subscriptions', query: {'limit': 100}),
+        _api.get('/api/admin/payments', query: {'limit': 100}),
+        _api.get('/api/admin/requests', query: {'limit': 100}),
+        _api.get('/api/admin/activity-logs', query: {'limit': 100}),
+        _api.get('/api/admin/settings'),
+        _api.get('/api/company-details'),
+        _api.get('/api/notifications', query: {'limit': 50}),
+      ]);
+
+      // 1. Dashboard stats
+      final dash = (results[0] as Map).cast<String, dynamic>();
+      _dashboardStats = DashboardStats(
+        totalBrides: (dash['total_brides'] as num?)?.toInt() ?? 0,
+        totalGrooms: (dash['total_grooms'] as num?)?.toInt() ?? 0,
+        activeProfiles: (dash['active_profiles'] as num?)?.toInt() ?? 0,
+        expiredSubscriptions:
+            (dash['expired_subscriptions'] as num?)?.toInt() ?? 0,
+        totalRequests: (dash['total_requests'] as num?)?.toInt() ?? 0,
+        pendingRequests: (dash['pending_requests'] as num?)?.toInt() ?? 0,
+        acceptedRequests: (dash['accepted_requests'] as num?)?.toInt() ?? 0,
+        rejectedRequests: (dash['rejected_requests'] as num?)?.toInt() ?? 0,
       );
+
+      // 2. Subscriptions mapped by user_id (latest per user) & by id
+      final subsRaw = (results[2] as List?) ?? const [];
+      final latestSubByUser = <int, Map<String, dynamic>>{};
+      final subById = <int, Map<String, dynamic>>{};
+      for (final item in subsRaw) {
+        final m = (item as Map).cast<String, dynamic>();
+        final subId = (m['id'] as num?)?.toInt();
+        final userId = (m['user_id'] as num?)?.toInt();
+        if (subId != null) subById[subId] = m;
+        if (userId != null) {
+          final existing = latestSubByUser[userId];
+          if (existing == null ||
+              ((m['id'] as num?)?.toInt() ?? 0) >
+                  ((existing['id'] as num?)?.toInt() ?? 0)) {
+            latestSubByUser[userId] = m;
+          }
+        }
+      }
+
+      // 3. Profiles
+      final profilesRaw = (results[1] as List?) ?? const [];
+      _profiles
+        ..clear()
+        ..addAll(profilesRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          final userId = (m['user_id'] as num?)?.toInt();
+          return BackendMapper.profileFromJson(
+            m,
+            subscriptionJson: userId != null ? latestSubByUser[userId] : null,
+          );
+        }));
+
+      // 4. Payments
+      final paymentsRaw = (results[3] as List?) ?? const [];
+      _payments
+        ..clear()
+        ..addAll(paymentsRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          final userId = (m['user_id'] as num?)?.toInt();
+          final subId = (m['subscription_id'] as num?)?.toInt();
+          final profile = getProfileByUserId(userId);
+          final sub = subId != null ? subById[subId] : null;
+          final payDate = BackendMapper.parseDate(m['payment_date']);
+          final subStart = sub != null
+              ? BackendMapper.parseDate(sub['start_date'], fallback: payDate)
+              : payDate;
+          final subExpiry = sub != null
+              ? BackendMapper.parseDate(sub['expiry_date'],
+                  fallback: payDate.add(const Duration(days: 365)))
+              : payDate.add(const Duration(days: 365));
+          final idInt = (m['id'] as num?)?.toInt() ?? 0;
+          final dateTag =
+              '${payDate.year}${payDate.month.toString().padLeft(2, '0')}${payDate.day.toString().padLeft(2, '0')}';
+
+          return PaymentRecord(
+            id: idInt.toString(),
+            receiptNumber: 'RCPT-$dateTag-${idInt.toString().padLeft(5, '0')}',
+            profileId: profile?.id ?? 'USR-$userId',
+            customerName: profile?.fullName ?? 'User #$userId',
+            amount: double.tryParse(m['amount']?.toString() ?? '0') ?? 0,
+            paymentDate: payDate,
+            paymentMode: BackendMapper.parsePaymentMode(m['payment_mode']),
+            transactionReference:
+                (m['transaction_reference'] ?? '').toString(),
+            subscriptionStart: subStart,
+            subscriptionExpiry: subExpiry,
+            status: BackendMapper.parsePaymentStatus(m['payment_status']),
+          );
+        }));
+
+      // 5. Matchmaking requests
+      final reqsRaw = (results[4] as List?) ?? const [];
+      _requests
+        ..clear()
+        ..addAll(reqsRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          final brideBackendId = (m['bride_profile_id'] as num?)?.toInt();
+          final groomBackendId = (m['groom_profile_id'] as num?)?.toInt();
+          final bride = getProfileByBackendId(brideBackendId);
+          final groom = getProfileByBackendId(groomBackendId);
+          final reqDate = BackendMapper.parseDate(m['request_date']);
+          final respDate = m['response_date'] != null
+              ? BackendMapper.parseDate(m['response_date'])
+              : null;
+          final status = BackendMapper.parseMatchStatus(m['status']);
+
+          return MatchRequest(
+            id: m['id'].toString(),
+            brideId: bride?.id ?? 'BRD#$brideBackendId',
+            brideName: bride?.fullName ?? 'Bride #$brideBackendId',
+            groomId: groom?.id ?? 'GRM#$groomBackendId',
+            groomName: groom?.fullName ?? 'Groom #$groomBackendId',
+            requestDate: reqDate,
+            responseDate: respDate,
+            status: status,
+            interactionTimeline: [
+              'Request sent by ${bride?.fullName ?? "Bride"}',
+              if (status == MatchRequestStatus.accepted)
+                'Accepted by ${groom?.fullName ?? "Groom"}'
+              else if (status == MatchRequestStatus.rejected)
+                'Rejected by ${groom?.fullName ?? "Groom"}'
+              else if (status == MatchRequestStatus.cancelled)
+                'Cancelled'
+              else
+                'Awaiting Groom response',
+            ],
+          );
+        }));
+
+      // 6. Activity logs
+      final logsRaw = (results[5] as List?) ?? const [];
+      _activityLogs
+        ..clear()
+        ..addAll(logsRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          return ActivityLogEntry(
+            id: (m['id'] ?? '').toString(),
+            adminUser: m['admin_user_id'] != null
+                ? 'Admin #${m['admin_user_id']}'
+                : 'Admin',
+            action: (m['action'] ?? '').toString(),
+            target: (m['target'] ?? '').toString(),
+            timestamp: BackendMapper.parseDate(m['timestamp']),
+          );
+        }));
+
+      // 7. Settings
+      final sMap = (results[6] as Map).cast<String, dynamic>();
+      final defaultDays =
+          (sMap['default_subscription_days'] as num?)?.toInt() ?? 365;
+      _settings = _settings.copyWith(
+        defaultSubscriptionDays: defaultDays,
+        defaultSubscriptionMonths: (defaultDays / 30).round().clamp(1, 36),
+        reminderLeadDays:
+            (sMap['expiry_reminder_days'] as num?)?.toInt() ?? 7,
+        requireGroomSubscription: sMap['require_groom_subscription'] == true,
+        maxPhotosPerProfile:
+            (sMap['max_photos_per_profile'] as num?)?.toInt() ?? 3,
+      );
+
+      // 8. Company Details
+      final cMap = (results[7] as Map).cast<String, dynamic>();
+      _companyDetails = _companyDetails.copyWith(
+        companyName:
+            (cMap['company_name'] ?? 'Padmashali Matrimony').toString(),
+        email: (cMap['contact_email'] ?? '').toString(),
+        phone: (cMap['contact_phone'] ?? '').toString(),
+        tagline: (cMap['about_text'] ?? _companyDetails.tagline).toString(),
+      );
+
+      // 9. Notifications
+      final notifsRaw = (results[8] as List?) ?? const [];
+      _notifications
+        ..clear()
+        ..addAll(notifsRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          return AdminNotification(
+            id: m['id'].toString(),
+            title: (m['title'] ?? '').toString(),
+            message: (m['message'] ?? '').toString(),
+            type: (m['notification_type'] ?? 'Info').toString(),
+            timestamp: BackendMapper.parseDate(m['created_at']),
+            isRead: m['is_read'] == true,
+          );
+        }));
+    } catch (e) {
+      _lastError = e.toString();
+    } finally {
+      _isLoading = false;
       notifyListeners();
     }
   }
 
-  void toggleAccountStatus(String profileId) {
-    final idx = _profiles.indexWhere((p) => p.id == profileId);
-    if (idx == -1) return;
-    final current = _profiles[idx];
-    final nextStatus = current.accountStatus == AccountStatus.active
-        ? AccountStatus.suspended
-        : AccountStatus.active;
-    _profiles[idx] = current.copyWith(
-      accountStatus: nextStatus,
-      updatedAt: DateTime.now(),
-    );
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: nextStatus == AccountStatus.suspended
-            ? 'Suspended account'
-            : 'Reactivated account',
-        target: '${current.id} - ${current.fullName}',
-        timestamp: DateTime.now(),
-      ),
-    );
-    notifyListeners();
+  Future<({Map<String, dynamic> fields, List<String> warnings})>
+      extractOcrRemote(String rawText) async {
+    final resp = await _api.post('/api/admin/ocr/extract', body: {
+      'raw_text': rawText,
+    }) as Map<String, dynamic>;
+    final fields =
+        (resp['extracted_fields'] as Map?)?.cast<String, dynamic>() ?? {};
+    final warnings = ((resp['warnings'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    return (fields: fields, warnings: warnings);
   }
 
-  void deleteProfile(String profileId) {
-    final idx = _profiles.indexWhere((p) => p.id == profileId);
-    if (idx == -1) return;
-    final removed = _profiles.removeAt(idx);
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Deleted profile',
-        target: removed.fullName,
-        timestamp: DateTime.now(),
-      ),
-    );
-    notifyListeners();
-  }
+  Future<
+      ({
+        Profile profile,
+        PaymentRecord? payment,
+        String tempPassword,
+        String? receiptNumber,
+      })> createAccountRemote({
+    required Profile profile,
+    PaymentRecord? payment,
+    int? subscriptionDays,
+    List<({Uint8List bytes, String filename})> photoFiles = const [],
+    ({Uint8List bytes, String filename})? kundliFile,
+  }) async {
+    final body = <String, dynamic>{
+      'gender': profile.gender == ProfileGender.bride ? 'BRIDE' : 'GROOM',
+      'mobile_number': profile.contactNumber.trim(),
+      'profile': BackendMapper.profileToPayload(profile),
+      'admin_remarks': profile.adminRemarks.trim().isEmpty
+          ? null
+          : profile.adminRemarks.trim(),
+      if (subscriptionDays != null) 'subscription_days': subscriptionDays,
+      if (payment != null) ...{
+        'amount': payment.amount,
+        'payment_date': BackendMapper.toIsoDate(payment.paymentDate),
+        'payment_mode': BackendMapper.paymentModeToApi(payment.paymentMode),
+        'transaction_reference': payment.transactionReference.trim().isEmpty
+            ? null
+            : payment.transactionReference.trim(),
+        'payment_status': BackendMapper.paymentStatusToApi(payment.status),
+      },
+    };
 
-  void recordPayment(PaymentRecord payment) {
-    _payments.insert(0, payment);
-    final idx = _profiles.indexWhere((p) => p.id == payment.profileId);
-    if (idx != -1) {
-      final p = _profiles[idx];
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final expiry = DateTime(payment.subscriptionExpiry.year,
-          payment.subscriptionExpiry.month, payment.subscriptionExpiry.day);
-      final daysLeft = expiry.difference(today).inDays;
-      final nextSubStatus = daysLeft < 0
-          ? SubscriptionStatus.expired
-          : daysLeft <= 10
-              ? SubscriptionStatus.expiringSoon
-              : SubscriptionStatus.active;
-      _profiles[idx] = p.copyWith(
-        subscriptionStart: payment.subscriptionStart,
-        subscriptionExpiry: payment.subscriptionExpiry,
-        subscriptionStatus: nextSubStatus,
-        updatedAt: DateTime.now(),
+    final resp =
+        await _api.post('/api/admin/profiles', body: body) as Map<String, dynamic>;
+
+    final createdProfileId = (resp['profile_id'] as num).toInt();
+    for (final file in photoFiles) {
+      await _api.uploadProfilePhoto(
+        profileId: createdProfileId,
+        bytes: file.bytes,
+        filename: file.filename,
       );
     }
-    _notifications.insert(
-      0,
-      AdminNotification(
-        id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Payment Recorded',
-        message:
-            'Receipt ${payment.receiptNumber} (₹${payment.amount.toStringAsFixed(0)}) recorded for ${payment.customerName} (${payment.profileId}).',
-        type: 'Payment',
-        timestamp: DateTime.now(),
-      ),
+    if (kundliFile != null) {
+      await _api.uploadKundliImage(
+        profileId: createdProfileId,
+        bytes: kundliFile.bytes,
+        filename: kundliFile.filename,
+      );
+    }
+
+    await loadAllFromBackend();
+
+    final createdProfile = getProfileByBackendId(createdProfileId) ?? profile;
+    return (
+      profile: createdProfile,
+      payment: payment,
+      tempPassword: (resp['temporary_password'] ?? '').toString(),
+      receiptNumber: resp['receipt_number']?.toString(),
     );
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Recorded payment ${payment.receiptNumber}',
-        target: '${payment.profileId} - ₹${payment.amount.toStringAsFixed(0)}',
-        timestamp: DateTime.now(),
-      ),
+  }
+
+  Future<void> updateProfileRemote(Profile updated) async {
+    if (updated.backendId == null) {
+      throw const ApiException('Missing backend profile ID');
+    }
+    final body = BackendMapper.profileToPayload(updated);
+    body['admin_remarks'] = updated.adminRemarks.trim().isEmpty
+        ? null
+        : updated.adminRemarks.trim();
+
+    await _api.put('/api/admin/profiles/${updated.backendId}', body: body);
+    await loadAllFromBackend();
+  }
+
+  Future<void> updateAccountStatusRemote(
+    String profileId,
+    AccountStatus nextStatus,
+  ) async {
+    final profile = getProfileById(profileId);
+    if (profile?.backendId == null) {
+      throw const ApiException('Missing backend profile ID');
+    }
+    await _api.patch(
+      '/api/admin/profiles/${profile!.backendId}/status',
+      body: {
+        'profile_status': BackendMapper.accountStatusToApi(nextStatus),
+        'is_active': nextStatus == AccountStatus.active,
+      },
     );
+    await loadAllFromBackend();
+  }
+
+  Future<void> deleteProfileRemote(String profileId) async {
+    final profile = getProfileById(profileId);
+    if (profile?.backendId == null) {
+      throw const ApiException('Missing backend profile ID');
+    }
+    await _api.delete('/api/admin/profiles/${profile!.backendId}');
+    await loadAllFromBackend();
+  }
+
+  Future<({String username, String temporaryPassword})>
+      resetUserPasswordRemote(int userId, {String? newPassword}) async {
+    final resp = await _api.post(
+      '/api/admin/users/$userId/reset-password',
+      body: newPassword != null ? {'new_password': newPassword} : null,
+    ) as Map<String, dynamic>;
+    await loadAllFromBackend();
+    return (
+      username: (resp['username'] ?? '').toString(),
+      temporaryPassword: (resp['temporary_password'] ?? '').toString(),
+    );
+  }
+
+  Future<void> uploadPhotoRemote(
+    Profile profile,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    if (profile.backendId == null) {
+      throw const ApiException('Missing backend profile ID');
+    }
+    await _api.uploadProfilePhoto(
+      profileId: profile.backendId!,
+      bytes: bytes,
+      filename: filename,
+    );
+    await loadAllFromBackend();
+  }
+
+  Future<String> uploadKundliRemote(
+    Profile profile,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    if (profile.backendId == null) {
+      throw const ApiException('Missing backend profile ID');
+    }
+    final resp = await _api.uploadKundliImage(
+      profileId: profile.backendId!,
+      bytes: bytes,
+      filename: filename,
+    );
+    await loadAllFromBackend();
+    return (resp['kundli_image_url'] ?? '').toString();
+  }
+
+  Future<void> deletePhotoRemote(Profile profile, ProfilePhoto photo) async {
+    if (profile.backendId == null || photo.backendId == null) {
+      throw const ApiException('Missing backend image ID');
+    }
+    await _api.delete(
+      '/api/profiles/${profile.backendId}/images/${photo.backendId}',
+    );
+    await loadAllFromBackend();
+  }
+
+  Future<void> setPrimaryPhotoRemote(
+      Profile profile, ProfilePhoto photo) async {
+    if (profile.backendId == null || photo.backendId == null) {
+      throw const ApiException('Missing backend image ID');
+    }
+    await _api.patch(
+      '/api/profiles/${profile.backendId}/images/${photo.backendId}/primary',
+    );
+    await loadAllFromBackend();
+  }
+
+  Future<void> recordPaymentRemote({
+    required Profile profile,
+    required double amount,
+    required DateTime paymentDate,
+    required PaymentMode paymentMode,
+    String transactionReference = '',
+    PaymentStatus status = PaymentStatus.paid,
+    int? subscriptionDays,
+    String adminRemarks = '',
+  }) async {
+    if (profile.userId == null) {
+      throw const ApiException('Missing backend user ID for this profile');
+    }
+    await _api.post('/api/admin/payments', body: {
+      'user_id': profile.userId,
+      'amount': amount,
+      'payment_date': BackendMapper.toIsoDate(paymentDate),
+      'payment_mode': BackendMapper.paymentModeToApi(paymentMode),
+      'transaction_reference': transactionReference.trim().isEmpty
+          ? null
+          : transactionReference.trim(),
+      'payment_status': BackendMapper.paymentStatusToApi(status),
+      if (subscriptionDays != null) 'subscription_days': subscriptionDays,
+      if (adminRemarks.trim().isNotEmpty) 'admin_remarks': adminRemarks.trim(),
+    });
+    await loadAllFromBackend();
+  }
+
+  Future<void> updateSettingsRemote(AppSettingsData next) async {
+    await _api.put('/api/admin/settings', body: {
+      'default_subscription_days': next.defaultSubscriptionDays,
+      'expiry_reminder_days': next.reminderLeadDays,
+      'require_groom_subscription': next.requireGroomSubscription,
+      'max_photos_per_profile': next.maxPhotosPerProfile,
+    });
+    _settings = next;
+    await loadAllFromBackend();
+  }
+
+  Future<void> updateCompanyDetailsRemote(CompanyDetailsData next) async {
+    await _api.put('/api/admin/company-details', body: {
+      'company_name': next.companyName,
+      'contact_email': next.email.trim().isEmpty ? null : next.email.trim(),
+      'contact_phone': next.phone.trim().isEmpty ? null : next.phone.trim(),
+      'about_text': next.tagline.trim().isEmpty ? null : next.tagline.trim(),
+    });
+    _companyDetails = next;
+    await loadAllFromBackend();
+  }
+
+  Future<void> markNotificationReadRemote(String id) async {
+    await _api.patch('/api/notifications/$id/read');
+    final idx = _notifications.indexWhere((n) => n.id == id);
+    if (idx != -1) {
+      _notifications[idx] = _notifications[idx].copyWith(isRead: true);
+      notifyListeners();
+    }
+  }
+
+  Future<void> markAllNotificationsReadRemote() async {
+    final unread = _notifications.where((n) => !n.isRead).toList();
+    for (final n in unread) {
+      try {
+        await _api.patch('/api/notifications/${n.id}/read');
+      } catch (_) {}
+    }
+    for (int i = 0; i < _notifications.length; i++) {
+      _notifications[i] = _notifications[i].copyWith(isRead: true);
+    }
     notifyListeners();
   }
 
-  void addPaymentCorrection(String paymentId, String note, PaymentStatus status) {
+  // Legacy synchronous wrappers kept for compatibility where needed
+  void toggleRequestFlag(String requestId) {
+    final idx = _requests.indexWhere((r) => r.id == requestId);
+    if (idx == -1) return;
+    _requests[idx] =
+        _requests[idx].copyWith(flaggedUnusual: !_requests[idx].flaggedUnusual);
+    notifyListeners();
+  }
+
+  void addPaymentCorrection(
+      String paymentId, String note, PaymentStatus status) {
     final idx = _payments.indexWhere((p) => p.id == paymentId);
     if (idx == -1) return;
     _payments[idx] = _payments[idx].copyWith(
       status: status,
       correctionNote: note,
-    );
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Added payment correction/refund note',
-        target: _payments[idx].receiptNumber,
-        timestamp: DateTime.now(),
-      ),
     );
     notifyListeners();
   }
@@ -247,662 +600,6 @@ class DemoStore extends ChangeNotifier {
       paymentDate: paymentDate,
       status: status,
     );
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Edited bill ${_payments[idx].receiptNumber}',
-        target: '₹${amount.toStringAsFixed(0)} • ${status.name}',
-        timestamp: DateTime.now(),
-      ),
-    );
     notifyListeners();
-  }
-
-  void toggleRequestFlag(String requestId) {
-    final idx = _requests.indexWhere((r) => r.id == requestId);
-    if (idx == -1) return;
-    _requests[idx] =
-        _requests[idx].copyWith(flaggedUnusual: !_requests[idx].flaggedUnusual);
-    notifyListeners();
-  }
-
-  void markNotificationRead(String id) {
-    final idx = _notifications.indexWhere((n) => n.id == id);
-    if (idx != -1) {
-      _notifications[idx] = _notifications[idx].copyWith(isRead: true);
-      notifyListeners();
-    }
-  }
-
-  void markAllNotificationsRead() {
-    for (int i = 0; i < _notifications.length; i++) {
-      _notifications[i] = _notifications[i].copyWith(isRead: true);
-    }
-    notifyListeners();
-  }
-
-  void updateSettings(AppSettingsData next) {
-    _settings = next;
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Updated app settings',
-        target:
-            '${next.defaultSubscriptionMonths}m sub, ${next.reminderLeadDays}d lead',
-        timestamp: DateTime.now(),
-      ),
-    );
-    notifyListeners();
-  }
-
-  void updateCompanyDetails(CompanyDetailsData next) {
-    _companyDetails = next;
-    _activityLogs.insert(
-      0,
-      ActivityLogEntry(
-        id: 'LOG-${DateTime.now().millisecondsSinceEpoch}',
-        adminUser: 'Admin',
-        action: 'Updated About Us / Company details',
-        target: next.companyName,
-        timestamp: DateTime.now(),
-      ),
-    );
-    notifyListeners();
-  }
-
-  void _seedData() {
-    final now = DateTime(2026, 12, 1);
-
-    _profiles.addAll([
-      Profile(
-        id: 'BRD1001',
-        gender: ProfileGender.bride,
-        username: 'ananya.kulkarni',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.active,
-        subscriptionStart: DateTime(2026, 6, 1),
-        subscriptionExpiry: DateTime(2027, 6, 1),
-        createdAt: DateTime(2026, 11, 28),
-        updatedAt: DateTime(2026, 11, 29),
-        fullName: 'Ananya Rajeshwar Adam',
-        dateOfBirth: DateTime(1999, 4, 14),
-        height: '5 ft 4 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Markandeya Gotra',
-        motherTongue: 'Telugu / Marathi',
-        nativePlace: 'Solapur, Maharashtra',
-        currentLocation: 'Pune, Maharashtra',
-        contactNumber: '+91 98231 11204',
-        qualification: 'B.E. Computer Engineering',
-        institution: 'COEP Pune',
-        occupation: 'Software Engineer',
-        employerOrBusiness: 'Infosys Ltd.',
-        workLocation: 'Hinjewadi, Pune',
-        annualIncome: '₹12 LPA',
-        fatherNameAndOccupation: 'Rajeshwar Adam (Textile Business)',
-        motherNameAndOccupation: 'Sunita Adam (Homemaker)',
-        brothers: '1 (Unmarried, Studying MBA)',
-        sisters: '1 (Married)',
-        familyTypeAndLocation: 'Nuclear • Solapur',
-        familyNotes: 'Well-settled business family in Solapur.',
-        preferredAgeRange: '26 - 30 yrs',
-        preferredHeightRange: '5 ft 7 in - 6 ft 0 in',
-        preferredEducation: 'Graduate / Post Graduate',
-        preferredOccupation: 'IT / Engineer / Business',
-        preferredLocation: 'Pune, Mumbai, Hyderabad',
-        aboutMe: 'Simple, career-oriented, values family traditions.',
-        hobbies: 'Reading, Classical Music, Travelling',
-        adminRemarks: 'Biodata verified with parents on phone.',
-        avatarAsset: 'assets/images/profiles/bride_1.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P1', label: 'Portrait Photo', isPrimary: true),
-          ProfilePhoto(id: 'P2', label: 'Family Event'),
-        ],
-      ),
-      Profile(
-        id: 'BRD1002',
-        gender: ProfileGender.bride,
-        username: 'sneha.gaddam',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.expiringSoon,
-        subscriptionStart: DateTime(2025, 12, 6),
-        subscriptionExpiry: now.add(const Duration(days: 5)),
-        createdAt: DateTime(2026, 11, 20),
-        updatedAt: DateTime(2026, 11, 25),
-        fullName: 'Sneha Venkatesh Gaddam',
-        dateOfBirth: DateTime(2000, 9, 22),
-        height: '5 ft 3 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Bhrugu Gotra',
-        motherTongue: 'Telugu',
-        nativePlace: 'Karimnagar, Telangana',
-        currentLocation: 'Hyderabad, Telangana',
-        contactNumber: '+91 97014 88321',
-        qualification: 'M.Pharm',
-        institution: 'Osmania University',
-        occupation: 'Clinical Research Associate',
-        employerOrBusiness: 'Dr. Reddy\'s Labs',
-        workLocation: 'Hyderabad',
-        annualIncome: '₹8.5 LPA',
-        fatherNameAndOccupation: 'Venkatesh Gaddam (Govt. Teacher)',
-        motherNameAndOccupation: 'Lakshmi Gaddam (Homemaker)',
-        brothers: 'None',
-        sisters: '1 (Younger, Studying)',
-        familyTypeAndLocation: 'Nuclear • Hyderabad',
-        familyNotes: 'Looking for a well-educated groom settled in Telangana/MH.',
-        preferredAgeRange: '25 - 29 yrs',
-        preferredHeightRange: '5 ft 6 in+',
-        preferredEducation: 'B.Tech / M.Tech / MBA / Pharma',
-        preferredLocation: 'Hyderabad, Pune',
-        aboutMe: 'Calm natured, enjoys cooking and badminton.',
-        hobbies: 'Badminton, Cooking',
-        adminRemarks: 'Subscription expires in 5 days — remind father.',
-        avatarAsset: 'assets/images/profiles/bride_2.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P3', label: 'Profile Photo 1', isPrimary: true),
-        ],
-      ),
-      Profile(
-        id: 'BRD1003',
-        gender: ProfileGender.bride,
-        username: 'pooja.nalla',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.expired,
-        subscriptionStart: DateTime(2025, 11, 1),
-        subscriptionExpiry: DateTime(2026, 11, 1),
-        createdAt: DateTime(2026, 10, 10),
-        updatedAt: DateTime(2026, 11, 2),
-        fullName: 'Pooja Srinivas Nalla',
-        dateOfBirth: DateTime(1997, 12, 3),
-        height: '5 ft 5 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Kashyapa Gotra',
-        motherTongue: 'Marathi / Telugu',
-        nativePlace: 'Bhiwandi, Maharashtra',
-        currentLocation: 'Thane, Maharashtra',
-        contactNumber: '+91 98192 55410',
-        qualification: 'CA (Chartered Accountant)',
-        institution: 'ICAI',
-        occupation: 'Senior Tax Consultant',
-        employerOrBusiness: 'Deloitte India',
-        workLocation: 'Mumbai',
-        annualIncome: '₹16 LPA',
-        fatherNameAndOccupation: 'Srinivas Nalla (Powerloom Owner)',
-        motherNameAndOccupation: 'Padma Nalla (Homemaker)',
-        brothers: '1 (Married)',
-        sisters: 'None',
-        familyTypeAndLocation: 'Joint • Bhiwandi',
-        familyNotes: 'Prefer Mumbai/Thane/Pune based groom.',
-        aboutMe: 'Independent and family-loving.',
-        adminRemarks: 'Renewal follow-up pending.',
-        avatarAsset: 'assets/images/profiles/bride_3.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P4', label: 'Formal Portrait', isPrimary: true),
-          ProfilePhoto(id: 'P5', label: 'Traditional'),
-          ProfilePhoto(id: 'P6', label: 'Casual'),
-        ],
-      ),
-      Profile(
-        id: 'BRD1004',
-        gender: ProfileGender.bride,
-        username: 'kavya.bommena',
-        accountStatus: AccountStatus.suspended,
-        subscriptionStatus: SubscriptionStatus.active,
-        subscriptionStart: DateTime(2026, 8, 15),
-        subscriptionExpiry: DateTime(2027, 8, 15),
-        createdAt: DateTime(2026, 11, 12),
-        updatedAt: DateTime(2026, 11, 27),
-        fullName: 'Kavya Ramesh Bommena',
-        dateOfBirth: DateTime(1998, 7, 19),
-        height: '5 ft 2 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali',
-        motherTongue: 'Telugu',
-        nativePlace: 'Warangal',
-        currentLocation: 'Bengaluru',
-        contactNumber: '+91 99450 32198',
-        qualification: 'MBA Finance',
-        institution: 'Christ University',
-        occupation: 'Financial Analyst',
-        employerOrBusiness: 'Accenture',
-        workLocation: 'Bengaluru',
-        annualIncome: '₹11 LPA',
-        fatherNameAndOccupation: 'Ramesh Bommena (Retired Bank Manager)',
-        motherNameAndOccupation: 'Vani Bommena (Homemaker)',
-        brothers: 'None',
-        sisters: 'None',
-        familyTypeAndLocation: 'Nuclear • Warangal',
-        familyNotes: 'Temporarily on hold per family request.',
-        adminRemarks: 'Suspended temporarily — family travelling.',
-        avatarAsset: 'assets/images/profiles/bride_4.jpg',
-      ),
-      Profile(
-        id: 'BRD1005',
-        gender: ProfileGender.bride,
-        username: 'divya.yeldi',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.active,
-        subscriptionStart: DateTime(2026, 10, 1),
-        subscriptionExpiry: DateTime(2027, 10, 1),
-        createdAt: DateTime(2026, 11, 30),
-        updatedAt: DateTime(2026, 12, 1),
-        fullName: 'Divya Mohan Yeldi',
-        dateOfBirth: DateTime(2001, 1, 16),
-        height: '5 ft 4 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Markandeya Gotra',
-        motherTongue: 'Telugu / Marathi',
-        nativePlace: 'Solapur, Maharashtra',
-        currentLocation: 'Pune, Maharashtra',
-        contactNumber: '+91 98234 71209',
-        qualification: 'B.Arch',
-        institution: 'BNCA Pune',
-        occupation: 'Interior Architect',
-        employerOrBusiness: 'Studio DesignCraft',
-        workLocation: 'Kothrud, Pune',
-        annualIncome: '₹9.5 LPA',
-        fatherNameAndOccupation: 'Mohan Yeldi (Textile Merchant)',
-        motherNameAndOccupation: 'Kavita Yeldi (Homemaker)',
-        brothers: '1 (Software Engineer)',
-        sisters: 'None',
-        familyTypeAndLocation: 'Nuclear • Solapur',
-        familyNotes: 'Cultured and modern family.',
-        aboutMe: 'Creative, loves architecture and classical dance.',
-        hobbies: 'Sketching, Bharatanatyam',
-        avatarAsset: 'assets/images/profiles/bride_5.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P11', label: 'Portrait', isPrimary: true),
-        ],
-      ),
-      Profile(
-        id: 'GRM1001',
-        gender: ProfileGender.groom,
-        username: 'rohit.konda',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.active,
-        subscriptionStart: DateTime(2026, 7, 1),
-        subscriptionExpiry: DateTime(2027, 7, 1),
-        createdAt: DateTime(2026, 11, 29),
-        updatedAt: DateTime(2026, 11, 30),
-        fullName: 'Rohit Shankar Konda',
-        dateOfBirth: DateTime(1996, 8, 11),
-        height: '5 ft 10 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Markandeya Gotra',
-        motherTongue: 'Marathi / Telugu',
-        nativePlace: 'Solapur, Maharashtra',
-        currentLocation: 'Pune, Maharashtra',
-        contactNumber: '+91 98225 77412',
-        qualification: 'M.Tech (Data Science)',
-        institution: 'NIT Surathkal',
-        occupation: 'Senior Software Engineer',
-        employerOrBusiness: 'Microsoft India',
-        workLocation: 'Hyderabad / Pune Hybrid',
-        annualIncome: '₹28 LPA',
-        fatherNameAndOccupation: 'Shankar Konda (Garment Exporter)',
-        motherNameAndOccupation: 'Meena Konda (Homemaker)',
-        brothers: 'None',
-        sisters: '1 (Married, Settled in Pune)',
-        familyTypeAndLocation: 'Nuclear • Solapur',
-        familyNotes: 'Own house in Solapur and flat in Pune.',
-        preferredAgeRange: '24 - 28 yrs',
-        preferredHeightRange: '5 ft 3 in - 5 ft 7 in',
-        preferredEducation: 'Graduate / Working Professional',
-        preferredLocation: 'Maharashtra / Telangana',
-        aboutMe: 'Fitness enthusiast, grounded, values mutual respect.',
-        hobbies: 'Trekking, Photography, Cricket',
-        adminRemarks: 'High-demand profile, OCR-created & verified.',
-        avatarAsset: 'assets/images/profiles/groom_1.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P7', label: 'Headshot', isPrimary: true),
-          ProfilePhoto(id: 'P8', label: 'Outdoor'),
-        ],
-      ),
-      Profile(
-        id: 'GRM1002',
-        gender: ProfileGender.groom,
-        username: 'aditya.chilka',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.expiringSoon,
-        subscriptionStart: DateTime(2025, 12, 5),
-        subscriptionExpiry: now.add(const Duration(days: 4)),
-        createdAt: DateTime(2026, 11, 24),
-        updatedAt: DateTime(2026, 11, 26),
-        fullName: 'Aditya Prakash Chilka',
-        dateOfBirth: DateTime(1995, 2, 27),
-        height: '5 ft 9 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Vasishta Gotra',
-        motherTongue: 'Telugu',
-        nativePlace: 'Nizamabad, Telangana',
-        currentLocation: 'Hyderabad, Telangana',
-        contactNumber: '+91 96661 20488',
-        qualification: 'B.Tech + MBA',
-        institution: 'IIM Kozhikode',
-        occupation: 'Product Manager',
-        employerOrBusiness: 'Razorpay',
-        workLocation: 'Bengaluru / Hyderabad',
-        annualIncome: '₹32 LPA',
-        fatherNameAndOccupation: 'Prakash Chilka (Civil Contractor)',
-        motherNameAndOccupation: 'Sarita Chilka (Homemaker)',
-        brothers: '1 (Younger, Software Developer)',
-        sisters: 'None',
-        familyTypeAndLocation: 'Nuclear • Nizamabad',
-        familyNotes: 'No dowry expectations. Looking for educated bride.',
-        aboutMe: 'Calm, analytical, loves travel and reading.',
-        hobbies: 'Reading, Cycling',
-        adminRemarks: 'Expiring in 4 days.',
-        avatarAsset: 'assets/images/profiles/groom_2.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P9', label: 'Formal Suit', isPrimary: true),
-        ],
-      ),
-      Profile(
-        id: 'GRM1003',
-        gender: ProfileGender.groom,
-        username: 'vikram.dasari',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.active,
-        subscriptionStart: DateTime(2026, 9, 10),
-        subscriptionExpiry: DateTime(2027, 9, 10),
-        createdAt: DateTime(2026, 11, 18),
-        updatedAt: DateTime(2026, 11, 19),
-        fullName: 'Vikram Narayana Dasari',
-        dateOfBirth: DateTime(1997, 11, 5),
-        height: '5 ft 8 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali',
-        motherTongue: 'Marathi',
-        nativePlace: 'Ichalkaranji, Maharashtra',
-        currentLocation: 'Ichalkaranji, Maharashtra',
-        contactNumber: '+91 94220 67123',
-        qualification: 'B.Com, Textile Management',
-        institution: 'DKTE Ichalkaranji',
-        occupation: 'Textile Business Owner',
-        employerOrBusiness: 'Dasari Weaving Mills',
-        workLocation: 'Ichalkaranji',
-        annualIncome: '₹22 LPA',
-        fatherNameAndOccupation: 'Narayana Dasari (Industrialist)',
-        motherNameAndOccupation: 'Asha Dasari (Homemaker)',
-        brothers: '1 (Married, Joint Business)',
-        sisters: '1 (Married)',
-        familyTypeAndLocation: 'Joint • Ichalkaranji',
-        familyNotes: 'Well-established textile unit.',
-        aboutMe: 'Managing family textile business.',
-        adminRemarks: 'Paid via Cash at Solapur office.',
-        avatarAsset: 'assets/images/profiles/groom_3.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P10', label: 'Studio Photo', isPrimary: true),
-        ],
-      ),
-      Profile(
-        id: 'GRM1004',
-        gender: ProfileGender.groom,
-        username: 'nikhil.myana',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.expired,
-        subscriptionStart: DateTime(2025, 10, 15),
-        subscriptionExpiry: DateTime(2026, 10, 15),
-        createdAt: DateTime(2026, 10, 2),
-        updatedAt: DateTime(2026, 10, 20),
-        fullName: 'Nikhil Suresh Myana',
-        dateOfBirth: DateTime(1994, 5, 30),
-        height: '5 ft 11 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali',
-        motherTongue: 'Telugu / Marathi',
-        nativePlace: 'Latur, Maharashtra',
-        currentLocation: 'Mumbai, Maharashtra',
-        contactNumber: '+91 98334 90811',
-        qualification: 'MBBS, MD (General Medicine)',
-        institution: 'KEM Hospital, Mumbai',
-        occupation: 'Consultant Physician',
-        employerOrBusiness: 'Lilavati Hospital',
-        workLocation: 'Mumbai',
-        annualIncome: '₹35 LPA',
-        fatherNameAndOccupation: 'Dr. Suresh Myana (Physician)',
-        motherNameAndOccupation: 'Dr. Rekha Myana (Gynecologist)',
-        brothers: 'None',
-        sisters: '1 (Dentist, Married)',
-        familyTypeAndLocation: 'Nuclear • Latur',
-        familyNotes: 'Doctor family.',
-        aboutMe: 'Dedicated doctor, prefers medico or working bride.',
-        adminRemarks: 'Subscription expired; contact for renewal.',
-        avatarAsset: 'assets/images/profiles/groom_4.jpg',
-      ),
-      Profile(
-        id: 'GRM1005',
-        gender: ProfileGender.groom,
-        username: 'siddharth.yeldi',
-        accountStatus: AccountStatus.active,
-        subscriptionStatus: SubscriptionStatus.active,
-        subscriptionStart: DateTime(2026, 11, 1),
-        subscriptionExpiry: DateTime(2027, 11, 1),
-        createdAt: DateTime(2026, 12, 1),
-        updatedAt: DateTime(2026, 12, 1),
-        fullName: 'Siddharth Mahesh Yeldi',
-        dateOfBirth: DateTime(1999, 6, 12),
-        height: '5 ft 10 in',
-        maritalStatus: 'Never Married',
-        communityDetails: 'Padmashali • Bhrugu Gotra',
-        motherTongue: 'Marathi / Telugu',
-        nativePlace: 'Solapur, Maharashtra',
-        currentLocation: 'Pune, Maharashtra',
-        contactNumber: '+91 98501 44320',
-        qualification: 'B.E. Electronics & Telecom',
-        institution: 'PICT Pune',
-        occupation: 'Lead Systems Engineer',
-        employerOrBusiness: 'Nvidia Graphics',
-        workLocation: 'Pune',
-        annualIncome: '₹26 LPA',
-        fatherNameAndOccupation: 'Mahesh Yeldi (Chartered Accountant)',
-        motherNameAndOccupation: 'Jyoti Yeldi (Professor)',
-        brothers: 'None',
-        sisters: '1 (Married, Architect)',
-        familyTypeAndLocation: 'Nuclear • Pune',
-        familyNotes: 'Well-educated family settled in Pune.',
-        aboutMe: 'Simple, ambitious, enjoys fitness and music.',
-        hobbies: 'Running, Guitar, Reading',
-        avatarAsset: 'assets/images/profiles/groom_5.jpg',
-        photos: const [
-          ProfilePhoto(id: 'P12', label: 'Headshot', isPrimary: true),
-        ],
-      ),
-    ]);
-
-    _payments.addAll([
-      PaymentRecord(
-        id: 'PAY-101',
-        receiptNumber: 'RCP-2026-0101',
-        profileId: 'BRD1001',
-        customerName: 'Ananya Rajeshwar Adam',
-        amount: 2500,
-        paymentDate: DateTime(2026, 11, 28),
-        paymentMode: PaymentMode.upi,
-        transactionReference: 'UPI/433219881201',
-        subscriptionStart: DateTime(2026, 6, 1),
-        subscriptionExpiry: DateTime(2027, 6, 1),
-        status: PaymentStatus.paid,
-        adminRemarks: '12-month standard plan via GPay.',
-      ),
-      PaymentRecord(
-        id: 'PAY-102',
-        receiptNumber: 'RCP-2026-0102',
-        profileId: 'GRM1001',
-        customerName: 'Rohit Shankar Konda',
-        amount: 3000,
-        paymentDate: DateTime(2026, 11, 29),
-        paymentMode: PaymentMode.bankTransfer,
-        transactionReference: 'NEFT/HDFC882910',
-        subscriptionStart: DateTime(2026, 7, 1),
-        subscriptionExpiry: DateTime(2027, 7, 1),
-        status: PaymentStatus.paid,
-        adminRemarks: 'Annual premium plan.',
-      ),
-      PaymentRecord(
-        id: 'PAY-103',
-        receiptNumber: 'RCP-2026-0103',
-        profileId: 'GRM1003',
-        customerName: 'Vikram Narayana Dasari',
-        amount: 2500,
-        paymentDate: DateTime(2026, 11, 18),
-        paymentMode: PaymentMode.cash,
-        subscriptionStart: DateTime(2026, 9, 10),
-        subscriptionExpiry: DateTime(2027, 9, 10),
-        status: PaymentStatus.paid,
-        adminRemarks: 'Collected in person at office.',
-      ),
-      PaymentRecord(
-        id: 'PAY-104',
-        receiptNumber: 'RCP-2026-0104',
-        profileId: 'BRD1002',
-        customerName: 'Sneha Venkatesh Gaddam',
-        amount: 1500,
-        paymentDate: DateTime(2026, 11, 20),
-        paymentMode: PaymentMode.upi,
-        transactionReference: 'UPI/432509112233',
-        subscriptionStart: DateTime(2025, 12, 6),
-        subscriptionExpiry: now.add(const Duration(days: 5)),
-        status: PaymentStatus.partial,
-        adminRemarks: '₹1000 balance pending for renewal.',
-      ),
-      PaymentRecord(
-        id: 'PAY-105',
-        receiptNumber: 'RCP-2026-0105',
-        profileId: 'BRD1004',
-        customerName: 'Kavya Ramesh Bommena',
-        amount: 2500,
-        paymentDate: DateTime(2026, 11, 12),
-        paymentMode: PaymentMode.bankTransfer,
-        transactionReference: 'IMPS/991028371',
-        subscriptionStart: DateTime(2026, 8, 15),
-        subscriptionExpiry: DateTime(2027, 8, 15),
-        status: PaymentStatus.refunded,
-        adminRemarks: 'Refunded on hold request.',
-        correctionNote: 'Refunded ₹2500 via NEFT on 27 Nov 2026.',
-      ),
-    ]);
-
-    _requests.addAll([
-      MatchRequest(
-        id: 'REQ-501',
-        brideId: 'BRD1001',
-        brideName: 'Ananya Rajeshwar Adam',
-        groomId: 'GRM1001',
-        groomName: 'Rohit Shankar Konda',
-        requestDate: DateTime(2026, 11, 29, 10, 30),
-        responseDate: DateTime(2026, 11, 30, 14, 15),
-        status: MatchRequestStatus.accepted,
-        interactionTimeline: const [
-          '29 Nov 2026, 10:30 AM • Bride (BRD1001) sent match request to Groom (GRM1001).',
-          '29 Nov 2026, 10:31 AM • Push notification delivered to Groom.',
-          '30 Nov 2026, 02:15 PM • Groom (GRM1001) accepted the request.',
-          '30 Nov 2026, 02:16 PM • Bride notified of acceptance.',
-        ],
-      ),
-      MatchRequest(
-        id: 'REQ-502',
-        brideId: 'BRD1001',
-        brideName: 'Ananya Rajeshwar Adam',
-        groomId: 'GRM1002',
-        groomName: 'Aditya Prakash Chilka',
-        requestDate: DateTime(2026, 11, 30, 18, 05),
-        status: MatchRequestStatus.pending,
-        interactionTimeline: const [
-          '30 Nov 2026, 06:05 PM • Bride (BRD1001) sent match request to Groom (GRM1002).',
-          '30 Nov 2026, 06:06 PM • Push notification delivered to Groom.',
-          'Awaiting Groom response.',
-        ],
-      ),
-      MatchRequest(
-        id: 'REQ-503',
-        brideId: 'BRD1002',
-        brideName: 'Sneha Venkatesh Gaddam',
-        groomId: 'GRM1002',
-        groomName: 'Aditya Prakash Chilka',
-        requestDate: DateTime(2026, 11, 25, 11, 20),
-        responseDate: DateTime(2026, 11, 27, 09, 45),
-        status: MatchRequestStatus.rejected,
-        interactionTimeline: const [
-          '25 Nov 2026, 11:20 AM • Bride (BRD1002) sent match request to Groom (GRM1002).',
-          '27 Nov 2026, 09:45 AM • Groom (GRM1002) declined the request.',
-        ],
-      ),
-      MatchRequest(
-        id: 'REQ-504',
-        brideId: 'BRD1002',
-        brideName: 'Sneha Venkatesh Gaddam',
-        groomId: 'GRM1003',
-        groomName: 'Vikram Narayana Dasari',
-        requestDate: DateTime(2026, 12, 1, 09, 10),
-        status: MatchRequestStatus.pending,
-        flaggedUnusual: true,
-        interactionTimeline: const [
-          '01 Dec 2026, 09:10 AM • Bride (BRD1002) sent match request to Groom (GRM1003).',
-          'Note: Bride subscription expires in 5 days — monitor renewal.',
-        ],
-      ),
-    ]);
-
-    _notifications.addAll([
-      AdminNotification(
-        id: 'NTF-1',
-        title: 'Groom Accepted Request',
-        message: 'Rohit Konda (GRM1001) accepted request from Ananya Adam (BRD1001).',
-        type: 'Matchmaking',
-        timestamp: DateTime(2026, 11, 30, 14, 16),
-      ),
-      AdminNotification(
-        id: 'NTF-2',
-        title: 'Upcoming Subscription Expiry',
-        message: 'Aditya Chilka (GRM1002) expires in 4 days. Sneha Gaddam (BRD1002) expires in 5 days.',
-        type: 'Expiry',
-        timestamp: DateTime(2026, 12, 1, 08, 00),
-      ),
-      AdminNotification(
-        id: 'NTF-3',
-        title: 'New Payment Recorded',
-        message: 'Receipt RCP-2026-0102 for ₹3,000 recorded for Rohit Konda (GRM1001).',
-        type: 'Payment',
-        timestamp: DateTime(2026, 11, 29, 17, 45),
-        isRead: true,
-      ),
-      AdminNotification(
-        id: 'NTF-4',
-        title: 'OCR Review Completed',
-        message: 'Ananya Adam (BRD1001) created via Biodata OCR with 1 field corrected.',
-        type: 'OCR',
-        timestamp: DateTime(2026, 11, 28, 12, 10),
-        isRead: true,
-      ),
-    ]);
-
-    _activityLogs.addAll([
-      ActivityLogEntry(
-        id: 'LOG-1',
-        adminUser: 'Admin',
-        action: 'Created account & profile (OCR)',
-        target: 'BRD1001 - Ananya Rajeshwar Adam',
-        timestamp: DateTime(2026, 11, 28, 12, 10),
-      ),
-      ActivityLogEntry(
-        id: 'LOG-2',
-        adminUser: 'Admin',
-        action: 'Recorded payment RCP-2026-0102',
-        target: 'GRM1001 - ₹3,000',
-        timestamp: DateTime(2026, 11, 29, 17, 45),
-      ),
-      ActivityLogEntry(
-        id: 'LOG-3',
-        adminUser: 'Admin',
-        action: 'Suspended account',
-        target: 'BRD1004 - Kavya Ramesh Bommena',
-        timestamp: DateTime(2026, 11, 27, 16, 20),
-      ),
-    ]);
   }
 }
