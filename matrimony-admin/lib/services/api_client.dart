@@ -35,7 +35,12 @@ class ApiClient {
   int? _userId;
   bool _initialized = false;
 
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   static String _defaultBaseUrl() {
+    if (_envBaseUrl.trim().isNotEmpty) {
+      return _envBaseUrl.trim();
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
     }
