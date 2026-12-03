@@ -1,6 +1,7 @@
+import base64
 import secrets
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,7 @@ from app.models import (
     MatchRequestStatus,
     Notification,
     Payment,
+    PaymentStatus,
     Profile,
     ProfileImage,
     ProfileStatus,
@@ -39,11 +41,13 @@ from app.schemas.schemas import (
     OcrExtractResponse,
     PaymentCreate,
     PaymentOut,
+    PaymentStatusUpdate,
     ProfileStatusUpdate,
     SubscriptionOut,
 )
 from app.services.audit_service import log_admin_action
 from app.services.cloudinary_service import delete_profile_image, get_signed_image_url
+from app.services.notification_service import create_notification
 from app.services.ocr_service import parse_biodata_text
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
@@ -62,6 +66,7 @@ def _attach_admin_fields(profile: Profile) -> Profile:
         profile.current_password = decrypt_admin_password(
             profile.user.admin_encrypted_password
         )
+        profile.is_logged_in = bool(profile.user.is_logged_in)
     return profile
 
 
@@ -141,11 +146,16 @@ def create_account_and_profile(
     start_date = payload.payment_date or ist_today()
     expiry_date = start_date + timedelta(days=sub_days)
 
+    initial_sub_status = (
+        SubscriptionStatus.CANCELLED
+        if payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED)
+        else SubscriptionStatus.ACTIVE
+    )
     subscription = Subscription(
         user_id=user.id,
         start_date=start_date,
         expiry_date=expiry_date,
-        subscription_status=SubscriptionStatus.ACTIVE,
+        subscription_status=initial_sub_status,
     )
     db.add(subscription)
     db.flush()
@@ -377,6 +387,25 @@ def reset_user_password(
     return {"username": user.username, "temporary_password": new_password}
 
 
+@router.post("/users/{user_id}/force-logout")
+def force_logout_user(
+    user_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Force-clear a user's active login flag so they can log in on another device."""
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.role == UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot force-logout an Admin user")
+
+    user.is_logged_in = False
+    log_admin_action(db, current_user.id, "FORCE_LOGOUT", user.username)
+    db.commit()
+    return {"message": f"{user.username} logged out", "user_id": user.id, "is_logged_in": False}
+
+
 @router.get("/requests", response_model=list[MatchRequestOut])
 def monitor_requests(
     status_filter: MatchRequestStatus | None = None,
@@ -407,11 +436,16 @@ def record_payment(
     sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
     expiry_date = payload.payment_date + timedelta(days=sub_days)
 
+    sub_status = (
+        SubscriptionStatus.CANCELLED
+        if payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED)
+        else SubscriptionStatus.ACTIVE
+    )
     sub = Subscription(
         user_id=user.id,
         start_date=payload.payment_date,
         expiry_date=expiry_date,
-        subscription_status=SubscriptionStatus.ACTIVE,
+        subscription_status=sub_status,
     )
     db.add(sub)
     db.flush()
@@ -447,6 +481,50 @@ def list_payments(
 ):
     """List all payment records."""
     return db.query(Payment).order_by(Payment.payment_date.desc()).offset(skip).limit(limit).all()
+
+
+@router.patch("/payments/{payment_id}/status", response_model=PaymentOut)
+def update_payment_status(
+    payment_id: int,
+    payload: PaymentStatusUpdate,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Toggle/update payment status (Paid / Unpaid) and sync linked subscription."""
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+
+    payment.payment_status = payload.payment_status
+
+    if payment.subscription_id:
+        sub = db.get(Subscription, payment.subscription_id)
+        if sub:
+            if payload.payment_status == PaymentStatus.PAID:
+                sub.subscription_status = SubscriptionStatus.ACTIVE
+            elif payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED):
+                sub.subscription_status = SubscriptionStatus.CANCELLED
+
+    user = db.get(User, payment.user_id)
+    if user:
+        create_notification(
+            db,
+            user_id=user.id,
+            title="Payment Status Updated",
+            message=f"Your payment status has been updated to {payload.payment_status.value}.",
+            notification_type="PAYMENT_STATUS_UPDATED",
+        )
+        log_admin_action(
+            db,
+            current_user.id,
+            "UPDATE_PAYMENT_STATUS",
+            user.username,
+            {"payment_id": payment.id, "payment_status": payload.payment_status.value},
+        )
+
+    db.commit()
+    db.refresh(payment)
+    return payment
 
 
 @router.get("/subscriptions", response_model=list[SubscriptionOut])
@@ -517,6 +595,40 @@ def update_company_details(
     for field, value in payload.model_dump().items():
         setattr(row, field, value)
     log_admin_action(db, current_user.id, "UPDATE_COMPANY_DETAILS", "company_details")
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.post("/company-details/signature", response_model=CompanyDetailOut)
+async def upload_company_signature(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Upload the Admin digital signature image used on payment receipts."""
+    content_type = (file.content_type or "image/png").lower()
+    if content_type not in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only PNG, JPG, or WEBP signature images are allowed",
+        )
+    raw = await file.read()
+    if not raw or len(raw) > 2 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Signature image must be non-empty and under 2 MB",
+        )
+
+    b64 = base64.b64encode(raw).decode("ascii")
+    data_uri = f"data:{content_type};base64,{b64}"
+
+    row = db.query(CompanyDetail).first()
+    if not row:
+        row = CompanyDetail()
+        db.add(row)
+    row.digital_signature_url = data_uri
+    log_admin_action(db, current_user.id, "UPLOAD_DIGITAL_SIGNATURE", "company_details")
     db.commit()
     db.refresh(row)
     return row

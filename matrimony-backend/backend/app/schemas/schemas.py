@@ -112,6 +112,7 @@ class AdminProfileOut(ProfilePublicOut):
     user_id: int
     username: str | None = None
     current_password: str | None = None
+    is_logged_in: bool = False
     admin_remarks: str | None = None
     created_at: datetime
     updated_at: datetime
@@ -198,6 +199,10 @@ class PaymentCreate(BaseModel):
     admin_remarks: str | None = None
 
 
+class PaymentStatusUpdate(BaseModel):
+    payment_status: PaymentStatus
+
+
 class PaymentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -263,6 +268,8 @@ class CompanyDetailOut(BaseModel):
     company_name: str
     contact_email: str | None = None
     contact_phone: str | None = None
+    address: str | None = None
     about_text: str | None = None
     terms_and_conditions: str | None = None
     privacy_policy: str | None = None
+    digital_signature_url: str | None = None

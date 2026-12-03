@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
@@ -440,9 +445,86 @@ class DigitalBillScreen extends StatelessWidget {
 
   const DigitalBillScreen({super.key, required this.payment});
 
+  static const _maroon = Color(0xFF7C1D3A);
+
+  bool _hasSignature(CompanyDetailsData company) =>
+      company.digitalSignatureUrl.trim().isNotEmpty;
+
+  void _showMissingSignatureDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.draw_outlined, color: AppColors.warning),
+            SizedBox(width: 8),
+            Text('Digital Signature Required'),
+          ],
+        ),
+        content: const Text(
+          'Please upload your digital signature image before generating or downloading a digital bill:\n\n'
+          '1. Open Settings from the Admin navigation.\n'
+          '2. Under App Configuration, find Digital Signature.\n'
+          '3. Click Upload and select your signature image.\n'
+          '4. Return here to generate or download the digital bill.',
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK, Got It'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _amountInWords(double amount) {
+    final rupees = amount.round();
+    if (rupees == 0) return 'Rupees Zero Only';
+    const ones = [
+      '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight',
+      'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen',
+      'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+    ];
+    const tens = [
+      '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy',
+      'Eighty', 'Ninety',
+    ];
+    String twoDigits(int n) => n < 20
+        ? ones[n]
+        : '${tens[n ~/ 10]}${n % 10 != 0 ? ' ${ones[n % 10]}' : ''}'.trim();
+    String threeDigits(int n) => n < 100
+        ? twoDigits(n)
+        : '${ones[n ~/ 100]} Hundred${n % 100 != 0 ? ' ${twoDigits(n % 100)}' : ''}'
+            .trim();
+
+    var n = rupees;
+    final parts = <String>[];
+    final crore = n ~/ 10000000;
+    n %= 10000000;
+    final lakh = n ~/ 100000;
+    n %= 100000;
+    final thousand = n ~/ 1000;
+    n %= 1000;
+    if (crore > 0) parts.add('${twoDigits(crore)} Crore');
+    if (lakh > 0) parts.add('${twoDigits(lakh)} Lakh');
+    if (thousand > 0) parts.add('${twoDigits(thousand)} Thousand');
+    if (n > 0) parts.add(threeDigits(n));
+    return 'Rupees ${parts.join(' ').trim()} Only';
+  }
+
   @override
   Widget build(BuildContext context) {
     final company = DemoStore.instance.companyDetails;
+    final hasSig = _hasSignature(company);
+    final amountStr = '₹${payment.amount.toStringAsFixed(2)}';
+    final periodStr =
+        '${formatDate(payment.subscriptionStart)} to ${formatDate(payment.subscriptionExpiry)}';
+    final txRef = payment.transactionReference.isEmpty
+        ? 'N/A'
+        : payment.transactionReference;
+    final todayStr = formatDate(DateTime.now());
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Digital Bill • ${payment.receiptNumber}'),
@@ -451,16 +533,27 @@ class DigitalBillScreen extends StatelessWidget {
             tooltip: 'Download PDF',
             icon: const Icon(Icons.download_rounded),
             onPressed: () async {
+              if (!hasSig) {
+                _showMissingSignatureDialog(context);
+                return;
+              }
               final receiptId = int.tryParse(payment.id);
               if (receiptId == null) return;
               try {
                 final bytes =
                     await ApiClient.instance.downloadReceiptPdf(receiptId);
+                final savedPath = await FilePicker.saveFile(
+                  dialogTitle: 'Save Receipt PDF',
+                  fileName: '${payment.receiptNumber}.pdf',
+                  bytes: bytes,
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        'Receipt ${payment.receiptNumber}.pdf fetched (${bytes.length} bytes).',
+                        savedPath != null
+                            ? 'Receipt saved to $savedPath'
+                            : 'Downloaded ${payment.receiptNumber}.pdf (${bytes.length} bytes).',
                       ),
                     ),
                   );
@@ -477,11 +570,30 @@ class DigitalBillScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Share Receipt',
             icon: const Icon(Icons.share_rounded),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content: Text('Ready to share the digital bill.')),
-              );
+            onPressed: () async {
+              if (!hasSig) {
+                _showMissingSignatureDialog(context);
+                return;
+              }
+              final receiptText =
+                  'PAYMENT RECEIPT\n'
+                  'Padmashali Matrimony\n'
+                  'Receipt No: ${payment.receiptNumber}\n'
+                  'Member Profile: ${company.companyName} (${company.address})\n'
+                  'Received From: ${payment.customerName}\n'
+                  'Amount: $amountStr\n'
+                  'Payment Date: ${formatDate(payment.paymentDate)}\n'
+                  'Mode: ${paymentModeLabel(payment.paymentMode)}\n'
+                  'Period: $periodStr';
+              await Clipboard.setData(ClipboardData(text: receiptText));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                        'Receipt details copied to clipboard. You can paste and share them.'),
+                  ),
+                );
+              }
             },
           ),
         ],
@@ -490,107 +602,597 @@ class DigitalBillScreen extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!hasSig) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.favorite_rounded,
-                              color: AppColors.primary),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                company.companyName,
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.w700),
+                        Row(
+                          children: [
+                            Icon(Icons.warning_amber_rounded,
+                                color: Color(0xFFB45309), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              'Digital Signature Not Uploaded',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF92400E),
                               ),
-                              Text(
-                                company.address,
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        StatusBadge.payment(payment.status),
-                      ],
-                    ),
-                    const Divider(height: 32),
-                    const Text(
-                      'OFFICIAL PAYMENT RECEIPT',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _billRow('Receipt Number', payment.receiptNumber),
-                    _billRow('Payment Date', formatDate(payment.paymentDate)),
-                    _billRow('Customer Name', payment.customerName),
-                    _billRow(
-                        'Payment Mode', paymentModeLabel(payment.paymentMode)),
-                    _billRow(
-                      'Transaction Ref',
-                      payment.transactionReference.isEmpty
-                          ? 'N/A'
-                          : payment.transactionReference,
-                    ),
-                    _billRow(
-                      'Subscription Period',
-                      '${formatDate(payment.subscriptionStart)} to ${formatDate(payment.subscriptionExpiry)}',
-                    ),
-                    const Divider(height: 28),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Total Amount Paid',
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700),
-                        ),
+                        SizedBox(height: 6),
                         Text(
-                          '₹${payment.amount.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
+                          'To generate/download this digital bill:\n'
+                          '1. Go to Settings → App Configuration → Digital Signature.\n'
+                          '2. Click Upload and select your signature image.\n'
+                          '3. Return here to download or share the bill.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF78350F),
+                            height: 1.45,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Generated by Padmashali Matrimony Admin • Contact: ${company.phone}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.textSecondary),
-                    ),
-                  ],
+                  ),
+                ],
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(height: 6, color: _maroon),
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Header
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Padmashali Matrimony',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          color: _maroon,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      const Text(
+                                        'Trusted matchmaking for the community',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Contact: ${company.phone.isNotEmpty ? company.phone : '9028724449'}',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    const Text(
+                                      'PAYMENT RECEIPT',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.8,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      payment.receiptNumber,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 26, color: AppColors.border),
+
+                            // Two Side-by-Side Boxes
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.background,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border:
+                                          Border.all(color: AppColors.border),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'MEMBER PROFILE',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.6,
+                                            color: _maroon,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          company.companyName.isNotEmpty
+                                              ? company.companyName
+                                              : 'Venkatesh Narayan Donta',
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          company.address.isNotEmpty
+                                              ? company.address
+                                              : 'Solapur',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.background,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border:
+                                          Border.all(color: AppColors.border),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'RECEIVED FROM',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.6,
+                                            color: _maroon,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          payment.customerName,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        const Text(
+                                          'Payer / Customer',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+
+                            // Description / Amount Table Header
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              color: AppColors.background,
+                              child: const Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'DESCRIPTION',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'AMOUNT',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 14),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Matrimony Premium Subscription',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          'Period: $periodStr',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    amountStr,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Divider(height: 1, color: AppColors.border),
+                            const SizedBox(height: 14),
+
+                            // Metadata Grid
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _billRow('Payment Date',
+                                      formatDate(payment.paymentDate)),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: _billRow('Payment Mode',
+                                      paymentModeLabel(payment.paymentMode)),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 14, color: AppColors.border),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _billRow('Transaction Ref', txRef),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: _billRow('Valid Until',
+                                      formatDate(payment.subscriptionExpiry)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+
+                            // Amount in words
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Amount in words',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _amountInWords(payment.amount),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+
+                            _billRow('Subtotal', amountStr),
+                            _billRow('Discount', '₹0.00'),
+                            const SizedBox(height: 10),
+
+                            // TOTAL PAID Maroon Bar
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 14),
+                              decoration: BoxDecoration(
+                                color: _maroon,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'TOTAL PAID',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Text(
+                                    amountStr,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+
+                            // QR Code (left) + Digital Signature Block (right)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Column(
+                                  children: [
+                                    QrImageView(
+                                      data:
+                                          'Receipt No: ${payment.receiptNumber}\n'
+                                          'Amount Paid: $amountStr\n'
+                                          'Date: ${formatDate(payment.paymentDate)}\n'
+                                          'Time: ${TimeOfDay.fromDateTime(payment.paymentDate).format(context)}\n'
+                                          'Receiver: Padmashali Matrimony (${company.companyName.isNotEmpty ? company.companyName : 'Venkatesh Narayan Donta'})\n'
+                                          'Paid By: ${payment.customerName}\n'
+                                          'Status: ${payment.status.name.toUpperCase()}',
+                                      size: 80,
+                                      padding: EdgeInsets.zero,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Scan to verify',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(
+                                  width: 170,
+                                  child: Column(
+                                    children: [
+                                      if (hasSig &&
+                                          company.digitalSignatureUrl
+                                              .startsWith('data:'))
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 4),
+                                          child: Image.memory(
+                                            base64Decode(company
+                                                .digitalSignatureUrl
+                                                .split(';base64,')
+                                                .last),
+                                            height: 46,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        )
+                                      else
+                                        const SizedBox(height: 36),
+                                      Container(
+                                        height: 1,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        'Authorized Signatory',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const Text(
+                                        'Padmashali Matrimony',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 28, color: AppColors.border),
+
+                            // Footer
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Generated by Padmashali Matrimony Admin',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  'Generated on: $todayStr',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'This is a computer-generated receipt and does not require a signature. Fees once paid are non-refundable.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed:
+                                        payment.status == PaymentStatus.paid
+                                            ? null
+                                            : () => _confirmAndUpdateStatus(
+                                                context,
+                                                payment,
+                                                PaymentStatus.paid),
+                                    icon: const Icon(
+                                        Icons.check_circle_outline_rounded,
+                                        size: 18),
+                                    label: const Text('Mark Paid'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed:
+                                        payment.status == PaymentStatus.unpaid
+                                            ? null
+                                            : () => _confirmAndUpdateStatus(
+                                                context,
+                                                payment,
+                                                PaymentStatus.unpaid),
+                                    icon: const Icon(Icons.pending_outlined,
+                                        size: 18),
+                                    label: const Text('Mark Unpaid'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _confirmAndUpdateStatus(
+    BuildContext context,
+    PaymentRecord payment,
+    PaymentStatus nextStatus,
+  ) async {
+    final label = nextStatus == PaymentStatus.paid ? 'Paid' : 'Unpaid';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm Payment Change'),
+        content: Text(
+          'Change payment status for ${payment.receiptNumber} (${payment.customerName}) to $label?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Confirm ($label)'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await DemoStore.instance.updatePaymentStatusRemote(payment.id, nextStatus);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Payment status updated to $label.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update status: $e')),
+        );
+      }
+    }
   }
 
   Widget _billRow(String label, String value) {
@@ -830,6 +1432,26 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                 : baseRemarks;
             final subDays =
                 _endDate.difference(_startDate).inDays.clamp(1, 3650);
+            final confirmed = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Confirm Payment'),
+                content: Text(
+                  'Save payment of ₹${amt.toStringAsFixed(0)} (${_status.name.toUpperCase()}) for ${p.fullName}?',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Confirm & Save'),
+                  ),
+                ],
+              ),
+            );
+            if (confirmed != true || !context.mounted) return;
             try {
               await store.recordPaymentRemote(
                 profile: p,

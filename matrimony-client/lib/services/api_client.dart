@@ -352,7 +352,7 @@ class ClientApiClient {
 
   Future<Uint8List> downloadReceiptPdf(int receiptId) async {
     await init();
-    final uri = _uri('/api/receipts/$receiptId');
+    final uri = _uri('/api/payments/$receiptId/receipt');
     var resp = await http
         .get(uri, headers: _headers(jsonBody: false, withAuth: true))
         .timeout(const Duration(seconds: 20));

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
@@ -20,43 +23,77 @@ class AboutUsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             SectionCard(
-              title: 'Company Details',
+              title: 'Padmashali Matrimony',
               trailing: OutlinedButton.icon(
-                onPressed: () => _editCompanyDialog(context),
+                onPressed: () => showEditCompanyDetailsDialog(context),
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: const Text('Edit Content'),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    c.companyName,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    c.tagline,
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                  const Divider(height: 24),
-                  _infoRow(Icons.phone_outlined, c.phone),
-                  const SizedBox(height: 8),
-                  _infoRow(Icons.email_outlined, c.email),
-                  const SizedBox(height: 8),
-                  _infoRow(Icons.location_on_outlined, c.address),
+                  _infoRow(Icons.person_outline_rounded, 'Name', c.companyName),
+                  const SizedBox(height: 10),
+                  _infoRow(Icons.phone_outlined, 'Phone', c.phone),
+                  const SizedBox(height: 10),
+                  _infoRow(Icons.location_on_outlined, 'Address', c.address),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: 'Terms & Service Policy',
-              child: Text(c.termsSummary),
-            ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: 'Privacy & Data Protection',
-              child: Text(c.privacySummary),
+            const SizedBox(height: 14),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 14),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(17)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.gavel_rounded,
+                            size: 20, color: AppColors.primary),
+                        SizedBox(width: 10),
+                        Text(
+                          'Terms & Conditions',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(
+                      c.termsSummary,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.6,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         );
@@ -64,97 +101,106 @@ class AboutUsScreen extends StatelessWidget {
     );
   }
 
-  Widget _infoRow(IconData icon, String text) {
+  Widget _infoRow(IconData icon, String label, String text) {
     return Row(
       children: [
         Icon(icon, size: 18, color: AppColors.primary),
         const SizedBox(width: 10),
-        Expanded(child: Text(text)),
-      ],
-    );
-  }
-
-  void _editCompanyDialog(BuildContext context) {
-    final c = DemoStore.instance.companyDetails;
-    final nameCtrl = TextEditingController(text: c.companyName);
-    final taglineCtrl = TextEditingController(text: c.tagline);
-    final phoneCtrl = TextEditingController(text: c.phone);
-    final emailCtrl = TextEditingController(text: c.email);
-    final addrCtrl = TextEditingController(text: c.address);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit About Us Content'),
-        content: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Company Name'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: taglineCtrl,
-                  maxLines: 2,
-                  decoration:
-                      const InputDecoration(labelText: 'About Text / Tagline'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Phone'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: addrCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Address'),
-                ),
-              ],
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            text.isEmpty ? '—' : text,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                await DemoStore.instance.updateCompanyDetailsRemote(
-                  c.copyWith(
-                    companyName: nameCtrl.text.trim(),
-                    tagline: taglineCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
-                    email: emailCtrl.text.trim(),
-                    address: addrCtrl.text.trim(),
-                  ),
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-              } catch (e) {
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text('Failed to save: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      ],
     );
   }
+}
+
+void showEditCompanyDetailsDialog(BuildContext context) {
+  final c = DemoStore.instance.companyDetails;
+  final nameCtrl = TextEditingController(text: c.companyName);
+  final phoneCtrl = TextEditingController(text: c.phone);
+  final addrCtrl = TextEditingController(text: c.address);
+  final termsCtrl = TextEditingController(text: c.termsSummary);
+
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Edit Padmashali Matrimony Details'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: addrCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Address'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: termsCtrl,
+                maxLines: 4,
+                decoration:
+                    const InputDecoration(labelText: 'Terms & Conditions'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            try {
+              await DemoStore.instance.updateCompanyDetailsRemote(
+                c.copyWith(
+                  companyName: nameCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                  address: addrCtrl.text.trim(),
+                  termsSummary: termsCtrl.text.trim(),
+                ),
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+            } catch (e) {
+              if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(content: Text('Failed to save: $e')),
+                );
+              }
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -173,64 +219,6 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Admin profile header card
-                Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.admin_panel_settings_rounded,
-                            color: AppColors.primary,
-                            size: 26,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Padmashali Admin',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${ApiClient.instance.username ?? "admin"} • Full Access',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        StatusBadge(
-                          label: 'Active',
-                          color: AppColors.success,
-                          backgroundColor: AppColors.successBg,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
                 // App Configuration card
                 Card(
                   shape: RoundedRectangleBorder(
@@ -252,37 +240,6 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                         _settingRow(
-                          icon: Icons.calendar_month_outlined,
-                          title: 'Default Subscription',
-                          subtitle: 'Used when creating new accounts',
-                          trailing: _pillDropdown<int>(
-                            value: [3, 6, 12, 24]
-                                    .contains(s.defaultSubscriptionMonths)
-                                ? s.defaultSubscriptionMonths
-                                : 12,
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 3, child: Text('3 Months')),
-                              DropdownMenuItem(
-                                  value: 6, child: Text('6 Months')),
-                              DropdownMenuItem(
-                                  value: 12, child: Text('12 Months')),
-                              DropdownMenuItem(
-                                  value: 24, child: Text('24 Months')),
-                            ],
-                            onChanged: (v) async {
-                              if (v != null) {
-                                await _saveSettings(
-                                  context,
-                                  s.copyWith(defaultSubscriptionMonths: v),
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                        const Divider(height: 22, color: AppColors.border),
-                        _settingRow(
-                          icon: Icons.notifications_active_outlined,
                           title: 'Expiry Reminder',
                           subtitle: 'Days before expiry to highlight accounts',
                           trailing: _pillDropdown<int>(
@@ -309,21 +266,6 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         const Divider(height: 22, color: AppColors.border),
                         _settingRow(
-                          icon: Icons.verified_user_outlined,
-                          title: 'Require Groom Subscription',
-                          subtitle:
-                              'Require active subscription for Groom actions',
-                          trailing: Switch(
-                            value: s.requireGroomSubscription,
-                            onChanged: (v) => _saveSettings(
-                              context,
-                              s.copyWith(requireGroomSubscription: v),
-                            ),
-                          ),
-                        ),
-                        const Divider(height: 22, color: AppColors.border),
-                        _settingRow(
-                          icon: Icons.photo_library_outlined,
                           title: 'Max Photos Per Profile',
                           subtitle: 'Limit across Admin and member uploads',
                           trailing: _pillDropdown<int>(
@@ -347,7 +289,80 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         const Divider(height: 22, color: AppColors.border),
                         _settingRow(
-                          icon: Icons.lock_reset_rounded,
+                          title: 'Padmashali Matrimony Details',
+                          subtitle: 'Edit Name, Phone, Address & Terms',
+                          trailing: OutlinedButton(
+                            onPressed: () =>
+                                showEditCompanyDetailsDialog(context),
+                            child: const Text('Edit'),
+                          ),
+                        ),
+                        const Divider(height: 22, color: AppColors.border),
+                        _settingRow(
+                          title: 'Digital Signature',
+                          subtitle: store.companyDetails.digitalSignatureUrl
+                                  .isNotEmpty
+                              ? 'Signature uploaded (shown on digital bills)'
+                              : 'Required before generating digital bills',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (store.companyDetails.digitalSignatureUrl
+                                  .startsWith('data:')) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.memory(
+                                    base64Decode(store
+                                        .companyDetails.digitalSignatureUrl
+                                        .split(';base64,')
+                                        .last),
+                                    width: 60,
+                                    height: 28,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              OutlinedButton(
+                                onPressed: () async {
+                                  final file = await FilePicker.pickFile(
+                                    type: FileType.image,
+                                  );
+                                  if (file == null) return;
+                                  final bytes = await file.xFile.readAsBytes();
+                                  try {
+                                    await store.uploadDigitalSignatureRemote(
+                                        bytes, file.name);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              'Digital signature uploaded successfully.'),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'Signature upload failed: $e')),
+                                      );
+                                    }
+                                  }
+                                },
+                                child: Text(store.companyDetails
+                                        .digitalSignatureUrl.isNotEmpty
+                                    ? 'Replace'
+                                    : 'Upload'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 22, color: AppColors.border),
+                        _settingRow(
                           title: 'Admin Password',
                           subtitle: 'Change your Admin Portal password',
                           trailing: OutlinedButton(
@@ -388,22 +403,6 @@ class SettingsScreen extends StatelessWidget {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.background,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border:
-                                            Border.all(color: AppColors.border),
-                                      ),
-                                      child: const Icon(
-                                        Icons.history_rounded,
-                                        size: 18,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -580,23 +579,12 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _settingRow({
-    required IconData icon,
     required String title,
     required String subtitle,
     required Widget trailing,
   }) {
     return Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: AppColors.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: AppColors.primary, size: 20),
-        ),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

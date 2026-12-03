@@ -98,6 +98,7 @@ class Profile {
   final ProfileGender gender;
   final String username;
   final String currentPassword;
+  final bool isLoggedIn;
   final AccountStatus accountStatus;
   final SubscriptionStatus subscriptionStatus;
   final DateTime subscriptionStart;
@@ -191,6 +192,7 @@ class Profile {
     required this.gender,
     required this.username,
     this.currentPassword = '',
+    this.isLoggedIn = false,
     required this.accountStatus,
     required this.subscriptionStatus,
     required this.subscriptionStart,
@@ -303,6 +305,7 @@ class Profile {
     int? backendId,
     int? userId,
     String? currentPassword,
+    bool? isLoggedIn,
     AccountStatus? accountStatus,
     SubscriptionStatus? subscriptionStatus,
     DateTime? subscriptionStart,
@@ -377,6 +380,7 @@ class Profile {
       gender: gender,
       username: username,
       currentPassword: currentPassword ?? this.currentPassword,
+      isLoggedIn: isLoggedIn ?? this.isLoggedIn,
       accountStatus: accountStatus ?? this.accountStatus,
       subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
       subscriptionStart: subscriptionStart ?? this.subscriptionStart,
@@ -668,6 +672,7 @@ class CompanyDetailsData {
   final String address;
   final String termsSummary;
   final String privacySummary;
+  final String digitalSignatureUrl;
 
   const CompanyDetailsData({
     required this.companyName,
@@ -677,6 +682,7 @@ class CompanyDetailsData {
     required this.address,
     required this.termsSummary,
     required this.privacySummary,
+    this.digitalSignatureUrl = '',
   });
 
   CompanyDetailsData copyWith({
@@ -687,6 +693,7 @@ class CompanyDetailsData {
     String? address,
     String? termsSummary,
     String? privacySummary,
+    String? digitalSignatureUrl,
   }) {
     return CompanyDetailsData(
       companyName: companyName ?? this.companyName,
@@ -696,6 +703,7 @@ class CompanyDetailsData {
       address: address ?? this.address,
       termsSummary: termsSummary ?? this.termsSummary,
       privacySummary: privacySummary ?? this.privacySummary,
+      digitalSignatureUrl: digitalSignatureUrl ?? this.digitalSignatureUrl,
     );
   }
 }

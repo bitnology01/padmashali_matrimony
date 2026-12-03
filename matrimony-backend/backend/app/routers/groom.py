@@ -82,6 +82,21 @@ def respond_to_request(
     if req.status != MatchRequestStatus.PENDING:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request has already been responded to")
 
+    if payload.action == "ACCEPT":
+        already_accepted = (
+            db.query(MatchRequest)
+            .filter(
+                MatchRequest.groom_profile_id == groom_profile.id,
+                MatchRequest.status == MatchRequestStatus.ACCEPTED,
+            )
+            .first()
+        )
+        if already_accepted:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You have already accepted a request. Only one accepted request is allowed.",
+            )
+
     req.status = MatchRequestStatus.ACCEPTED if payload.action == "ACCEPT" else MatchRequestStatus.REJECTED
     req.response_date = datetime.now(timezone.utc)
     req.responded_by = current_user.id

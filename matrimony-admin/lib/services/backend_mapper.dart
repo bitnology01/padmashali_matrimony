@@ -221,6 +221,7 @@ class BackendMapper {
       gender: gender,
       username: (json['username'] ?? profileCode.toLowerCase()).toString(),
       currentPassword: (json['current_password'] ?? '').toString(),
+      isLoggedIn: json['is_logged_in'] == true,
       accountStatus: parseAccountStatus(json['profile_status']),
       subscriptionStatus: subStatus,
       subscriptionStart: subStart,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
 import 'api_client.dart';
+import 'push_notification_service.dart';
 
 class ClientStore extends ChangeNotifier {
   ClientStore._internal();
@@ -27,10 +28,16 @@ class ClientStore extends ChangeNotifier {
   String subscriptionExpiry = '';
   int subscriptionDaysRemaining = 0;
 
-  String companyName = 'Padmashali Matrimony';
-  String companyPhone = '';
+  String companyName = 'Venkatesh Narayan Donta';
+  String companyPhone = '9028724449';
+  String companyAddress = 'Solapur';
   String companyEmail = '';
   String companyAbout = '';
+  String companySignatureUrl = '';
+  String companyTerms =
+      'Accounts are created and verified by Padmashali Matrimony Admin. '
+      'Subscriptions grant matchmaking access for the agreed period. '
+      'Profile photos and family details are strictly confidential.';
 
   void clearAll() {
     role = null;
@@ -70,6 +77,7 @@ class ClientStore extends ChangeNotifier {
       }
 
       final results = await Future.wait(futures);
+      PushNotificationService.instance.registerTokenWithBackend();
 
       currentUser = profileFromJson(
         (results[0] as Map).cast<String, dynamic>(),
@@ -149,11 +157,21 @@ class ClientStore extends ChangeNotifier {
 
       // Company details
       final comp = (results[4] as Map).cast<String, dynamic>();
-      companyName =
-          (comp['company_name'] ?? 'Padmashali Matrimony').toString();
+      final rawName = (comp['company_name'] ?? '').toString().trim();
+      final rawPhone = (comp['contact_phone'] ?? '').toString().trim();
+      final rawAddress = (comp['address'] ?? '').toString().trim();
+      final rawTerms = (comp['terms_and_conditions'] ?? '').toString().trim();
+      companyName = rawName.isEmpty || rawName == 'Padmashali Matrimony'
+          ? 'Venkatesh Narayan Donta'
+          : rawName;
       companyEmail = (comp['contact_email'] ?? '').toString();
-      companyPhone = (comp['contact_phone'] ?? '').toString();
+      companyPhone = rawPhone.isEmpty ? '9028724449' : rawPhone;
+      companyAddress = rawAddress.isEmpty ? 'Solapur' : rawAddress;
       companyAbout = (comp['about_text'] ?? '').toString();
+      companySignatureUrl = (comp['digital_signature_url'] ?? '').toString();
+      if (rawTerms.isNotEmpty) {
+        companyTerms = rawTerms;
+      }
 
       // Role-specific data
       if (userRole == UserRole.bride) {

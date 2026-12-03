@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/client_store.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
   const ProfileDetailScreen({
@@ -382,36 +383,66 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
 
     // Groom viewing an Assigned Bride
     if (_status == RequestStatus.pending) {
+      final hasAcceptedRequest = ClientStore.instance.requests
+          .any((r) => r.status == RequestStatus.accepted);
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _confirmRespond(RequestStatus.rejected),
-                  icon: const Icon(Icons.close_rounded, color: Colors.red),
-                  label: const Text(
-                    'Reject',
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.red),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+              if (hasAcceptedRequest) ...[
+                Text(
+                  'You have already accepted a request. Actions are disabled for other pending requests.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _confirmRespond(RequestStatus.accepted),
-                  icon: const Icon(Icons.check_rounded),
-                  label: const Text('Accept'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: hasAcceptedRequest
+                          ? null
+                          : () => _confirmRespond(RequestStatus.rejected),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: hasAcceptedRequest ? Colors.grey : Colors.red,
+                      ),
+                      label: Text(
+                        'Reject',
+                        style: TextStyle(
+                          color: hasAcceptedRequest ? Colors.grey : Colors.red,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: hasAcceptedRequest ? Colors.grey : Colors.red,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: hasAcceptedRequest
+                          ? null
+                          : () => _confirmRespond(RequestStatus.accepted),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Accept'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

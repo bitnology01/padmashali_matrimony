@@ -19,19 +19,16 @@ class DemoStore extends ChangeNotifier {
   DashboardStats _dashboardStats = const DashboardStats();
   AppSettingsData _settings = const AppSettingsData();
   CompanyDetailsData _companyDetails = const CompanyDetailsData(
-    companyName: 'Padmashali Matrimony',
-    tagline: 'Trusted Community Matchmaking Service',
-    phone: '',
+    companyName: 'Venkatesh Narayan Donta',
+    tagline: 'Padmashali Matrimony',
+    phone: '9028724449',
     email: '',
-    address: '',
+    address: 'Solapur',
     termsSummary:
         'Accounts are created and verified by Padmashali Matrimony Admin. '
         'Subscriptions grant matchmaking access for the agreed period. '
         'Profile photos and family details are strictly confidential.',
-    privacySummary:
-        'Personal contact details, payment history, and Admin remarks are '
-        'never exposed to unauthorized users. Screenshot protection is '
-        'enabled on profile views.',
+    privacySummary: '',
   );
 
   bool _isLoading = false;
@@ -282,12 +279,22 @@ class DemoStore extends ChangeNotifier {
 
       // 8. Company Details
       final cMap = (results[7] as Map).cast<String, dynamic>();
+      final rawName = (cMap['company_name'] ?? '').toString().trim();
+      final rawPhone = (cMap['contact_phone'] ?? '').toString().trim();
+      final rawAddress = (cMap['address'] ?? '').toString().trim();
+      final rawTerms = (cMap['terms_and_conditions'] ?? '').toString().trim();
       _companyDetails = _companyDetails.copyWith(
-        companyName:
-            (cMap['company_name'] ?? 'Padmashali Matrimony').toString(),
+        companyName: rawName.isEmpty || rawName == 'Padmashali Matrimony'
+            ? 'Venkatesh Narayan Donta'
+            : rawName,
         email: (cMap['contact_email'] ?? '').toString(),
-        phone: (cMap['contact_phone'] ?? '').toString(),
+        phone: rawPhone.isEmpty ? '9028724449' : rawPhone,
+        address: rawAddress.isEmpty ? 'Solapur' : rawAddress,
         tagline: (cMap['about_text'] ?? _companyDetails.tagline).toString(),
+        termsSummary:
+            rawTerms.isEmpty ? _companyDetails.termsSummary : rawTerms,
+        digitalSignatureUrl:
+            (cMap['digital_signature_url'] ?? '').toString(),
       );
 
       // 9. Notifications
@@ -441,6 +448,16 @@ class DemoStore extends ChangeNotifier {
     );
   }
 
+  Future<void> forceLogoutUserRemote(int userId) async {
+    await _api.post('/api/admin/users/$userId/force-logout');
+    final idx = _profiles.indexWhere((p) => p.userId == userId);
+    if (idx != -1) {
+      _profiles[idx] = _profiles[idx].copyWith(isLoggedIn: false);
+      notifyListeners();
+    }
+    await loadAllFromBackend();
+  }
+
   Future<void> uploadPhotoRemote(
     Profile profile,
     Uint8List bytes,
@@ -523,6 +540,19 @@ class DemoStore extends ChangeNotifier {
     await loadAllFromBackend();
   }
 
+  Future<void> updatePaymentStatusRemote(
+      String paymentId, PaymentStatus status) async {
+    final idInt = int.tryParse(paymentId);
+    if (idInt == null) {
+      throw const ApiException('Invalid payment ID');
+    }
+    await _api.updatePaymentStatus(
+      idInt,
+      BackendMapper.paymentStatusToApi(status),
+    );
+    await loadAllFromBackend();
+  }
+
   Future<void> updateSettingsRemote(AppSettingsData next) async {
     await _api.put('/api/admin/settings', body: {
       'default_subscription_days': next.defaultSubscriptionDays,
@@ -539,10 +569,26 @@ class DemoStore extends ChangeNotifier {
       'company_name': next.companyName,
       'contact_email': next.email.trim().isEmpty ? null : next.email.trim(),
       'contact_phone': next.phone.trim().isEmpty ? null : next.phone.trim(),
+      'address': next.address.trim().isEmpty ? null : next.address.trim(),
       'about_text': next.tagline.trim().isEmpty ? null : next.tagline.trim(),
+      'terms_and_conditions': next.termsSummary.trim().isEmpty
+          ? null
+          : next.termsSummary.trim(),
     });
     _companyDetails = next;
     await loadAllFromBackend();
+  }
+
+  Future<void> uploadDigitalSignatureRemote(
+      Uint8List bytes, String filename) async {
+    final resp = await _api.uploadCompanySignature(
+      bytes: bytes,
+      filename: filename,
+    );
+    _companyDetails = _companyDetails.copyWith(
+      digitalSignatureUrl: (resp['digital_signature_url'] ?? '').toString(),
+    );
+    notifyListeners();
   }
 
   Future<void> markNotificationReadRemote(String id) async {

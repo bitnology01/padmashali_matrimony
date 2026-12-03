@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/user_role.dart';
 import '../services/api_client.dart';
@@ -14,79 +18,12 @@ class PaymentScreen extends StatelessWidget {
   final ProfileModel currentUser;
 
   void _showDigitalBill(BuildContext context, PaymentModel payment) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Digital Receipt'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Padmashali Matrimony',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            const Divider(height: 18),
-            _BillRow('Receipt No', payment.receiptNumber),
-            _BillRow('Customer', currentUser.fullName),
-            _BillRow('Profile ID', currentUser.profileCode),
-            _BillRow('Amount', payment.amount),
-            _BillRow('Payment Date', payment.paymentDate),
-            _BillRow('Mode', payment.paymentMode),
-            _BillRow('Reference', payment.transactionRef),
-            _BillRow(
-              'Subscription',
-              '${payment.periodStart} to ${payment.periodExpiry}',
-            ),
-            _BillRow('Status', payment.status),
-          ],
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _ClientDigitalBillScreen(
+          currentUser: currentUser,
+          payment: payment,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (payment.backendId == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Receipt PDF not available.')),
-                );
-                return;
-              }
-              try {
-                final bytes = await ClientApiClient.instance.downloadReceiptPdf(
-                  payment.backendId!,
-                );
-                final savedPath = await FilePicker.saveFile(
-                  dialogTitle: 'Save Receipt PDF',
-                  fileName: '${payment.receiptNumber}.pdf',
-                  bytes: bytes,
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        savedPath != null
-                            ? 'Saved receipt to $savedPath'
-                            : 'Downloaded ${payment.receiptNumber}.pdf (${bytes.length} bytes)',
-                      ),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to download PDF: $e')),
-                  );
-                }
-              }
-            },
-            icon: const Icon(Icons.download_rounded, size: 18),
-            label: const Text('Download PDF'),
-          ),
-        ],
       ),
     );
   }
@@ -347,6 +284,525 @@ class _BillRow extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientDigitalBillScreen extends StatelessWidget {
+  const _ClientDigitalBillScreen({
+    required this.currentUser,
+    required this.payment,
+  });
+
+  final ProfileModel currentUser;
+  final PaymentModel payment;
+
+  static const _maroon = Color(0xFF7C1D3A);
+
+  String _amountInWords(String amountStr) {
+    final numeric = double.tryParse(
+            amountStr.replaceAll(RegExp(r'[^0-9.]'), '')) ??
+        0;
+    final rupees = numeric.round();
+    if (rupees == 0) return 'Rupees Zero Only';
+    const ones = [
+      '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight',
+      'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen',
+      'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+    ];
+    const tens = [
+      '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy',
+      'Eighty', 'Ninety',
+    ];
+    String twoDigits(int n) => n < 20
+        ? ones[n]
+        : '${tens[n ~/ 10]}${n % 10 != 0 ? ' ${ones[n % 10]}' : ''}'.trim();
+    String threeDigits(int n) => n < 100
+        ? twoDigits(n)
+        : '${ones[n ~/ 100]} Hundred${n % 100 != 0 ? ' ${twoDigits(n % 100)}' : ''}'
+            .trim();
+
+    var n = rupees;
+    final parts = <String>[];
+    final crore = n ~/ 10000000;
+    n %= 10000000;
+    final lakh = n ~/ 100000;
+    n %= 100000;
+    final thousand = n ~/ 1000;
+    n %= 1000;
+    if (crore > 0) parts.add('${twoDigits(crore)} Crore');
+    if (lakh > 0) parts.add('${twoDigits(lakh)} Lakh');
+    if (thousand > 0) parts.add('${twoDigits(thousand)} Thousand');
+    if (n > 0) parts.add(threeDigits(n));
+    return 'Rupees ${parts.join(' ').trim()} Only';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ClientStore.instance;
+    final sigUrl = store.companySignatureUrl;
+    final now = DateTime.now();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final todayStr =
+        '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
+    final timeStr = TimeOfDay.fromDateTime(now).format(context);
+
+    final qrPayload =
+        'Receipt No: ${payment.receiptNumber}\n'
+        'Amount Paid: ${payment.amount}\n'
+        'Date: ${payment.paymentDate}\n'
+        'Time: $timeStr\n'
+        'Receiver: Padmashali Matrimony (${store.companyName})\n'
+        'Paid By: ${currentUser.fullName}\n'
+        'Status: ${payment.status}';
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        title: Text('Receipt • ${payment.receiptNumber}'),
+        actions: [
+          IconButton(
+            tooltip: 'Share',
+            icon: const Icon(Icons.share_rounded),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: qrPayload));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Receipt details copied to share.'),
+                  ),
+                );
+              }
+            },
+          ),
+          IconButton(
+            tooltip: 'Download PDF',
+            icon: const Icon(Icons.download_rounded),
+            onPressed: () async {
+              if (payment.backendId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Receipt PDF not available.')),
+                );
+                return;
+              }
+              try {
+                final bytes = await ClientApiClient.instance.downloadReceiptPdf(
+                  payment.backendId!,
+                );
+                final savedPath = await FilePicker.saveFile(
+                  dialogTitle: 'Save Receipt PDF',
+                  fileName: '${payment.receiptNumber}.pdf',
+                  bytes: bytes,
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        savedPath != null
+                            ? 'Saved receipt to $savedPath'
+                            : 'Downloaded ${payment.receiptNumber}.pdf (${bytes.length} bytes)',
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to download PDF: $e')),
+                  );
+                }
+              }
+            },
+          ),
+        ],
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(height: 6, color: _maroon),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Padmashali Matrimony',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      color: _maroon,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                    'Trusted matchmaking for the community',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Contact: ${store.companyPhone}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                const Text(
+                                  'PAYMENT RECEIPT',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.6,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  payment.receiptNumber,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 24, color: Color(0xFFE2E8F0)),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _InfoBox(
+                                label: 'MEMBER PROFILE',
+                                title: store.companyName,
+                                subtitle: store.companyAddress,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _InfoBox(
+                                label: 'RECEIVED FROM',
+                                title: currentUser.fullName,
+                                subtitle: 'Payer / Customer',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          color: const Color(0xFFF8FAFC),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'DESCRIPTION',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              Text(
+                                'AMOUNT',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Matrimony Premium Subscription',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Period: ${payment.periodStart} to ${payment.periodExpiry}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                payment.amount,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                        const SizedBox(height: 12),
+                        _BillRow('Payment Date', payment.paymentDate),
+                        _BillRow('Payment Mode', payment.paymentMode),
+                        _BillRow('Transaction Ref', payment.transactionRef),
+                        _BillRow('Valid Until', payment.periodExpiry),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Amount in words',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _amountInWords(payment.amount),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: _maroon,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'TOTAL PAID',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                payment.amount,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Column(
+                              children: [
+                                QrImageView(
+                                  data: qrPayload,
+                                  size: 76,
+                                  padding: EdgeInsets.zero,
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Scan to verify',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(
+                              width: 145,
+                              child: Column(
+                                children: [
+                                  if (sigUrl.startsWith('data:'))
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Image.memory(
+                                        base64Decode(
+                                            sigUrl.split(';base64,').last),
+                                        height: 40,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    )
+                                  else
+                                    const SizedBox(height: 28),
+                                  Container(
+                                      height: 1, color: Colors.black87),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Authorized Signatory',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const Text(
+                                    'Padmashali Matrimony',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 24, color: Color(0xFFE2E8F0)),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Generated by Padmashali Matrimony Admin',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Generated on: $todayStr',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'This is a computer-generated receipt and does not require a signature. Fees once paid are non-refundable.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoBox extends StatelessWidget {
+  const _InfoBox({
+    required this.label,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String label;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: Color(0xFF7C1D3A),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFF64748B),
             ),
           ),
         ],

@@ -33,6 +33,14 @@ def _ensure_profile_columns() -> None:
             user_cols = {col["name"] for col in inspector.get_columns("users")}
             if "admin_encrypted_password" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN admin_encrypted_password TEXT"))
+            if "is_logged_in" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN is_logged_in BOOLEAN NOT NULL DEFAULT FALSE"))
+        if "company_details" in inspector.get_table_names():
+            comp_cols = {col["name"] for col in inspector.get_columns("company_details")}
+            if "address" not in comp_cols:
+                conn.execute(text("ALTER TABLE company_details ADD COLUMN address VARCHAR(255)"))
+            if "digital_signature_url" not in comp_cols:
+                conn.execute(text("ALTER TABLE company_details ADD COLUMN digital_signature_url TEXT"))
         if "profiles" in inspector.get_table_names():
             existing = {col["name"] for col in inspector.get_columns("profiles")}
             for col_name, pg_type, sqlite_type in _PROFILE_EXTRA_COLUMNS:

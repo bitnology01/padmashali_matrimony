@@ -14,7 +14,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import CompanyDetail, User
+from app.models import CompanyDetail, User, UserRole
 from app.schemas.schemas import (
     ChangePasswordRequest,
     CompanyDetailOut,
@@ -38,6 +38,13 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is suspended or deactivated")
 
+    if user.role != UserRole.ADMIN and user.is_logged_in:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Already logged in on another device. Please logout from that device or contact admin.",
+        )
+
+    user.is_logged_in = True
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
 
@@ -66,6 +73,8 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     user = db.get(User, user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is inactive")
+    if user.role != UserRole.ADMIN and not user.is_logged_in:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session has been logged out. Please login again.")
 
     return TokenResponse(
         access_token=create_access_token(str(user.id), user.role.value),
@@ -100,8 +109,10 @@ def change_password(
 
 
 @router.post("/api/auth/logout")
-def logout(current_user: User = Depends(get_current_user)):
-    """Client-side token discard & session logout."""
+def logout(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Clear active login flag and log out session."""
+    current_user.is_logged_in = False
+    db.commit()
     return {"message": "Logged out successfully"}
 
 

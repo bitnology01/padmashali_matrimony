@@ -58,11 +58,40 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   Future<void> _deletePhoto(int index) async {
     if (_isPhotoBusy || index >= widget.profile.photoIds.length) return;
+    if (widget.profile.photos.length <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'At least one primary photo is compulsory and cannot be deleted.',
+          ),
+        ),
+      );
+      return;
+    }
     final photoId = widget.profile.photoIds[index];
     if (photoId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Photo?'),
+        content: const Text('Are you sure you want to delete this photo?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _isPhotoBusy = true);
     try {
-      await ClientStore.instance.deletePhoto(photoId);
+      await ClientStore.instance.deletePhoto(index);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Photo deleted.')),
@@ -85,7 +114,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     if (photoId == null) return;
     setState(() => _isPhotoBusy = true);
     try {
-      await ClientStore.instance.setPrimaryPhoto(photoId);
+      await ClientStore.instance.setPrimaryPhoto(index);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -239,9 +268,22 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _val(p.city.isNotEmpty
-                                ? p.city
-                                : p.currentLocation.split(',').first.trim()),
+                            _val(() {
+                              if (p.city.isNotEmpty &&
+                                  p.city.toLowerCase() !=
+                                      p.country.toLowerCase()) {
+                                return p.city;
+                              }
+                              final firstPart =
+                                  p.currentLocation.split(',').first.trim();
+                              if (firstPart.isNotEmpty &&
+                                  firstPart.toLowerCase() !=
+                                      p.country.toLowerCase() &&
+                                  firstPart.toLowerCase() != 'india') {
+                                return firstPart;
+                              }
+                              return p.nativePlace;
+                            }()),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -263,13 +305,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
         // My Photo Gallery (Max 3 photos per PRD 9)
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'My Photo Gallery (${p.photos.length}/3)',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+            Expanded(
+              child: Text(
+                'My Photo Gallery (${p.photos.length}/3)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
             ),
             TextButton.icon(
               onPressed: p.photos.length < 3 && !_isPhotoBusy
@@ -371,10 +416,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                     ),
                                   InkWell(
                                     onTap: () => _deletePhoto(index),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.delete_outline,
                                       size: 16,
-                                      color: Colors.red,
+                                      color: p.photos.length <= 1
+                                          ? Colors.grey
+                                          : Colors.red,
                                     ),
                                   ),
                                 ],

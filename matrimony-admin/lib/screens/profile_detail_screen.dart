@@ -9,10 +9,55 @@ import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'payments_screen.dart';
 
-class ProfileDetailScreen extends StatelessWidget {
+class ProfileDetailScreen extends StatefulWidget {
   final String profileId;
 
   const ProfileDetailScreen({super.key, required this.profileId});
+
+  @override
+  State<ProfileDetailScreen> createState() => _ProfileDetailScreenState();
+}
+
+class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
+  final List<({Uint8List bytes, String filename})> _pendingPhotos = [];
+  ({Uint8List bytes, String filename})? _pendingKundli;
+  bool _savingMedia = false;
+
+  bool get _hasPendingChanges =>
+      _pendingPhotos.isNotEmpty || _pendingKundli != null;
+
+  Future<void> _savePendingMedia(DemoStore store, Profile profile) async {
+    if (!_hasPendingChanges || _savingMedia) return;
+    setState(() => _savingMedia = true);
+    try {
+      for (final p in _pendingPhotos) {
+        await store.uploadPhotoRemote(profile, p.bytes, p.filename);
+      }
+      if (_pendingKundli != null) {
+        await store.uploadKundliRemote(
+          profile,
+          _pendingKundli!.bytes,
+          _pendingKundli!.filename,
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _pendingPhotos.clear();
+        _pendingKundli = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Changes saved successfully.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save changes: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingMedia = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +65,7 @@ class ProfileDetailScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) {
-        final profile = store.getProfileById(profileId);
+        final profile = store.getProfileById(widget.profileId);
         if (profile == null) {
           return Scaffold(
             appBar: AppBar(title: const Text('Profile Not Found')),
@@ -36,91 +81,64 @@ class ProfileDetailScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             title: Text(profile.fullName),
-            actions: [
-              IconButton(
-                tooltip: 'Edit Profile',
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => EditProfileScreen(profile: profile),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
-              ),
-              if (profile.userId != null)
-                IconButton(
-                  tooltip: 'Reset User Password',
-                  onPressed: () =>
-                      _resetPassword(context, store, profile.userId!),
-                  icon: const Icon(Icons.lock_reset_rounded,
-                      color: AppColors.warning),
-                ),
-              IconButton(
-                tooltip: 'Delete Profile Permanently',
-                onPressed: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Row(
-                        children: [
-                          Icon(Icons.warning_amber_rounded,
-                              color: AppColors.danger),
-                          SizedBox(width: 8),
-                          Text('Delete Profile?'),
-                        ],
-                      ),
-                      content: Text(
-                        'Permanently delete ${profile.fullName} (${profile.id}) along with their account, photos, payments, and match requests from the database? This cannot be undone.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Cancel'),
-                        ),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.danger,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('Yes, Delete'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirmed == true && context.mounted) {
-                    try {
-                      await runWithSkyBlurLoader(
-                        context: context,
-                        message: 'Deleting ${profile.fullName}...\nPlease wait',
-                        task: () => store.deleteProfileRemote(profile.id),
-                      );
-                      if (context.mounted) {
-                        Navigator.of(context).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${profile.fullName} deleted.'),
-                          ),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Delete failed: $e')),
-                        );
-                      }
-                    }
-                  }
-                },
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: AppColors.danger,
-                ),
-              ),
-              const SizedBox(width: 4),
-            ],
           ),
+          bottomNavigationBar: _hasPendingChanges
+              ? SafeArea(
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(top: BorderSide(color: AppColors.border)),
+                    ),
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 920),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_pendingPhotos.length} photo(s)${_pendingKundli != null ? ' + 1 kundli' : ''} ready to save',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _savingMedia
+                                  ? null
+                                  : () => setState(() {
+                                        _pendingPhotos.clear();
+                                        _pendingKundli = null;
+                                      }),
+                              child: const Text('Discard'),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: _savingMedia
+                                  ? null
+                                  : () => _savePendingMedia(store, profile),
+                              icon: _savingMedia
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.save_rounded, size: 18),
+                              label: Text(
+                                  _savingMedia ? 'Saving...' : 'Save Changes'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 920),
@@ -247,19 +265,23 @@ class ProfileDetailScreen extends StatelessWidget {
                   // Photos
                   SectionCard(
                     title:
-                        'Photos (${profile.photos.length} / ${store.settings.maxPhotosPerProfile})',
+                        'Photos (${profile.photos.length + _pendingPhotos.length} / ${store.settings.maxPhotosPerProfile})',
                     trailing: TextButton.icon(
-                      onPressed: profile.photos.length >=
+                      onPressed: (profile.photos.length + _pendingPhotos.length) >=
                               store.settings.maxPhotosPerProfile
                           ? null
                           : () => _pickAndUploadPhoto(context, store, profile),
                       icon: const Icon(Icons.add_a_photo_outlined, size: 18),
                       label: const Text('Add Photo'),
                     ),
-                    child: profile.photos.isEmpty
-                        ? const Text('No photos uploaded yet.',
-                            style: TextStyle(color: AppColors.textSecondary))
-                        : Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (profile.photos.isEmpty && _pendingPhotos.isEmpty)
+                          const Text('No photos uploaded yet.',
+                              style: TextStyle(color: AppColors.textSecondary))
+                        else if (profile.photos.isNotEmpty)
+                          Row(
                             children: List.generate(
                                 store.settings.maxPhotosPerProfile.clamp(1, 3),
                                 (idx) {
@@ -419,6 +441,50 @@ class ProfileDetailScreen extends StatelessWidget {
                                             ),
                                             InkWell(
                                               onTap: () async {
+                                                if (profile.photos.length <= 1) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                          'At least one primary photo is compulsory and cannot be deleted.'),
+                                                    ),
+                                                  );
+                                                  return;
+                                                }
+                                                final confirmed =
+                                                    await showDialog<bool>(
+                                                  context: context,
+                                                  builder: (ctx) => AlertDialog(
+                                                    title: const Text(
+                                                        'Delete Photo?'),
+                                                    content: const Text(
+                                                        'Are you sure you want to delete this photo?'),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                                ctx, false),
+                                                        child: const Text(
+                                                            'Cancel'),
+                                                      ),
+                                                      ElevatedButton(
+                                                        style: ElevatedButton
+                                                            .styleFrom(
+                                                          backgroundColor:
+                                                              AppColors.danger,
+                                                          foregroundColor:
+                                                              Colors.white,
+                                                        ),
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                                ctx, true),
+                                                        child: const Text(
+                                                            'Delete'),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                                if (confirmed != true) return;
                                                 try {
                                                   await store.deletePhotoRemote(
                                                       profile, ph);
@@ -434,10 +500,13 @@ class ProfileDetailScreen extends StatelessWidget {
                                                   }
                                                 }
                                               },
-                                              child: const Icon(
+                                              child: Icon(
                                                 Icons.delete_outline_rounded,
                                                 size: 16,
-                                                color: AppColors.danger,
+                                                color:
+                                                    profile.photos.length <= 1
+                                                        ? AppColors.textSecondary
+                                                        : AppColors.danger,
                                               ),
                                             ),
                                           ],
@@ -449,6 +518,51 @@ class ProfileDetailScreen extends StatelessWidget {
                               );
                             }),
                           ),
+                        if (_pendingPhotos.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: List.generate(_pendingPhotos.length, (i) {
+                              final p = _pendingPhotos[i];
+                              return Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.memory(
+                                      p.bytes,
+                                      width: 84,
+                                      height: 84,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    right: 2,
+                                    child: InkWell(
+                                      onTap: () => setState(
+                                          () => _pendingPhotos.removeAt(i)),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black54,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close_rounded,
+                                          size: 14,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
 
@@ -495,32 +609,65 @@ class ProfileDetailScreen extends StatelessWidget {
                         );
                         if (file == null) return;
                         final bytes = await file.xFile.readAsBytes();
-                        try {
-                          await store.uploadKundliRemote(
-                              profile, bytes, file.name);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Kundli image uploaded.')),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content: Text('Kundli upload failed: $e')),
-                            );
-                          }
+                        if (mounted) {
+                          setState(() {
+                            _pendingKundli = (bytes: bytes, filename: file.name);
+                          });
                         }
                       },
                       icon: const Icon(Icons.upload_file_outlined, size: 18),
-                      label: Text(profile.kundliImageUrl.isNotEmpty
-                          ? 'Replace Kundli'
-                          : 'Upload Kundli'),
+                      label: Text(_pendingKundli != null
+                          ? 'Change Pending Kundli'
+                          : (profile.kundliImageUrl.isNotEmpty
+                              ? 'Replace Kundli'
+                              : 'Upload Kundli')),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_pendingKundli != null) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryContainer,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                  color: AppColors.primary.withValues(alpha: 0.4)),
+                            ),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.memory(
+                                    _pendingKundli!.bytes,
+                                    width: 48,
+                                    height: 48,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Pending Kundli: ${_pendingKundli!.filename}\nClick Save Changes below to upload.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Remove pending Kundli',
+                                  onPressed: () =>
+                                      setState(() => _pendingKundli = null),
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 18),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         _kv('Time of Birth', profile.timeOfBirth),
                         _kv('Place of Birth', profile.placeOfBirth),
                         _kv('Rashi', profile.rashi),
@@ -625,11 +772,14 @@ class ProfileDetailScreen extends StatelessWidget {
                       style: IconButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
+                        minimumSize: const Size(30, 30),
+                        fixedSize: const Size(30, 30),
+                        padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 20),
+                      icon: const Icon(Icons.add_rounded, size: 16),
                     ),
                     child: payments.isEmpty
                         ? const Text('No payments recorded.',
@@ -734,6 +884,155 @@ class ProfileDetailScreen extends StatelessWidget {
                             }).toList(),
                           ),
                   ),
+                  const SizedBox(height: 12),
+
+                  // Account Actions
+                  SectionCard(
+                    title: 'Account Actions',
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: profile.isLoggedIn
+                            ? AppColors.success.withValues(alpha: 0.12)
+                            : AppColors.background,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: profile.isLoggedIn
+                              ? AppColors.success
+                              : AppColors.border,
+                        ),
+                      ),
+                      child: Text(
+                        profile.isLoggedIn ? 'Logged In' : 'Logged Out',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: profile.isLoggedIn
+                              ? AppColors.success
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            EditProfileScreen(profile: profile),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.edit_outlined, size: 18),
+                                  label: const Text('Edit Account'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: profile.userId != null
+                                      ? () => _resetPassword(
+                                          context, store, profile.userId!)
+                                      : null,
+                                  icon: const Icon(Icons.lock_reset_rounded,
+                                      size: 18),
+                                  label: const Text('Reset Password'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: (profile.userId != null &&
+                                          profile.isLoggedIn)
+                                      ? () async {
+                                          try {
+                                            await store.forceLogoutUserRemote(
+                                                profile.userId!);
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                      '${profile.fullName} logged out.'),
+                                                ),
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content:
+                                                      Text('Logout failed: $e'),
+                                                ),
+                                              );
+                                            }
+                                          }
+                                        }
+                                      : null,
+                                  icon:
+                                      const Icon(Icons.logout_rounded, size: 18),
+                                  label: const Text('Logout Account'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.danger,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      _deleteAccount(context, store, profile),
+                                  icon: const Icon(Icons.delete_outline_rounded,
+                                      size: 18),
+                                  label: const Text('Delete Account'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -741,6 +1040,62 @@ class ProfileDetailScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _deleteAccount(
+      BuildContext context, DemoStore store, Profile profile) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.danger),
+            SizedBox(width: 8),
+            Text('Delete Account?'),
+          ],
+        ),
+        content: Text(
+          'Permanently delete ${profile.fullName} (${profile.id}) along with their account, photos, payments, and match requests from the database? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Yes, Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      try {
+        await runWithSkyBlurLoader(
+          context: context,
+          message: 'Deleting ${profile.fullName}...\nPlease wait',
+          task: () => store.deleteProfileRemote(profile.id),
+        );
+        if (context.mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${profile.fullName} deleted.'),
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Delete failed: $e')),
+          );
+        }
+      }
+    }
   }
 
   Future<void> _resetPassword(
@@ -843,19 +1198,10 @@ class ProfileDetailScreen extends StatelessWidget {
     );
     if (file == null) return;
     final bytes = await file.xFile.readAsBytes();
-    try {
-      await store.uploadPhotoRemote(profile, bytes, file.name);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo uploaded.')),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Photo upload failed: $e')),
-        );
-      }
+    if (mounted) {
+      setState(() {
+        _pendingPhotos.add((bytes: bytes, filename: file.name));
+      });
     }
   }
 

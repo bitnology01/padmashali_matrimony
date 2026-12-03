@@ -17,23 +17,19 @@ class InfoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = ClientStore.instance;
-    final companyName = store.companyName.isNotEmpty
+    final contactName = store.companyName.isNotEmpty
         ? store.companyName
-        : 'Padmashali Matrimony';
-    final companyAbout = store.companyAbout.isNotEmpty
-        ? store.companyAbout
-        : 'A community-focused matchmaking platform built for Padmashali families. '
-            'All accounts are verified and created by the Admin to ensure privacy and trust.';
-    final companyPhone =
-        store.companyPhone.isNotEmpty ? store.companyPhone : '+91 98000 12345';
-    final companyEmail = store.companyEmail.isNotEmpty
-        ? store.companyEmail
-        : 'support@padmashalimatrimony.in';
+        : 'Venkatesh Narayan Donta';
+    final contactPhone =
+        store.companyPhone.isNotEmpty ? store.companyPhone : '9028724449';
+    final contactAddress =
+        store.companyAddress.isNotEmpty ? store.companyAddress : 'Solapur';
+    final termsText = store.companyTerms;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
       children: [
-        // Top About Card
+        // Top Padmashali Matrimony Card (Name, Phone, Address only)
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -59,20 +55,20 @@ class InfoScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  Expanded(
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          companyName,
-                          style: const TextStyle(
+                          'Padmashali Matrimony',
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
+                        SizedBox(height: 2),
+                        Text(
                           'Version 1.0.0',
                           style: TextStyle(
                             fontSize: 12.5,
@@ -84,54 +80,85 @@ class InfoScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                companyAbout,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: Color(0xFF334155),
-                  height: 1.45,
-                ),
-              ),
               const SizedBox(height: 18),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.phone_outlined,
-                    size: 18,
-                    color: Color(0xFF0C4A6E),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    companyPhone,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      color: Color(0xFF0F172A),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+              _ContactRow(
+                icon: Icons.person_outline_rounded,
+                label: 'Name',
+                value: contactName,
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.mail_outline,
-                    size: 18,
-                    color: Color(0xFF0C4A6E),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      companyEmail,
-                      style: const TextStyle(
-                        fontSize: 13.5,
+              _ContactRow(
+                icon: Icons.phone_outlined,
+                label: 'Phone',
+                value: contactPhone,
+              ),
+              const SizedBox(height: 12),
+              _ContactRow(
+                icon: Icons.location_on_outlined,
+                label: 'Address',
+                value: contactAddress,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // Styled Terms & Conditions Card
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.06),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE0F2FE),
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(17)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.gavel_rounded,
+                      size: 20,
+                      color: Color(0xFF0C4A6E),
+                    ),
+                    SizedBox(width: 10),
+                    Text(
+                      'Terms & Conditions',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF0F172A),
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  termsText,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.55,
+                    color: Color(0xFF334155),
                   ),
-                ],
+                ),
               ),
             ],
           ),
@@ -139,7 +166,7 @@ class InfoScreen extends StatelessWidget {
         const SizedBox(height: 24),
 
         const Text(
-          'SECURITY & LEGAL',
+          'ACCOUNT',
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
@@ -159,31 +186,6 @@ class InfoScreen extends StatelessWidget {
                 builder: (_) => const ChangePasswordScreen(
                   isFirstLogin: false,
                 ),
-              ),
-            );
-          },
-        ),
-        const Divider(height: 1, color: Color(0xFFE2E8F0)),
-
-        _InfoActionRow(
-          icon: Icons.verified_user_outlined,
-          title: 'Privacy & terms',
-          onTap: () {
-            showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Privacy & Terms'),
-                content: const Text(
-                  'Personal details and photos are visible only to authorized members '
-                  'according to your role. Brides can browse eligible Grooms, and Grooms '
-                  'can view only Brides who send them a request.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Close'),
-                  ),
-                ],
               ),
             );
           },
@@ -300,6 +302,50 @@ class _InfoActionRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: const Color(0xFF0C4A6E),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: Color(0xFF475569),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

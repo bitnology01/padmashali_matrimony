@@ -137,8 +137,23 @@ def delete_photo(
     if not img:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
 
+    total_photos = db.query(ProfileImage).filter(ProfileImage.profile_id == profile_id).count()
+    if total_photos <= 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one primary photo is compulsory and cannot be deleted.",
+        )
+
+    was_primary = img.is_primary
     delete_profile_image(img.cloudinary_public_id)
     db.delete(img)
+    db.flush()
+
+    if was_primary:
+        replacement = db.query(ProfileImage).filter(ProfileImage.profile_id == profile_id).first()
+        if replacement:
+            replacement.is_primary = True
+
     db.commit()
     return {"message": "Photo deleted"}
 
@@ -220,6 +235,43 @@ def get_my_payments(
     return db.query(Payment).filter(Payment.user_id == current_user.id).order_by(Payment.id.desc()).all()
 
 
+def _build_receipt_pdf_response(receipt: Receipt, current_user: User, db: Session) -> Response:
+    payment = receipt.payment
+    if current_user.role != UserRole.ADMIN and payment.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this receipt")
+
+    profile = db.query(Profile).filter(Profile.user_id == payment.user_id).first()
+    company = db.query(CompanyDetail).first()
+    sub = payment.subscription
+
+    created_time = payment.created_at.strftime("%I:%M %p") if payment.created_at else ""
+    pdf_bytes = generate_receipt_pdf(
+        company_name=company.company_name if company else "Padmashali Matrimony",
+        receipt_number=receipt.receipt_number,
+        payment_date=str(payment.payment_date),
+        payment_time=created_time,
+        customer_name=profile.full_name if profile else f"User #{payment.user_id}",
+        profile_code=profile.profile_code if profile else "N/A",
+        amount=str(payment.amount),
+        payment_mode=payment.payment_mode.value,
+        transaction_reference=payment.transaction_reference,
+        subscription_period=f"{sub.start_date} to {sub.expiry_date}" if sub else "N/A",
+        payment_status=payment.payment_status.value,
+        contact_phone=(company.contact_phone or "9028724449") if company else "9028724449",
+        member_name=(company.company_name or "Venkatesh Narayan Donta") if company else "Venkatesh Narayan Donta",
+        member_address=(company.address or "Solapur") if company else "Solapur",
+        subscription_start=str(sub.start_date) if sub else "",
+        subscription_expiry=str(sub.expiry_date) if sub else "",
+        digital_signature_url=company.digital_signature_url if company else None,
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{receipt.receipt_number}.pdf"'},
+    )
+
+
 @router.get("/api/receipts/{receipt_id}")
 def download_receipt(
     receipt_id: int,
@@ -229,34 +281,23 @@ def download_receipt(
     """Generate and stream the PDF receipt. Users can download only their own; Admin can download any."""
     receipt = db.get(Receipt, receipt_id)
     if not receipt:
+        receipt = db.query(Receipt).filter(Receipt.payment_id == receipt_id).first()
+    if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    return _build_receipt_pdf_response(receipt, current_user, db)
 
-    payment = receipt.payment
-    if current_user.role != UserRole.ADMIN and payment.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this receipt")
 
-    profile = db.query(Profile).filter(Profile.user_id == payment.user_id).first()
-    company = db.query(CompanyDetail).first()
-    sub = payment.subscription
-
-    pdf_bytes = generate_receipt_pdf(
-        company_name=company.company_name if company else "Padmashali Matrimony",
-        receipt_number=receipt.receipt_number,
-        payment_date=str(payment.payment_date),
-        customer_name=profile.full_name if profile else f"User #{payment.user_id}",
-        profile_code=profile.profile_code if profile else "N/A",
-        amount=str(payment.amount),
-        payment_mode=payment.payment_mode.value,
-        transaction_reference=payment.transaction_reference,
-        subscription_period=f"{sub.start_date} to {sub.expiry_date}" if sub else "N/A",
-        payment_status=payment.payment_status.value,
-    )
-
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{receipt.receipt_number}.pdf"'},
-    )
+@router.get("/api/payments/{payment_id}/receipt")
+def download_receipt_by_payment(
+    payment_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Generate and stream the PDF receipt by payment ID."""
+    receipt = db.query(Receipt).filter(Receipt.payment_id == payment_id).first()
+    if not receipt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    return _build_receipt_pdf_response(receipt, current_user, db)
 
 
 @router.get("/api/notifications", response_model=list[NotificationOut])

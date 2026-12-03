@@ -331,6 +331,16 @@ class ApiClient {
         filename: filename,
       );
 
+  Future<Map<String, dynamic>> uploadCompanySignature({
+    required Uint8List bytes,
+    required String filename,
+  }) =>
+      _uploadImage(
+        path: '/api/admin/company-details/signature',
+        bytes: bytes,
+        filename: filename,
+      );
+
   Future<Map<String, dynamic>> _uploadImage({
     required String path,
     required Uint8List bytes,
@@ -376,9 +386,9 @@ class ApiClient {
     throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
   }
 
-  Future<Uint8List> downloadReceiptPdf(int receiptId) async {
+  Future<Uint8List> downloadReceiptPdf(int paymentOrReceiptId) async {
     await init();
-    final uri = _uri('/api/receipts/$receiptId');
+    final uri = _uri('/api/payments/$paymentOrReceiptId/receipt');
     var resp = await http
         .get(uri, headers: _headers(jsonBody: false, withAuth: true))
         .timeout(const Duration(seconds: 20));
@@ -394,6 +404,15 @@ class ApiClient {
       return resp.bodyBytes;
     }
     throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+  }
+
+  Future<Map<String, dynamic>> updatePaymentStatus(
+      int paymentId, String paymentStatus) async {
+    final res = await patch(
+      '/api/admin/payments/$paymentId/status',
+      body: {'payment_status': paymentStatus},
+    );
+    return (res as Map).cast<String, dynamic>();
   }
 
   String _extractErrorMessage(http.Response resp) {
