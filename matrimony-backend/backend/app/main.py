@@ -83,6 +83,6 @@ app.include_router(admin.router)
 app.include_router(internal.router)
 
 
-@app.get("/health", tags=["Health"])
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["Health"])
 def health_check():
     return {"status": "ok"}
