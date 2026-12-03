@@ -33,7 +33,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text;
     if (username.isEmpty || password.isEmpty) {
       setState(() {
-        _errorMessage = 'Please enter both username and password.';
+        _errorMessage =
+            'Please enter both username/phone number and date of birth.';
       });
       return;
     }
@@ -61,27 +62,15 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       final role = roleStr == 'GROOM' ? UserRole.groom : UserRole.bride;
-      final mustChangePassword = res['must_change_password'] == true;
       if (!mounted) return;
       setState(() => _isLoading = false);
 
-      if (mustChangePassword) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => ChangePasswordScreen(
-              isFirstLogin: true,
-              role: role,
-            ),
-          ),
-        );
-      } else {
-        ClientStore.instance.loadAll(role);
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => MainShellScreen(role: role),
-          ),
-        );
-      }
+      ClientStore.instance.loadAll(role);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => MainShellScreen(role: role),
+        ),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -256,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 controller: _usernameController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: tr('Username'),
+                                  hintText: tr('Username / Phone Number'),
                                   hintStyle: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14.5,
@@ -296,30 +285,62 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onSubmitted: (_) =>
                                     _isLoading ? null : _handleLogin(),
                                 decoration: InputDecoration(
-                                  hintText: tr('Password'),
+                                  hintText: tr('Date of Birth (DD-MM-YYYY)'),
                                   hintStyle: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14.5,
                                   ),
                                   prefixIcon: const Icon(
-                                    Icons.lock_outline_rounded,
+                                    Icons.calendar_today_outlined,
                                     color: navyColor,
                                     size: 20,
                                   ),
                                   filled: true,
                                   fillColor: Colors.white,
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      color: navyColor,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => setState(
-                                      () => _obscurePassword =
-                                          !_obscurePassword,
-                                    ),
+                                  suffixIcon: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Select Date of Birth',
+                                        icon: const Icon(
+                                          Icons.date_range_rounded,
+                                          color: navyColor,
+                                          size: 20,
+                                        ),
+                                        onPressed: () async {
+                                          final picked = await showDatePicker(
+                                            context: context,
+                                            initialDate: DateTime(1998, 1, 1),
+                                            firstDate: DateTime(1950, 1, 1),
+                                            lastDate: DateTime.now(),
+                                          );
+                                          if (picked != null) {
+                                            final dd = picked.day
+                                                .toString()
+                                                .padLeft(2, '0');
+                                            final mm = picked.month
+                                                .toString()
+                                                .padLeft(2, '0');
+                                            final yyyy = picked.year.toString();
+                                            _passwordController.text =
+                                                '$dd-$mm-$yyyy';
+                                          }
+                                        },
+                                      ),
+                                      IconButton(
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                          color: navyColor,
+                                          size: 20,
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _obscurePassword =
+                                              !_obscurePassword,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 16,

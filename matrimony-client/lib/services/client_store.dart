@@ -138,6 +138,7 @@ class ClientStore extends ChangeNotifier {
           periodStart: _formatDate(subStartDt),
           periodExpiry: _formatDate(subExpDt),
           adminRemarks: (m['admin_remarks'] ?? '').toString(),
+          billGenerated: m['bill_generated'] as bool? ?? false,
         );
       }).toList();
 

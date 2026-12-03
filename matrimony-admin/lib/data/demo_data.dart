@@ -205,6 +205,7 @@ class DemoStore extends ChangeNotifier {
             subscriptionExpiry: subExpiry,
             status: BackendMapper.parsePaymentStatus(m['payment_status']),
             adminRemarks: (m['admin_remarks'] ?? '').toString(),
+            billGenerated: m['bill_generated'] as bool? ?? false,
           );
         }));
 

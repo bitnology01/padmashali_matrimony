@@ -469,6 +469,7 @@ class PaymentRecord {
   final PaymentStatus status;
   final String adminRemarks;
   final String? correctionNote;
+  final bool billGenerated;
 
   const PaymentRecord({
     required this.id,
@@ -484,6 +485,7 @@ class PaymentRecord {
     required this.status,
     this.adminRemarks = '',
     this.correctionNote,
+    this.billGenerated = false,
   });
 
   PaymentRecord copyWith({
@@ -492,6 +494,7 @@ class PaymentRecord {
     PaymentStatus? status,
     String? adminRemarks,
     String? correctionNote,
+    bool? billGenerated,
   }) {
     return PaymentRecord(
       id: id,
@@ -507,6 +510,7 @@ class PaymentRecord {
       status: status ?? this.status,
       adminRemarks: adminRemarks ?? this.adminRemarks,
       correctionNote: correctionNote ?? this.correctionNote,
+      billGenerated: billGenerated ?? this.billGenerated,
     );
   }
 }

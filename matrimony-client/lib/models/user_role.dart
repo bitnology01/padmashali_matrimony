@@ -294,6 +294,7 @@ class PaymentModel {
     required this.periodStart,
     required this.periodExpiry,
     this.adminRemarks = '',
+    this.billGenerated = false,
   });
 
   final int? backendId;
@@ -306,6 +307,7 @@ class PaymentModel {
   final String periodStart;
   final String periodExpiry;
   final String adminRemarks;
+  final bool billGenerated;
 }
 
 class NotificationModel {

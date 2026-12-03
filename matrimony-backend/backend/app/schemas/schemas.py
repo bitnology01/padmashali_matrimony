@@ -114,6 +114,7 @@ class AdminProfileOut(ProfilePublicOut):
     current_password: str | None = None
     is_logged_in: bool = False
     admin_remarks: str | None = None
+    bill_generated: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -215,6 +216,7 @@ class PaymentOut(BaseModel):
     transaction_reference: str | None = None
     payment_status: PaymentStatus
     admin_remarks: str | None = None
+    bill_generated: bool = False
     created_at: datetime
 
 

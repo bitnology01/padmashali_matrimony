@@ -418,7 +418,7 @@ class _MainShellScreenState extends State<MainShellScreen>
             ListTile(
               leading: const Icon(Icons.logout_rounded, color: Colors.red),
               title: Text(
-                tr('Switch Role / Logout'),
+                tr('Logout'),
                 style: const TextStyle(color: Colors.red),
               ),
               onTap: _handleLogout,

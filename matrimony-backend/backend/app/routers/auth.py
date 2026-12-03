@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -31,7 +32,8 @@ limiter = Limiter(key_func=get_remote_address)
 @limiter.limit("10/minute")
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
     """Authenticate Admin, Bride, or Groom and return JWT tokens + role."""
-    user = db.query(User).filter(User.username == payload.username).first()
+    identifier = payload.username.strip()
+    user = db.query(User).filter(or_(User.username == identifier, User.mobile_number == identifier)).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
 

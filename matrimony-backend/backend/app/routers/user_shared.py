@@ -144,6 +144,19 @@ def delete_photo(
             detail="At least one primary photo is compulsory and cannot be deleted.",
         )
 
+    if current_user.role != UserRole.ADMIN:
+        first_img = (
+            db.query(ProfileImage)
+            .filter(ProfileImage.profile_id == profile_id)
+            .order_by(ProfileImage.id.asc())
+            .first()
+        )
+        if first_img and img.id == first_img.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The fixed card/profile image cannot be deleted.",
+            )
+
     was_primary = img.is_primary
     delete_profile_image(img.cloudinary_public_id)
     db.delete(img)
@@ -239,6 +252,8 @@ def _build_receipt_pdf_response(receipt: Receipt, current_user: User, db: Sessio
     payment = receipt.payment
     if current_user.role != UserRole.ADMIN and payment.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this receipt")
+    if current_user.role != UserRole.ADMIN and (payment.payment_status.value or "").upper() != "PAID":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bill can only be downloaded once payment status is PAID.")
 
     profile = db.query(Profile).filter(Profile.user_id == payment.user_id).first()
     company = db.query(CompanyDetail).first()

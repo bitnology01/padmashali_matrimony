@@ -52,7 +52,6 @@ class AppLanguage extends ChangeNotifier {
     'Choose App Language': 'अॅपची भाषा निवडा',
     'English': 'English',
     'Marathi': 'मराठी',
-    'Switch Role / Logout': 'लॉगआउट करा',
     'Logout': 'लॉगआउट',
     'Cancel': 'रद्द करा',
     'Save': 'जतन करा',

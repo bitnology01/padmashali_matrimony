@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
     FIREBASE_CREDENTIALS_PATH: str = ""
     FIREBASE_CREDENTIALS_JSON: str = ""
+    GEMINI_API_KEY: str = ""
     ALLOWED_ORIGINS: str = "*"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

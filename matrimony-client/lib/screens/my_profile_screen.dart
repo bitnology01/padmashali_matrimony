@@ -590,26 +590,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Address', _val(p.addressLine)),
           ],
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const ChangePasswordScreen(
-                  isFirstLogin: false,
-                ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.lock_reset_rounded),
-          label: Text(tr('Change Password')),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        ),
         const SizedBox(height: 16),
       ],
     );

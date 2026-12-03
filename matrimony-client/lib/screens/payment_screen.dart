@@ -369,22 +369,9 @@ class _ClientDigitalBillScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text('Receipt • ${payment.receiptNumber}'),
         actions: [
-          IconButton(
-            tooltip: 'Share',
-            icon: const Icon(Icons.share_rounded),
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: qrPayload));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Receipt details copied to share.'),
-                  ),
-                );
-              }
-            },
-          ),
-          IconButton(
-            tooltip: 'Download PDF',
+          if (payment.status.toUpperCase() == 'PAID')
+            IconButton(
+              tooltip: 'Download PDF',
             icon: const Icon(Icons.download_rounded),
             onPressed: () async {
               if (payment.backendId == null) {
@@ -652,9 +639,11 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'TOTAL PAID',
-                                style: TextStyle(
+                              Text(
+                                payment.status.toUpperCase() == 'PAID'
+                                    ? 'TOTAL PAID'
+                                    : 'AMOUNT DUE',
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/api_client.dart';
 import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -341,51 +344,87 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     return age;
   }
 
-  Future<void> _simulateOcrScan({required bool fail}) async {
+  Future<void> _scanBiodataWithOcr() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.image,
+    );
+    if (picked.isEmpty) return;
+    final file = picked.first;
+    final path = file.path;
+    if (path == null || path.isEmpty) return;
+    final bytes = await File(path).readAsBytes();
+    if (bytes.isEmpty) return;
+
     setState(() {
       _ocrScanning = true;
       _ocrFailed = false;
+      _ocrExtractedPreview = '';
     });
-    await Future.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-    if (fail) {
+
+    try {
+      final data = await ApiClient.instance.ocrBiodata(bytes, file.name);
+      if (!mounted) return;
+
+      String s(String key) => (data[key] ?? '').toString().trim();
+
+      if (s('full_name').isNotEmpty) _fullName.text = s('full_name');
+      final g = s('gender').toUpperCase();
+      if (g == 'BRIDE') {
+        _gender = ProfileGender.bride;
+      } else if (g == 'GROOM') {
+        _gender = ProfileGender.groom;
+      }
+      final dobStr = s('date_of_birth');
+      if (dobStr.isNotEmpty) {
+        final parsed = DateTime.tryParse(dobStr);
+        if (parsed != null) _dob = parsed;
+      }
+      if (s('birth_place').isNotEmpty) _nativePlace.text = s('birth_place');
+      if (s('height').isNotEmpty) _height.text = s('height');
+      if (s('education').isNotEmpty) _qualification.text = s('education');
+      if (s('occupation').isNotEmpty) _occupation.text = s('occupation');
+      if (s('marital_status').isNotEmpty) {
+        _maritalStatus = s('marital_status');
+      }
+      if (s('father_name').isNotEmpty) {
+        final fOcc = s('father_occupation');
+        _father.text =
+            fOcc.isNotEmpty ? '${s('father_name')} ($fOcc)' : s('father_name');
+      }
+      if (s('mother_name').isNotEmpty) _mother.text = s('mother_name');
+      if (s('address_line').isNotEmpty) {
+        _addressLine.text = s('address_line');
+        _currentLocation.text = s('address_line');
+      }
+      if (s('contact_phone').isNotEmpty) {
+        _contactNumber.text = s('contact_phone');
+      }
+      if (s('about_me').isNotEmpty) _aboutMe.text = s('about_me');
+
+      setState(() {
+        _ocrScanning = false;
+        _ocrFailed = false;
+        _ocrExtractedPreview =
+            'Name: ${_fullName.text}\nDOB: ${formatDate(_dob)} | Height: ${_height.text}\n'
+            'Education: ${_qualification.text}\n'
+            'Occupation: ${_occupation.text}\n'
+            'Contact: ${_contactNumber.text}';
+      });
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _ocrScanning = false;
         _ocrFailed = true;
         _ocrExtractedPreview = '';
       });
-      return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Current OCR service is not available. Please try manual entry or try again after some time.',
+          ),
+        ),
+      );
     }
-
-    final isBride = _gender == ProfileGender.bride;
-    _fullName.text =
-        isBride ? 'MeeraPrakash Yellam' : 'Sanket Vijaykumar Gundeti';
-    _dob = isBride ? DateTime(2000, 3, 18) : DateTime(1996, 10, 8);
-    _height.text = isBride ? '5 ft 4 in' : '5 ft 10 in';
-    _nativePlace.text = 'Solapur, Maharashtra';
-    _currentLocation.text = isBride ? 'Pune, Maharashtra' : 'Mumbai, Maharashtra';
-    _contactNumber.text = '+91 98230 65432';
-    _qualification.text = isBride ? 'B.Tech IT' : 'M.E. Mechanical';
-    _institution.text = isBride ? 'VIT Pune' : 'VJTI Mumbai';
-    _occupation.text = isBride ? 'UI/UX Designer' : 'Design Lead';
-    _employer.text = isBride ? 'Persistent Systems' : 'Tata Technologies';
-    _workLocation.text = isBride ? 'Pune' : 'Mumbai';
-    _annualIncome.text = isBride ? '₹11 LPA' : '₹21 LPA';
-    _father.text = isBride
-        ? 'Prakash Yellam (Textile Trader)'
-        : 'Vijaykumar Gundeti (Accountant)';
-    _mother.text = 'Vaishali (Homemaker)';
-    _familyTypeLocation.text = 'Nuclear • Solapur';
-
-    setState(() {
-      _ocrScanning = false;
-      _ocrFailed = false;
-      _ocrExtractedPreview =
-          'Name: ${_fullName.text}\nDOB: ${formatDate(_dob)} | Height: ${_height.text}\n'
-          'Education: ${_qualification.text} (${_institution.text})\n'
-          'Occupation: ${_occupation.text} at ${_employer.text}\n'
-          'Income: ${_annualIncome.text}\nContact: ${_contactNumber.text}';
-    });
   }
 
   Future<void> _extractFromTextDialog() async {
@@ -1166,19 +1205,11 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.white,
                             ),
-                            onPressed: _ocrScanning
-                                ? null
-                                : () => _simulateOcrScan(fail: false),
-                            icon: const Icon(Icons.auto_fix_high_outlined,
+                            onPressed:
+                                _ocrScanning ? null : _scanBiodataWithOcr,
+                            icon: const Icon(Icons.document_scanner_outlined,
                                 size: 18),
-                            label: const Text('Auto-fill Sample Biodata'),
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _ocrScanning
-                                ? null
-                                : () => _simulateOcrScan(fail: true),
-                            child: const Text('Simulate Scan Error'),
+                            label: const Text('Scan Biodata Card (OCR)'),
                           ),
                         ],
                       ),

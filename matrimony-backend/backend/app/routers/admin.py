@@ -114,7 +114,11 @@ def create_account_and_profile(
     """Atomically create User, Profile, Subscription, optional Payment + Receipt, and Audit Log."""
     profile_code = _next_profile_code(db, payload.gender)
     username = profile_code.lower()
-    temp_password = _generate_temp_password()
+    temp_password = (
+        payload.profile.date_of_birth.strftime("%d-%m-%Y")
+        if payload.profile.date_of_birth
+        else _generate_temp_password()
+    )
     role = UserRole.BRIDE if payload.gender == "BRIDE" else UserRole.GROOM
 
     user = User(
@@ -124,7 +128,7 @@ def create_account_and_profile(
         role=role,
         mobile_number=payload.mobile_number,
         is_active=True,
-        must_change_password=True,
+        must_change_password=False,
     )
     db.add(user)
     db.flush()
@@ -554,6 +558,37 @@ def update_payment_status(
     return payment
 
 
+@router.post("/payments/{payment_id}/generate-bill", response_model=PaymentOut)
+def generate_bill(
+    payment_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Mark a payment's digital bill as generated after verifying admin digital signature is uploaded."""
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+
+    company = db.query(CompanyDetail).first()
+    if not company or not (company.digital_signature_url or "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Digital signature is not uploaded. Please upload admin signature in Settings before generating the bill.",
+        )
+
+    payment.bill_generated = True
+    log_admin_action(
+        db,
+        current_user.id,
+        "GENERATE_BILL",
+        f"payment:{payment.id}",
+        {"payment_id": payment.id},
+    )
+    db.commit()
+    db.refresh(payment)
+    return payment
+
+
 @router.get("/subscriptions", response_model=list[SubscriptionOut])
 def list_subscriptions(
     status_filter: SubscriptionStatus | None = None,
@@ -670,3 +705,97 @@ async def upload_company_signature(
     db.commit()
     db.refresh(row)
     return row
+
+
+@router.post("/ocr-biodata")
+async def ocr_biodata(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_admin),
+):
+    """Extract structured biodata fields from a card image using Gemini API."""
+    import json
+    import urllib.request
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    api_key = (settings.GEMINI_API_KEY or "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Current OCR service is not available. Please try manual entry or try again after some time.",
+        )
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Empty image file.",
+        )
+
+    mime_type = (file.content_type or "image/jpeg").lower()
+    if not mime_type.startswith("image/"):
+        mime_type = "image/jpeg"
+
+    b64_img = base64.b64encode(raw).decode("ascii")
+    prompt = (
+        "You are an expert OCR and biodata parser for Indian matrimony cards. "
+        "The card may be in English, Marathi, Telugu, Hindi, or any other Indian language. "
+        "Extract all available details from this biodata card image and return ONLY a valid JSON object "
+        "with these exact keys (use empty string \"\" if a field is not present, and translate/transliterate values to clean English where appropriate):\n"
+        "{\n"
+        '  "full_name": "",\n'
+        '  "gender": "GROOM or BRIDE (infer from context/photo/title, or empty string)",\n'
+        '  "date_of_birth": "YYYY-MM-DD format if found, else empty string",\n'
+        '  "birth_time": "",\n'
+        '  "birth_place": "",\n'
+        '  "height": "",\n'
+        '  "complexion": "",\n'
+        '  "religion": "",\n'
+        '  "caste": "",\n'
+        '  "education": "",\n'
+        '  "occupation": "",\n'
+        '  "marital_status": "",\n'
+        '  "father_name": "",\n'
+        '  "father_occupation": "",\n'
+        '  "mother_name": "",\n'
+        '  "siblings": "",\n'
+        '  "address_line": "",\n'
+        '  "contact_phone": "primary 10-digit phone number if found",\n'
+        '  "about_me": "",\n'
+        '  "partner_preferences": ""\n'
+        "}"
+    )
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime_type, "data": b64_img}},
+                ]
+            }
+        ],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            resp_data = json.loads(resp.read().decode("utf-8"))
+        text = resp_data["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        if not isinstance(parsed, dict):
+            raise ValueError("Invalid JSON structure")
+        return parsed
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Current OCR service is not available. Please try manual entry or try again after some time.",
+        )

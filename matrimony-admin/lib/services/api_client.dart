@@ -415,6 +415,33 @@ class ApiClient {
     return (res as Map).cast<String, dynamic>();
   }
 
+  Future<Map<String, dynamic>> generateBill(int paymentId) async {
+    final res = await post('/api/admin/payments/$paymentId/generate-bill');
+    return (res as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> ocrBiodata(
+      Uint8List bytes, String filename) async {
+    final uri = Uri.parse('$baseUrl/api/admin/ocr-biodata');
+    final request = http.MultipartRequest('POST', uri);
+    if (_accessToken != null && _accessToken!.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $_accessToken';
+    }
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filename,
+      ),
+    );
+    final streamed = await request.send().timeout(const Duration(seconds: 40));
+    final resp = await http.Response.fromStream(streamed);
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return (jsonDecode(resp.body) as Map).cast<String, dynamic>();
+    }
+    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+  }
+
   String _extractErrorMessage(http.Response resp) {
     try {
       final decoded = jsonDecode(resp.body);
