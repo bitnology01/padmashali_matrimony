@@ -451,18 +451,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        TextButton.icon(
-                          onPressed: _showServerSettingsDialog,
-                          icon: const Icon(Icons.dns_outlined, size: 16),
-                          label: Text(tr('Server Settings')),
-                          style: TextButton.styleFrom(
-                            foregroundColor: navyColor,
-                            textStyle: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ],
