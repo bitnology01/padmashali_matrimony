@@ -522,133 +522,375 @@ class _ReportsScreenState extends State<ReportsScreen> {
             .where((r) => r.status == MatchRequestStatus.rejected)
             .length;
 
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
+        final totalProfiles = store.profiles.length;
+        final totalPayments = store.payments.length;
+        final totalRequests = store.requests.length;
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
               children: [
-                const Expanded(
-                  child: Text(
-                    'Reports & Statistics',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                DropdownButton<String>(
-                  value: _range,
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'Last 7 Days', child: Text('Last 7 Days')),
-                    DropdownMenuItem(
-                        value: 'Last 30 Days', child: Text('Last 30 Days')),
-                    DropdownMenuItem(
-                        value: 'This Quarter', child: Text('This Quarter')),
-                    DropdownMenuItem(
-                        value: 'All Time', child: Text('All Time')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _range = v);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: '1. Registrations Summary ($_range)',
-              child: Column(
-                children: [
-                  _barRow('Total Profiles', store.profiles.length, 12,
-                      AppColors.primary),
-                  _barRow('Brides Registered', store.brides.length, 12,
-                      const Color(0xFF0284C7)),
-                  _barRow('Grooms Registered', store.grooms.length, 12,
-                      const Color(0xFF0369A1)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: '2. Payments & Revenue ($_range)',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Net Collected Revenue: ₹${totalRevenue.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.success,
+                // Header
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Reports & Analytics',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Registrations, revenue, matches & Excel exports.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  _barRow('Paid Receipts', paidCount, store.payments.length,
-                      AppColors.success),
-                  _barRow('Total Transactions', store.payments.length, 10,
-                      AppColors.info),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: '3. Matchmaking Activity ($_range)',
-              child: Column(
-                children: [
-                  _barRow('Accepted', accepted, store.requests.length,
-                      AppColors.success),
-                  _barRow('Pending', pending, store.requests.length,
-                      AppColors.warning),
-                  _barRow('Rejected', rejected, store.requests.length,
-                      AppColors.danger),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            SectionCard(
-              title: '4. Download Excel Reports',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _profileFilter,
-                          isExpanded: true,
-                          decoration:
-                              skyInputDecoration('Select profile filter'),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _range,
+                          isDense: true,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
                           items: const [
                             DropdownMenuItem(
-                                value: 'All', child: Text('All Profiles')),
+                                value: 'Last 7 Days',
+                                child: Text('Last 7 Days')),
                             DropdownMenuItem(
-                                value: 'Bride', child: Text('Bride Profiles')),
+                                value: 'Last 30 Days',
+                                child: Text('Last 30 Days')),
                             DropdownMenuItem(
-                                value: 'Groom', child: Text('Groom Profiles')),
+                                value: 'This Quarter',
+                                child: Text('This Quarter')),
+                            DropdownMenuItem(
+                                value: 'All Time', child: Text('All Time')),
                           ],
                           onChanged: (v) {
-                            if (v != null) setState(() => _profileFilter = v);
+                            if (v != null) setState(() => _range = v);
                           },
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      ElevatedButton.icon(
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Top KPI Grid
+                Row(
+                  children: [
+                    Expanded(
+                      child: _kpiTile(
+                        label: 'Total Profiles',
+                        value: '$totalProfiles',
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _kpiTile(
+                        label: 'Net Revenue',
+                        value: '₹${totalRevenue.toStringAsFixed(0)}',
+                        color: AppColors.success,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _kpiTile(
+                        label: 'Paid Receipts',
+                        value: '$paidCount',
+                        color: const Color(0xFF0284C7),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _kpiTile(
+                        label: 'Accepted Matches',
+                        value: '$accepted',
+                        color: AppColors.warning,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 1. Export Excel Reports
+                _reportSectionCard(
+                  title: 'Download Excel Reports',
+                  badge: '.xlsx',
+                  children: [
+                    const Text(
+                      'Export Profiles Table',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: _profileFilter,
+                      isExpanded: true,
+                      decoration: skyInputDecoration('Select profile filter'),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'All', child: Text('All Profiles')),
+                        DropdownMenuItem(
+                            value: 'Bride', child: Text('Bride Profiles')),
+                        DropdownMenuItem(
+                            value: 'Groom', child: Text('Groom Profiles')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _profileFilter = v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 44,
+                      child: ElevatedButton.icon(
                         onPressed: () => _exportProfilesExcel(
                             context, store, _profileFilter),
                         icon: const Icon(Icons.table_view_rounded, size: 18),
                         label: const Text('Download Profiles (.xlsx)'),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => _exportPaymentsExcel(context, store),
-                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                    label: const Text('Download Payment Report (.xlsx)'),
-                  ),
-                ],
-              ),
+                    ),
+                    const Divider(height: 24, color: AppColors.border),
+                    const Text(
+                      'Export Payment Report',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _exportPaymentsExcel(context, store),
+                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                        label: const Text('Download Payment Report (.xlsx)'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 2. Registrations Summary
+                _reportSectionCard(
+                  title: 'Registrations Summary',
+                  badge: _range,
+                  children: [
+                    _barRow('Total Profiles', totalProfiles,
+                        totalProfiles == 0 ? 1 : totalProfiles, AppColors.primary),
+                    _barRow('Brides Registered', store.brides.length,
+                        totalProfiles == 0 ? 1 : totalProfiles,
+                        const Color(0xFF0284C7)),
+                    _barRow('Grooms Registered', store.grooms.length,
+                        totalProfiles == 0 ? 1 : totalProfiles,
+                        const Color(0xFF0369A1)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 3. Payments & Revenue
+                _reportSectionCard(
+                  title: 'Payments & Revenue',
+                  badge: _range,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.successBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: AppColors.success.withValues(alpha: 0.3)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Net Collected Revenue',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '₹${totalRevenue.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _barRow('Paid Receipts', paidCount,
+                        totalPayments == 0 ? 1 : totalPayments, AppColors.success),
+                    _barRow('Total Transactions', totalPayments,
+                        totalPayments == 0 ? 1 : totalPayments, AppColors.info),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 4. Matchmaking Activity
+                _reportSectionCard(
+                  title: 'Matchmaking Activity',
+                  badge: _range,
+                  children: [
+                    _barRow('Accepted', accepted,
+                        totalRequests == 0 ? 1 : totalRequests, AppColors.success),
+                    _barRow('Pending', pending,
+                        totalRequests == 0 ? 1 : totalRequests, AppColors.warning),
+                    _barRow('Rejected', rejected,
+                        totalRequests == 0 ? 1 : totalRequests, AppColors.danger),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
+    );
+  }
+
+  Widget _kpiTile({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reportSectionCard({
+    required String title,
+    String? badge,
+    required List<Widget> children,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            decoration: const BoxDecoration(
+              color: AppColors.primaryContainer,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (badge != null)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

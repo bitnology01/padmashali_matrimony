@@ -145,19 +145,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       ),
                     );
                   },
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             child: Container(
-              height: 220,
+              height: 270,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    p.avatarColor.withValues(alpha: 0.85),
-                    p.avatarColor.withValues(alpha: 0.55),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -171,16 +165,16 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                 .startsWith('https://')))
                       Image.network(
                         p.photos[_currentPhotoIndex % p.photos.length],
-                        fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
                       )
                     else if (p.photos.isNotEmpty &&
                         p.photos[_currentPhotoIndex % p.photos.length]
                             .startsWith('assets/'))
                       Image.asset(
                         p.photos[_currentPhotoIndex % p.photos.length],
-                        fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
                       )
                     else
                       Center(
@@ -270,7 +264,88 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+
+          // Quick Profile Summary Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.05),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.fullName,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        p.profileCode,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _QuickPill(p.role == UserRole.bride ? 'Bride' : 'Groom'),
+                    _QuickPill('${p.age} yrs'),
+                    if (p.height.isNotEmpty) _QuickPill(p.height),
+                    if (p.maritalStatus.isNotEmpty)
+                      _QuickPill(p.maritalStatus),
+                  ],
+                ),
+                if (p.occupation.isNotEmpty ||
+                    p.city.isNotEmpty ||
+                    p.currentLocation.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    [
+                      p.occupation,
+                      p.city.isNotEmpty ? p.city : p.currentLocation,
+                    ].where((e) => e.trim().isNotEmpty).join(' • '),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF475569),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
 
           if (_status != null) ...[
             _ConnectionStatusCard(
@@ -664,57 +739,108 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0284C7).withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: const BoxDecoration(
+              color: Color(0xFFE0F2FE),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
+            ),
+            child: Row(
               children: [
-                Icon(icon, size: 20, color: colorScheme.primary),
+                Icon(icon, size: 19, color: const Color(0xFF0284C7)),
                 const SizedBox(width: 8),
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
+                  ),
                 ),
               ],
             ),
-            const Divider(height: 20),
-            ...rows.map(
-              (row) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 125,
-                      child: Text(
-                        row.$1,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: Column(
+              children: rows
+                  .map(
+                    (row) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 125,
+                            child: Text(
+                              row.$1,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                             ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              row.$2,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Expanded(
-                      child: Text(
-                        row.$2,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                  )
+                  .toList(),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickPill extends StatelessWidget {
+  const _QuickPill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF334155),
         ),
       ),
     );

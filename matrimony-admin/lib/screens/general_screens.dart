@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
 import '../services/api_client.dart';
@@ -19,103 +20,153 @@ class AboutUsScreen extends StatelessWidget {
       animation: store,
       builder: (context, _) {
         final c = store.companyDetails;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            SectionCard(
-              title: 'Padmashali Matrimony',
-              trailing: OutlinedButton.icon(
-                onPressed: () => showEditCompanyDetailsDialog(context),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit Content'),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _infoRow(Icons.person_outline_rounded, 'Name', c.companyName),
-                  const SizedBox(height: 10),
-                  _infoRow(Icons.phone_outlined, 'Phone', c.phone),
-                  const SizedBox(height: 10),
-                  _infoRow(Icons.location_on_outlined, 'Address', c.address),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.28)),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.06),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 4, bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'About Us',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Organization contact details & developer info.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 14),
-                    decoration: const BoxDecoration(
-                      color: AppColors.primaryContainer,
-                      borderRadius:
-                          BorderRadius.vertical(top: Radius.circular(17)),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.04),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 10),
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryContainer,
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(17)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Padmashali Matrimony',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit Details',
+                              onPressed: () =>
+                                  showEditCompanyDetailsDialog(context),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 20,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _infoRow(Icons.person_outline_rounded, 'Name',
+                                c.companyName),
+                            const Divider(height: 22, color: AppColors.border),
+                            _infoRow(Icons.phone_outlined, 'Phone', c.phone),
+                            const Divider(height: 22, color: AppColors.border),
+                            _infoRow(Icons.location_on_outlined, 'Address',
+                                c.address),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Column(
+                  children: [
+                    const Text(
+                      'Made with',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                    child: const Row(
+                    const SizedBox(height: 8),
+                    const Image(
+                      image:
+                          ExactAssetImage('assets/images/bitnology_logo.png'),
+                      height: 64,
+                      fit: BoxFit.contain,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.gavel_rounded,
-                            size: 20, color: AppColors.primary),
-                        SizedBox(width: 10),
-                        Text(
-                          'Terms & Conditions',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                        IconButton(
+                          tooltip: 'bitnology01@gmail.com',
+                          onPressed: () => launchUrl(
+                            Uri(
+                                scheme: 'mailto',
+                                path: 'bitnology01@gmail.com'),
+                            mode: LaunchMode.externalApplication,
                           ),
+                          icon: const Icon(Icons.email_outlined,
+                              color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Visit Website',
+                          onPressed: () => launchUrl(
+                            Uri.parse('https://bitnology.in'),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          icon: const Icon(Icons.language_rounded,
+                              color: AppColors.primary),
                         ),
                       ],
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(
-                      c.termsSummary,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.6,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-            const Column(
-              children: [
-                Text(
-                  'Made with',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Image(
-                  image: ExactAssetImage('assets/images/bitnology_logo.png'),
-                  height: 36,
-                  fit: BoxFit.contain,
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -124,22 +175,38 @@ class AboutUsScreen extends StatelessWidget {
   Widget _infoRow(IconData icon, String label, String text) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppColors.primary),
-        const SizedBox(width: 10),
-        Text(
-          '$label: ',
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
           ),
+          child: Icon(icon, size: 18, color: AppColors.primary),
         ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            text.isEmpty ? '—' : text,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                text.isEmpty ? '—' : text,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -152,40 +219,40 @@ void showEditCompanyDetailsDialog(BuildContext context) {
   final nameCtrl = TextEditingController(text: c.companyName);
   final phoneCtrl = TextEditingController(text: c.phone);
   final addrCtrl = TextEditingController(text: c.address);
-  final termsCtrl = TextEditingController(text: c.termsSummary);
 
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Edit Padmashali Matrimony Details'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: const Text(
+        'Edit Details',
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
       content: SizedBox(
-        width: 420,
+        width: 400,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: skyInputDecoration('Name')
+                    .copyWith(labelText: 'Name'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone'),
+                decoration: skyInputDecoration('Phone')
+                    .copyWith(labelText: 'Phone'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: addrCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Address'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: termsCtrl,
-                maxLines: 4,
-                decoration:
-                    const InputDecoration(labelText: 'Terms & Conditions'),
+                decoration: skyInputDecoration('Address')
+                    .copyWith(labelText: 'Address'),
               ),
             ],
           ),
@@ -204,7 +271,6 @@ void showEditCompanyDetailsDialog(BuildContext context) {
                   companyName: nameCtrl.text.trim(),
                   phone: phoneCtrl.text.trim(),
                   address: addrCtrl.text.trim(),
-                  termsSummary: termsCtrl.text.trim(),
                 ),
               );
               if (ctx.mounted) Navigator.pop(ctx);
@@ -226,6 +292,77 @@ void showEditCompanyDetailsDialog(BuildContext context) {
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  Widget _sectionCard({
+    required String title,
+    String? badge,
+    required List<Widget> children,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            decoration: const BoxDecoration(
+              color: AppColors.primaryContainer,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (badge != null)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
@@ -233,131 +370,216 @@ class SettingsScreen extends StatelessWidget {
       animation: store,
       builder: (context, _) {
         final s = store.settings;
+        final c = store.companyDetails;
+        final hasSig = c.digitalSignatureUrl.trim().isNotEmpty;
+
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
               children: [
-                // App Configuration card
-                Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: AppColors.border),
+                const Padding(
+                  padding: EdgeInsets.only(left: 4, bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Settings',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Manage app preferences, organization details, signature, and security.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+
+                // 1. App Configuration
+                _sectionCard(
+                  title: 'App Configuration',
+                  children: [
+                    _settingRow(
+                      title: 'Expiry Reminder',
+                      subtitle: 'Days before expiry to highlight accounts',
+                      trailing: _pillDropdown<int>(
+                        value: [3, 7, 10, 14].contains(s.reminderLeadDays)
+                            ? s.reminderLeadDays
+                            : 7,
+                        items: const [
+                          DropdownMenuItem(value: 3, child: Text('3 Days')),
+                          DropdownMenuItem(value: 7, child: Text('7 Days')),
+                          DropdownMenuItem(value: 10, child: Text('10 Days')),
+                          DropdownMenuItem(value: 14, child: Text('14 Days')),
+                        ],
+                        onChanged: (v) async {
+                          if (v != null) {
+                            await _saveSettings(
+                              context,
+                              s.copyWith(reminderLeadDays: v),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 24, color: AppColors.border),
+                    _settingRow(
+                      title: 'Max Photos Per Profile',
+                      subtitle: 'Limit across Admin and member uploads',
+                      trailing: _pillDropdown<int>(
+                        value: s.maxPhotosPerProfile.clamp(1, 10),
+                        items: List.generate(
+                          10,
+                          (i) => DropdownMenuItem(
+                            value: i + 1,
+                            child: Text('${i + 1} photos'),
+                          ),
+                        ),
+                        onChanged: (v) async {
+                          if (v != null) {
+                            await _saveSettings(
+                              context,
+                              s.copyWith(maxPhotosPerProfile: v),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 2. Digital Bill & Signature
+                _sectionCard(
+                  title: 'Digital Bill & Signature',
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'App Configuration',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _settingRow(
-                          title: 'Expiry Reminder',
-                          subtitle: 'Days before expiry to highlight accounts',
-                          trailing: _pillDropdown<int>(
-                            value: [3, 7, 10, 14].contains(s.reminderLeadDays)
-                                ? s.reminderLeadDays
-                                : 7,
-                            items: const [
-                              DropdownMenuItem(value: 3, child: Text('3 Days')),
-                              DropdownMenuItem(value: 7, child: Text('7 Days')),
-                              DropdownMenuItem(
-                                  value: 10, child: Text('10 Days')),
-                              DropdownMenuItem(
-                                  value: 14, child: Text('14 Days')),
-                            ],
-                            onChanged: (v) async {
-                              if (v != null) {
-                                await _saveSettings(
-                                  context,
-                                  s.copyWith(reminderLeadDays: v),
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                        const Divider(height: 22, color: AppColors.border),
-                        _settingRow(
-                          title: 'Max Photos Per Profile',
-                          subtitle: 'Limit across Admin and member uploads',
-                          trailing: _pillDropdown<int>(
-                            value: s.maxPhotosPerProfile.clamp(1, 10),
-                            items: List.generate(
-                              10,
-                              (i) => DropdownMenuItem(
-                                value: i + 1,
-                                child: Text('${i + 1} photos'),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Digital Signature',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    hasSig
+                                        ? 'Signature uploaded (shown on digital bills)'
+                                        : 'Required before generating digital bills',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            onChanged: (v) async {
-                              if (v != null) {
-                                await _saveSettings(
-                                  context,
-                                  s.copyWith(maxPhotosPerProfile: v),
-                                );
-                              }
-                            },
-                          ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: hasSig
+                                    ? AppColors.successBg
+                                    : const Color(0xFFFFFBEB),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: hasSig
+                                      ? AppColors.success.withValues(alpha: 0.4)
+                                      : const Color(0xFFFDE68A),
+                                ),
+                              ),
+                              child: Text(
+                                hasSig ? 'Uploaded' : 'Missing',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: hasSig
+                                      ? AppColors.success
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const Divider(height: 22, color: AppColors.border),
-                        _settingRow(
-                          title: 'Padmashali Matrimony Details',
-                          subtitle: 'Edit Name, Phone, Address & Terms',
-                          trailing: OutlinedButton(
-                            onPressed: () =>
-                                showEditCompanyDetailsDialog(context),
-                            child: const Text('Edit'),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
                           ),
-                        ),
-                        const Divider(height: 22, color: AppColors.border),
-                        _settingRow(
-                          title: 'Digital Signature',
-                          subtitle: store.companyDetails.digitalSignatureUrl
-                                  .isNotEmpty
-                              ? 'Signature uploaded (shown on digital bills)'
-                              : 'Required before generating digital bills',
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Row(
                             children: [
-                              if (store.companyDetails.digitalSignatureUrl
-                                  .startsWith('http')) ...[
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Image.network(
-                                    store.companyDetails.digitalSignatureUrl,
-                                    width: 60,
-                                    height: 28,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) =>
-                                        const SizedBox.shrink(),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ] else if (store.companyDetails.digitalSignatureUrl
-                                  .startsWith('data:')) ...[
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Image.memory(
-                                    base64Decode(store
-                                        .companyDetails.digitalSignatureUrl
-                                        .split(';base64,')
-                                        .last),
-                                    width: 60,
-                                    height: 28,
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              OutlinedButton(
+                              Expanded(
+                                child: hasSig
+                                    ? Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          onTap: () => _openSignatureFullScreen(
+                                              context, c.digitalSignatureUrl),
+                                          child: c.digitalSignatureUrl
+                                                  .startsWith('http')
+                                              ? Image.network(
+                                                  c.digitalSignatureUrl,
+                                                  height: 44,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (_, _, _) =>
+                                                      const Text(
+                                                    'Signature preview unavailable',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors
+                                                          .textSecondary,
+                                                    ),
+                                                  ),
+                                                )
+                                              : (c.digitalSignatureUrl
+                                                      .startsWith('data:')
+                                                  ? Image.memory(
+                                                      base64Decode(c
+                                                          .digitalSignatureUrl
+                                                          .split(';base64,')
+                                                          .last),
+                                                      height: 44,
+                                                      fit: BoxFit.contain,
+                                                    )
+                                                  : const SizedBox(height: 44)),
+                                        ),
+                                      )
+                                    : const Text(
+                                        'No signature uploaded yet',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                              ),
+                              const SizedBox(width: 12),
+                              OutlinedButton.icon(
                                 onPressed: () async {
                                   final file = await FilePicker.pickFile(
                                     type: FileType.image,
@@ -387,114 +609,172 @@ class SettingsScreen extends StatelessWidget {
                                     }
                                   }
                                 },
-                                child: Text(store.companyDetails
-                                        .digitalSignatureUrl.isNotEmpty
+                                icon: const Icon(Icons.upload_rounded, size: 18),
+                                label: Text(hasSig
                                     ? 'Change Signature'
                                     : 'Upload Signature'),
                               ),
                             ],
                           ),
                         ),
-                        const Divider(height: 22, color: AppColors.border),
-                        _settingRow(
-                          title: 'Admin Password',
-                          subtitle: 'Change your Admin Portal password',
-                          trailing: OutlinedButton(
-                            onPressed: () => _showChangePasswordDialog(context),
-                            child: const Text('Change'),
-                          ),
-                        ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Recent Activity Log card
-                Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Recent Activity',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        ...store.activityLogs.take(8).map(
-                              (log) => Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 7),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            log.action,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13.5,
-                                              color: AppColors.textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${log.target} • ${formatDateTime(log.timestamp)}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
                 const SizedBox(height: 16),
 
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                  ),
-                  onPressed: () async {
-                    await ApiClient.instance.logout();
-                    DemoStore.instance.clearAll();
-                    if (!context.mounted) return;
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (_) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.logout_rounded, size: 18),
-                  label: const Text('Sign Out'),
+                // 3. Security & Session
+                _sectionCard(
+                  title: 'Security & Session',
+                  children: [
+                    _settingRow(
+                      title: 'Admin Password',
+                      subtitle: 'Change your Admin Portal password',
+                      trailing: OutlinedButton(
+                        onPressed: () => _showChangePasswordDialog(context),
+                        child: const Text('Change'),
+                      ),
+                    ),
+                    const Divider(height: 24, color: AppColors.border),
+                    SizedBox(
+                      height: 46,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEF2F2),
+                          foregroundColor: AppColors.danger,
+                          side: BorderSide(
+                            color: AppColors.danger.withValues(alpha: 0.4),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () async {
+                          await ApiClient.instance.logout();
+                          DemoStore.instance.clearAll();
+                          if (!context.mounted) return;
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                                builder: (_) => const LoginScreen()),
+                            (_) => false,
+                          );
+                        },
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: const Text(
+                          'Sign Out',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
+
+                // 4. Recent Activity
+                _sectionCard(
+                  title: 'Recent Activity',
+                  badge: '${store.activityLogs.length}',
+                  children: store.activityLogs.isEmpty
+                      ? [
+                          const Text(
+                            'No recent admin activity recorded.',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        ]
+                      : store.activityLogs
+                          .take(8)
+                          .map(
+                            (log) => Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          log.action,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          log.target,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    formatDateTime(log.timestamp),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                          .toList(),
+                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  void _openSignatureFullScreen(BuildContext context, String sigUrl) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: const Text('Digital Signature'),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 5,
+              child: Container(
+                margin: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: sigUrl.startsWith('http')
+                    ? Image.network(sigUrl, fit: BoxFit.contain)
+                    : (sigUrl.startsWith('data:')
+                        ? Image.memory(
+                            base64Decode(sigUrl.split(';base64,').last),
+                            fit: BoxFit.contain,
+                          )
+                        : const SizedBox.shrink()),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

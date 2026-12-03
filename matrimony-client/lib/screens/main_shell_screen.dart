@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
@@ -32,24 +34,40 @@ class MainShellScreen extends StatefulWidget {
   State<MainShellScreen> createState() => _MainShellScreenState();
 }
 
-class _MainShellScreenState extends State<MainShellScreen> {
+class _MainShellScreenState extends State<MainShellScreen>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
+  Timer? _sessionCheckTimer;
 
   ClientStore get _store => ClientStore.instance;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _store.addListener(_onStoreChanged);
     if (_store.currentUser == null && !_store.isLoading) {
       _store.loadAll(widget.role);
     }
+    _sessionCheckTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => ClientApiClient.instance.verifySession(),
+    );
   }
 
   @override
   void dispose() {
+    _sessionCheckTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _store.removeListener(_onStoreChanged);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ClientApiClient.instance.verifySession();
+    }
   }
 
   void _onStoreChanged() {
@@ -124,6 +142,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void _selectIndex(int index) {
     setState(() => _selectedIndex = index);
     Navigator.of(context).pop();
+    ClientApiClient.instance.verifySession();
   }
 
   @override

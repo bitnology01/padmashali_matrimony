@@ -1,12 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/api_client.dart';
+import 'services/client_store.dart';
 import 'services/push_notification_service.dart';
+
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+bool _handlingSessionExpired = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushNotificationService.instance.init();
+  ClientApiClient.instance.onSessionExpired = (String message) {
+    if (_handlingSessionExpired) return;
+    _handlingSessionExpired = true;
+    ClientStore.instance.clearAll();
+    final nav = rootNavigatorKey.currentState;
+    if (nav != null) {
+      nav.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    }
+    rootScaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      _handlingSessionExpired = false;
+    });
+  };
   runApp(const MyApp());
 }
 
@@ -58,6 +84,8 @@ class MyApp extends StatelessWidget {
     );
 
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
+      scaffoldMessengerKey: rootScaffoldMessengerKey,
       title: 'Padmashali Matrimony',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

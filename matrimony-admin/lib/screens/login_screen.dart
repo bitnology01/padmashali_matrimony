@@ -258,16 +258,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     Center(
                       child: Container(
-                        width: 60,
-                        height: 60,
+                        width: 72,
+                        height: 72,
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryContainer,
-                          borderRadius: BorderRadius.circular(16),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.border),
                         ),
-                        child: const Icon(
-                          Icons.admin_panel_settings_rounded,
-                          color: AppColors.primary,
-                          size: 32,
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          fit: BoxFit.contain,
                         ),
                       ),
                     ),

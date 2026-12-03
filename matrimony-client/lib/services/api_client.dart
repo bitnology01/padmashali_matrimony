@@ -37,6 +37,7 @@ class ClientApiClient {
   UserRole? _role;
   int? _userId;
   bool _initialized = false;
+  void Function(String message)? onSessionExpired;
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _productionBaseUrl =
@@ -229,11 +230,46 @@ class ClientApiClient {
 
   Future<void> logout() async {
     try {
-      if (_accessToken != null) await post('/api/auth/logout');
+      if (_accessToken != null) {
+        await _sendJson(
+          'POST',
+          '/api/auth/logout',
+          retryOn401: false,
+          notifyOn401: false,
+        );
+      }
     } catch (_) {
     } finally {
       await clearSession();
     }
+  }
+
+  /// Checks with the server whether the current session is still active.
+  /// If the server responds with 401 (e.g. admin force-logout),
+  /// [onSessionExpired] is triggered automatically.
+  Future<void> verifySession() async {
+    await init();
+    if (_accessToken == null || _accessToken!.isEmpty) return;
+    try {
+      await get('/api/auth/session');
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        try {
+          await get('/api/profiles/me');
+        } catch (_) {}
+      }
+    } catch (_) {
+      // Ignore transient network errors during background session check.
+    }
+  }
+
+  Future<void> _handleUnauthorizedResponse(String message) async {
+    await clearSession();
+    onSessionExpired?.call(
+      message.isNotEmpty
+          ? message
+          : 'Your session has been logged out. Please login again.',
+    );
   }
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
@@ -255,6 +291,7 @@ class ClientApiClient {
     Map<String, dynamic>? query,
     bool withAuth = true,
     bool retryOn401 = true,
+    bool notifyOn401 = true,
   }) async {
     await init();
     final uri = _uri(path, query);
@@ -282,7 +319,11 @@ class ClientApiClient {
       if (resp.body.trim().isEmpty) return null;
       return jsonDecode(resp.body);
     }
-    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+    final errMsg = _extractErrorMessage(resp);
+    if (resp.statusCode == 401 && withAuth && notifyOn401) {
+      await _handleUnauthorizedResponse(errMsg);
+    }
+    throw ApiException(errMsg, statusCode: resp.statusCode);
   }
 
   Future<http.Response> _dispatch(
@@ -347,7 +388,11 @@ class ClientApiClient {
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       return jsonDecode(resp.body) as Map<String, dynamic>;
     }
-    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+    final errMsg = _extractErrorMessage(resp);
+    if (resp.statusCode == 401) {
+      await _handleUnauthorizedResponse(errMsg);
+    }
+    throw ApiException(errMsg, statusCode: resp.statusCode);
   }
 
   Future<Uint8List> downloadReceiptPdf(int receiptId) async {
@@ -367,7 +412,11 @@ class ClientApiClient {
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       return resp.bodyBytes;
     }
-    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+    final errMsg = _extractErrorMessage(resp);
+    if (resp.statusCode == 401) {
+      await _handleUnauthorizedResponse(errMsg);
+    }
+    throw ApiException(errMsg, statusCode: resp.statusCode);
   }
 
   String _extractErrorMessage(http.Response resp) {

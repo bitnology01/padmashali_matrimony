@@ -108,6 +108,12 @@ def change_password(
     return {"message": "Password updated successfully"}
 
 
+@router.get("/api/auth/session")
+def check_session(current_user: User = Depends(get_current_user)):
+    """Verify that the current access token and login session are still active."""
+    return {"logged_in": True, "user_id": current_user.id}
+
+
 @router.post("/api/auth/logout")
 def logout(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Clear active login flag and log out session."""

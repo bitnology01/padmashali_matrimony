@@ -145,114 +145,172 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Header summary card (30% left image, 70% right details)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: GestureDetector(
-                              onTap: () {
-                                final urls = profile.photos
-                                    .map((e) => e.imageUrl)
-                                    .whereType<String>()
-                                    .where((u) => u.isNotEmpty)
-                                    .toList();
-                                if (urls.isNotEmpty) {
-                                  _openFullScreenGallery(
-                                    context,
-                                    imageUrls: urls,
-                                    title: profile.fullName,
-                                  );
-                                } else if (profile.avatarAsset != null) {
-                                  _openFullScreenGallery(
-                                    context,
-                                    assetPaths: [profile.avatarAsset!],
-                                    title: profile.fullName,
-                                  );
-                                }
-                              },
-                              child: Container(
-                                height: 112,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Color(0xFF9CD4F0),
-                                    Color(0xFFE0F2FE),
+                  // Hero Profile Header Card
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.05),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 10),
+                          decoration: const BoxDecoration(
+                            color: AppColors.primaryContainer,
+                            borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(17)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                profile.id,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              Wrap(
+                                spacing: 6,
+                                children: [
+                                  StatusBadge.account(profile.accountStatus),
+                                  StatusBadge.subscription(
+                                      profile.subscriptionStatus),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  final urls = profile.photos
+                                      .map((e) => e.imageUrl)
+                                      .whereType<String>()
+                                      .where((u) => u.isNotEmpty)
+                                      .toList();
+                                  if (urls.isNotEmpty) {
+                                    _openFullScreenGallery(
+                                      context,
+                                      imageUrls: urls,
+                                      title: profile.fullName,
+                                    );
+                                  } else if (profile.avatarAsset != null) {
+                                    _openFullScreenGallery(
+                                      context,
+                                      assetPaths: [profile.avatarAsset!],
+                                      title: profile.fullName,
+                                    );
+                                  }
+                                },
+                                child: Container(
+                                  width: 96,
+                                  height: 112,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    color: AppColors.background,
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: profile.primaryImageUrl != null
+                                      ? ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(13),
+                                          child: Image.network(
+                                            profile.primaryImageUrl!,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        )
+                                      : profile.avatarAsset != null
+                                          ? ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(13),
+                                              child: Image.asset(
+                                                profile.avatarAsset!,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            )
+                                          : Center(
+                                              child: Icon(
+                                                profile.gender ==
+                                                        ProfileGender.bride
+                                                    ? Icons.person_3_rounded
+                                                    : Icons.person_rounded,
+                                                size: 48,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      profile.fullName,
+                                      style: const TextStyle(
+                                        fontSize: 17.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.background,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border:
+                                            Border.all(color: AppColors.border),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          _heroTableRow(
+                                            'Role',
+                                            profile.gender == ProfileGender.bride
+                                                ? 'Bride'
+                                                : 'Groom',
+                                          ),
+                                          _heroTableRow(
+                                              'Age', '${profile.age} yrs'),
+                                          if (profile.height.isNotEmpty)
+                                            _heroTableRow(
+                                                'Height', profile.height),
+                                          if (profile.maritalStatus.isNotEmpty)
+                                            _heroTableRow(
+                                                'Status', profile.maritalStatus),
+                                          if (profile.occupation.isNotEmpty)
+                                            _heroTableRow(
+                                                'Work', profile.occupation),
+                                          if (profile.currentLocation.isNotEmpty)
+                                            _heroTableRow('Location',
+                                                profile.currentLocation),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                              child: profile.primaryImageUrl != null
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: Image.network(
-                                        profile.primaryImageUrl!,
-                                        fit: BoxFit.cover,
-                                        alignment: Alignment.topCenter,
-                                      ),
-                                    )
-                                  : profile.avatarAsset != null
-                                      ? ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          child: Image.asset(
-                                            profile.avatarAsset!,
-                                            fit: BoxFit.cover,
-                                            alignment: Alignment.topCenter,
-                                          ),
-                                        )
-                                      : Center(
-                                          child: Icon(
-                                            profile.gender == ProfileGender.bride
-                                                ? Icons.person_3_rounded
-                                                : Icons.person_rounded,
-                                            size: 64,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                              ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            flex: 7,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  profile.fullName,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${profile.gender == ProfileGender.bride ? "Bride" : "Groom"} • ${profile.age} yrs • ${profile.height} • ${profile.maritalStatus}',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${profile.occupation} • ${profile.currentLocation}',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -567,40 +625,39 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   const SizedBox(height: 12),
 
                   // 7 Profile Categories
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '1. BASIC',
-                    child: Column(
-                      children: [
-                        _kv('Username', profile.username),
-                        _kv('Name', profile.fullName),
-                        _kv(
-                            'Gender',
-                            profile.gender == ProfileGender.bride
-                                ? 'Bride'
-                                : 'Groom'),
-                        _kv('Date of Birth',
-                            '${formatDate(profile.dateOfBirth)} (${profile.age} yrs)'),
-                        _kv('Height', profile.height),
-                        _kv('Weight', profile.weight),
-                        _kv('Marital Status', profile.maritalStatus),
-                        _kv('Mother Tongue', profile.motherTongue),
-                        _kv('Known Languages', profile.knownLanguages),
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Username', profile.username),
+                      ('Name', profile.fullName),
+                      (
+                        'Gender',
+                        profile.gender == ProfileGender.bride
+                            ? 'Bride'
+                            : 'Groom',
+                      ),
+                      (
+                        'Date of Birth',
+                        '${formatDate(profile.dateOfBirth)} (${profile.age} yrs)',
+                      ),
+                      ('Height', profile.height),
+                      ('Weight', profile.weight),
+                      ('Marital Status', profile.maritalStatus),
+                      ('Mother Tongue', profile.motherTongue),
+                      ('Known Languages', profile.knownLanguages),
+                    ]),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '2. COMMUNITY',
-                    child: Column(
-                      children: [
-                        _kv('Religion', profile.religion),
-                        _kv('Caste', profile.caste),
-                        _kv('Gotra', profile.gotra),
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Religion', profile.religion),
+                      ('Caste', profile.caste),
+                      ('Gotra', profile.gotra),
+                    ]),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '3. HOROSCOPE',
                     trailing: TextButton.icon(
                       onPressed: () async {
@@ -615,7 +672,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           });
                         }
                       },
-                      icon: const Icon(Icons.upload_file_outlined, size: 18),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.upload_file_outlined, size: 17),
                       label: Text(_pendingKundli != null
                           ? 'Change Pending Kundli'
                           : (profile.kundliImageUrl.isNotEmpty
@@ -668,15 +731,17 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             ),
                           ),
                         ],
-                        _kv('Time of Birth', profile.timeOfBirth),
-                        _kv('Place of Birth', profile.placeOfBirth),
-                        _kv('Rashi', profile.rashi),
-                        _kv('Nakshatra', profile.nakshatra),
-                        _kv('Pada', profile.pada),
-                        _kv('Manglik', profile.manglik),
-                        _kv('Graha Details', profile.grahaDetails),
+                        _buildKvRows([
+                          ('Time of Birth', profile.timeOfBirth),
+                          ('Place of Birth', profile.placeOfBirth),
+                          ('Rashi', profile.rashi),
+                          ('Nakshatra', profile.nakshatra),
+                          ('Pada', profile.pada),
+                          ('Manglik', profile.manglik),
+                          ('Graha Details', profile.grahaDetails),
+                        ]),
                         if (profile.kundliImageUrl.isNotEmpty) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           GestureDetector(
                             onTap: () => _openFullScreenGallery(
                               context,
@@ -697,62 +762,54 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '4. EDUCATION & CAREER',
-                    child: Column(
-                      children: [
-                        _kv('Qualification', profile.qualification),
-                        _kv('Occupation', profile.occupation),
-                        _kv('Company', profile.employerOrBusiness),
-                        _kv('Annual Income', profile.annualIncome),
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Qualification', profile.qualification),
+                      ('Occupation', profile.occupation),
+                      ('Company', profile.employerOrBusiness),
+                      ('Annual Income', profile.annualIncome),
+                    ]),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '5. FAMILY',
-                    child: Column(
-                      children: [
-                        _kv('Father', profile.fatherNameAndOccupation),
-                        _kv("Father's Age", profile.fatherAge),
-                        _kv('Mother', profile.motherNameAndOccupation),
-                        _kv("Mother's Age", profile.motherAge),
-                        _kv('Brothers', profile.brothers),
-                        _kv('Brother Details', profile.brotherDetails),
-                        _kv('Sisters', profile.sisters),
-                        _kv('Sister Details', profile.sisterDetails),
-                        _kv('Native Place', profile.nativePlace),
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Father', profile.fatherNameAndOccupation),
+                      ("Father's Age", profile.fatherAge),
+                      ('Mother', profile.motherNameAndOccupation),
+                      ("Mother's Age", profile.motherAge),
+                      ('Brothers', profile.brothers),
+                      ('Brother Details', profile.brotherDetails),
+                      ('Sisters', profile.sisters),
+                      ('Sister Details', profile.sisterDetails),
+                      ('Native Place', profile.nativePlace),
+                    ]),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '6. LIFESTYLE & LOCATION',
-                    child: Column(
-                      children: [
-                        _kv('Diet', profile.diet),
-                        _kv('Smoking', profile.smoking),
-                        _kv('Drinking', profile.drinking),
-                        _kv('Hobbies', profile.hobbies),
-                        _kv('City', profile.city),
-                        _kv('State', profile.state),
-                        _kv('Country', profile.country),
-                        _kv('Willing to Relocate', profile.willingToRelocate),
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Diet', profile.diet),
+                      ('Smoking', profile.smoking),
+                      ('Drinking', profile.drinking),
+                      ('Hobbies', profile.hobbies),
+                      ('City', profile.city),
+                      ('State', profile.state),
+                      ('Country', profile.country),
+                      ('Willing to Relocate', profile.willingToRelocate),
+                    ]),
                   ),
                   const SizedBox(height: 12),
-                  SectionCard(
+                  _DetailCategoryCard(
                     title: '7. CONTACT & ADDRESS',
-                    child: Column(
-                      children: [
-                        _kv('Mobile Number', profile.contactNumber),
-                        _kv('WhatsApp Number', profile.whatsappNumber),
-                        _kv('Email', profile.email),
-                        _kv('Address', profile.addressLine),
-                        _kv('Private Admin Remarks', profile.adminRemarks),
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Mobile Number', profile.contactNumber),
+                      ('WhatsApp Number', profile.whatsappNumber),
+                      ('Email', profile.email),
+                      ('Address', profile.addressLine),
+                      ('Private Admin Remarks', profile.adminRemarks),
+                    ]),
                   ),
                   const SizedBox(height: 12),
 
@@ -786,13 +843,11 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             style: TextStyle(color: AppColors.textSecondary))
                         : Column(
                             children: payments
-                                .map((pay) => ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text(
-                                          '${pay.receiptNumber} • ₹${pay.amount.toStringAsFixed(0)}'),
-                                      subtitle: Text(
-                                          '${paymentModeLabel(pay.paymentMode)} • ${formatDate(pay.paymentDate)}'),
-                                      trailing: StatusBadge.payment(pay.status),
+                                .map(
+                                  (pay) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(12),
                                       onTap: () {
                                         Navigator.of(context).push(
                                           MaterialPageRoute(
@@ -801,7 +856,72 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                           ),
                                         );
                                       },
-                                    ))
+                                      child: Container(
+                                        padding: const EdgeInsets.all(14),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.background,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                              color: AppColors.border),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    pay.receiptNumber,
+                                                    style: const TextStyle(
+                                                      fontSize: 13.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color:
+                                                          AppColors.textPrimary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    '${paymentModeLabel(pay.paymentMode)} • ${formatDate(pay.paymentDate)}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors
+                                                          .textSecondary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.end,
+                                              children: [
+                                                Text(
+                                                  '₹${pay.amount.toStringAsFixed(0)}',
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                StatusBadge.payment(pay.status),
+                                              ],
+                                            ),
+                                            const SizedBox(width: 6),
+                                            const Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 20,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
                                 .toList(),
                           ),
                   ),
@@ -919,44 +1039,54 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: SizedBox(
-                                height: 42,
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            EditProfileScreen(profile: profile),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.edit_outlined, size: 18),
-                                  label: const Text('Edit Account'),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          EditProfileScreen(profile: profile),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.edit_outlined, size: 17),
+                                label: const Text(
+                                  'Edit Account',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: SizedBox(
-                                height: 42,
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  onPressed: profile.userId != null
-                                      ? () => _resetPassword(
-                                          context, store, profile.userId!)
-                                      : null,
-                                  icon: const Icon(Icons.lock_reset_rounded,
-                                      size: 18),
-                                  label: const Text('Reset Password'),
+                                ),
+                                onPressed: profile.userId != null
+                                    ? () => _resetPassword(
+                                        context, store, profile.userId!)
+                                    : null,
+                                icon: const Icon(Icons.lock_reset_rounded,
+                                    size: 17),
+                                label: const Text(
+                                  'Reset Password',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
@@ -966,65 +1096,75 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: SizedBox(
-                                height: 42,
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  onPressed: (profile.userId != null &&
-                                          profile.isLoggedIn)
-                                      ? () async {
-                                          try {
-                                            await store.forceLogoutUserRemote(
-                                                profile.userId!);
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                      '${profile.fullName} logged out.'),
-                                                ),
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                  content:
-                                                      Text('Logout failed: $e'),
-                                                ),
-                                              );
-                                            }
+                                ),
+                                onPressed: (profile.userId != null &&
+                                        profile.isLoggedIn)
+                                    ? () async {
+                                        try {
+                                          await store.forceLogoutUserRemote(
+                                              profile.userId!);
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                    '${profile.fullName} logged out.'),
+                                              ),
+                                            );
+                                          }
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content:
+                                                    Text('Logout failed: $e'),
+                                              ),
+                                            );
                                           }
                                         }
-                                      : null,
-                                  icon:
-                                      const Icon(Icons.logout_rounded, size: 18),
-                                  label: const Text('Logout Account'),
+                                      }
+                                    : null,
+                                icon:
+                                    const Icon(Icons.logout_rounded, size: 17),
+                                label: const Text(
+                                  'Logout Account',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: SizedBox(
-                                height: 42,
-                                child: ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.danger,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 12),
+                                  backgroundColor: AppColors.danger,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  onPressed: () =>
-                                      _deleteAccount(context, store, profile),
-                                  icon: const Icon(Icons.delete_outline_rounded,
-                                      size: 18),
-                                  label: const Text('Delete Account'),
+                                ),
+                                onPressed: () =>
+                                    _deleteAccount(context, store, profile),
+                                icon: const Icon(Icons.delete_outline_rounded,
+                                    size: 17),
+                                label: const Text(
+                                  'Delete Account',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
@@ -1293,9 +1433,53 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
-  Widget _kv(String label, String value) {
+  Widget _heroTableRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKvRows(List<(String, String)> rows) {
+    return Column(
+      children: [
+        for (int i = 0; i < rows.length; i++) ...[
+          _kv(rows[i].$1, rows[i].$2),
+          if (i < rows.length - 1) const _DashedLine(),
+        ],
+      ],
+    );
+  }
+
+  Widget _kv(String label, String value) {
+    final isEmpty = value.trim().isEmpty;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1306,15 +1490,17 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 13,
+                fontWeight: FontWeight.w400,
               ),
             ),
           ),
           Expanded(
             child: Text(
-              value.isEmpty ? '—' : value,
-              style: const TextStyle(
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+              isEmpty ? '—' : value,
+              style: TextStyle(
+                fontWeight: isEmpty ? FontWeight.w400 : FontWeight.w600,
+                fontSize: 13.5,
+                color: isEmpty ? AppColors.textSecondary : AppColors.textPrimary,
               ),
             ),
           ),
@@ -1322,6 +1508,108 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       ),
     );
   }
+}
+
+class _DetailCategoryCard extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+  final Widget child;
+
+  const _DetailCategoryCard({
+    required this.title,
+    this.trailing,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer.withValues(alpha: 0.75),
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                  width: 1,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashedLine extends StatelessWidget {
+  const _DashedLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 1,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _DashedLinePainter(
+          color: AppColors.primary.withValues(alpha: 0.16),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+
+  _DashedLinePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dashWidth = 4.0;
+    const dashSpace = 3.0;
+    double startX = 0;
+    while (startX < size.width) {
+      canvas.drawLine(
+        Offset(startX, 0),
+        Offset((startX + dashWidth).clamp(0, size.width), 0),
+        paint,
+      );
+      startX += dashWidth + dashSpace;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class EditProfileScreen extends StatefulWidget {

@@ -39,6 +39,11 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account is inactive or not found",
         )
+    if user.role != UserRole.ADMIN and not user.is_logged_in:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been logged out. Please login again.",
+        )
     return user
 
 
