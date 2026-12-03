@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/app_language.dart';
 import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -1474,7 +1475,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           SizedBox(
             width: 72,
             child: Text(
-              label,
+              tr(label),
               style: const TextStyle(
                 fontSize: 11.5,
                 color: AppColors.textSecondary,
@@ -1484,7 +1485,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ),
           Expanded(
             child: Text(
-              value,
+              tr(value),
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textPrimary,
@@ -1518,7 +1519,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           SizedBox(
             width: 135,
             child: Text(
-              label,
+              tr(label),
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 13,
@@ -1528,7 +1529,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ),
           Expanded(
             child: Text(
-              isEmpty ? '—' : value,
+              isEmpty ? '—' : tr(value),
               style: TextStyle(
                 fontWeight: isEmpty ? FontWeight.w400 : FontWeight.w600,
                 fontSize: 13.5,
@@ -1576,7 +1577,7 @@ class _DetailCategoryCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    tr(title),
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,

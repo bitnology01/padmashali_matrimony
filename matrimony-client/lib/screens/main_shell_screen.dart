@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../services/client_store.dart';
 import 'dashboard_screen.dart';
 import 'info_screen.dart';
@@ -75,20 +76,20 @@ class _MainShellScreenState extends State<MainShellScreen>
   }
 
   List<_NavDestination> get _destinations => [
-        const _NavDestination(
-          title: 'Dashboard',
+        _NavDestination(
+          title: tr('Dashboard'),
           icon: Icons.dashboard_outlined,
         ),
-        const _NavDestination(
-          title: 'Your Profile',
+        _NavDestination(
+          title: tr('Your Profile'),
           icon: Icons.person_outline,
         ),
-        const _NavDestination(
-          title: 'Payment',
+        _NavDestination(
+          title: tr('Payment'),
           icon: Icons.payment_outlined,
         ),
-        const _NavDestination(
-          title: 'Info',
+        _NavDestination(
+          title: tr('Info'),
           icon: Icons.info_outline,
         ),
       ];
@@ -131,14 +132,14 @@ class _MainShellScreenState extends State<MainShellScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Logout'),
-        content: const Text(
-          'Are you sure you want to logout from your account?',
+        title: Text(tr('Confirm Logout')),
+        content: Text(
+          tr('Are you sure you want to logout from your account?'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -146,7 +147,7 @@ class _MainShellScreenState extends State<MainShellScreen>
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Logout'),
+            child: Text(tr('Logout')),
           ),
         ],
       ),
@@ -160,6 +161,104 @@ class _MainShellScreenState extends State<MainShellScreen>
         builder: (_) => const LoginScreen(),
       ),
       (_) => false,
+    );
+  }
+
+  Future<void> _confirmAndSetLanguage(
+    BuildContext sheetCtx,
+    String code,
+    String label,
+  ) async {
+    final lang = AppLanguage.instance;
+    if (lang.code == code) {
+      Navigator.pop(sheetCtx);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: sheetCtx,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Change Language?')),
+        content: Text(
+          '${tr('Are you sure you want to change the app language to')} $label?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await lang.setLanguage(code);
+      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+    }
+  }
+
+  void _showLanguagePicker() {
+    Navigator.of(context).pop();
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        final lang = AppLanguage.instance;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Choose App Language'),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0C4A6E),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  selected: !lang.isMarathi,
+                  selectedTileColor: const Color(0xFFE0F2FE),
+                  leading: const Icon(Icons.language_rounded),
+                  title: const Text('English'),
+                  trailing: !lang.isMarathi
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: Color(0xFF0284C7))
+                      : null,
+                  onTap: () => _confirmAndSetLanguage(ctx, 'en', 'English'),
+                ),
+                const SizedBox(height: 6),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  selected: lang.isMarathi,
+                  selectedTileColor: const Color(0xFFE0F2FE),
+                  leading: const Icon(Icons.translate_rounded),
+                  title: const Text('मराठी (Marathi)'),
+                  trailing: lang.isMarathi
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: Color(0xFF0284C7))
+                      : null,
+                  onTap: () =>
+                      _confirmAndSetLanguage(ctx, 'mr', 'मराठी (Marathi)'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -294,10 +393,33 @@ class _MainShellScreenState extends State<MainShellScreen>
             ),
             const Divider(height: 1),
             ListTile(
+              leading: const Icon(Icons.language_rounded,
+                  color: Color(0xFF0284C7)),
+              title: Text(tr('Language')),
+              trailing: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  AppLanguage.instance.displayName,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0C4A6E),
+                  ),
+                ),
+              ),
+              onTap: _showLanguagePicker,
+            ),
+            const Divider(height: 1),
+            ListTile(
               leading: const Icon(Icons.logout_rounded, color: Colors.red),
-              title: const Text(
-                'Switch Role / Logout',
-                style: TextStyle(color: Colors.red),
+              title: Text(
+                tr('Switch Role / Logout'),
+                style: const TextStyle(color: Colors.red),
               ),
               onTap: _handleLogout,
             ),

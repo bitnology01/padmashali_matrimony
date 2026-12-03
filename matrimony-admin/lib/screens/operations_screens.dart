@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'payments_screen.dart';
@@ -262,8 +263,55 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  String _range = 'Last 30 Days';
+  DateTimeRange? _selectedRange;
   String _profileFilter = 'All';
+
+  String get _rangeLabel {
+    if (_selectedRange == null) return 'All Dates';
+    final s = _selectedRange!.start;
+    final e = _selectedRange!.end;
+    return '${s.day.toString().padLeft(2, '0')}/${s.month.toString().padLeft(2, '0')} - ${e.day.toString().padLeft(2, '0')}/${e.month.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _pickDateRange(BuildContext context) async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: _selectedRange ??
+          DateTimeRange(
+            start: now.subtract(const Duration(days: 30)),
+            end: now,
+          ),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+              primaryContainer: AppColors.primaryContainer,
+              onPrimaryContainer: Color(0xFF0C4A6E),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedRange = picked);
+    }
+  }
+
+  bool _inSelectedRange(DateTime date) {
+    if (_selectedRange == null) return true;
+    final d = DateTime(date.year, date.month, date.day);
+    final start = DateTime(_selectedRange!.start.year,
+        _selectedRange!.start.month, _selectedRange!.start.day);
+    final end = DateTime(_selectedRange!.end.year, _selectedRange!.end.month,
+        _selectedRange!.end.day);
+    return !d.isBefore(start) && !d.isAfter(end);
+  }
 
   Future<void> _exportProfilesExcel(
     BuildContext context,
@@ -506,99 +554,132 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) {
-        final totalRevenue = store.payments
+        final filteredPayments = store.payments
+            .where((p) => _inSelectedRange(p.paymentDate))
+            .toList();
+        final filteredRequests = store.requests
+            .where((r) => _inSelectedRange(r.requestDate))
+            .toList();
+
+        final totalRevenue = filteredPayments
             .where((p) => p.status != PaymentStatus.refunded)
             .fold<double>(0, (sum, p) => sum + p.amount);
-        final paidCount = store.payments
+        final paidCount = filteredPayments
             .where((p) => p.status == PaymentStatus.paid)
             .length;
-        final accepted = store.requests
+        final accepted = filteredRequests
             .where((r) => r.status == MatchRequestStatus.accepted)
             .length;
-        final pending = store.requests
+        final pending = filteredRequests
             .where((r) => r.status == MatchRequestStatus.pending)
             .length;
-        final rejected = store.requests
+        final rejected = filteredRequests
             .where((r) => r.status == MatchRequestStatus.rejected)
             .length;
 
         final totalProfiles = store.profiles.length;
-        final totalPayments = store.payments.length;
-        final totalRequests = store.requests.length;
+        final totalPayments = filteredPayments.length;
+        final totalRequests = filteredRequests.length;
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-              children: [
-                // Header
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Reports & Analytics',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Registrations, revenue, matches & Excel exports.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _range,
-                          isDense: true,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'Last 7 Days',
-                                child: Text('Last 7 Days')),
-                            DropdownMenuItem(
-                                value: 'Last 30 Days',
-                                child: Text('Last 30 Days')),
-                            DropdownMenuItem(
-                                value: 'This Quarter',
-                                child: Text('This Quarter')),
-                            DropdownMenuItem(
-                                value: 'All Time', child: Text('All Time')),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => _range = v);
-                          },
-                        ),
-                      ),
-                    ),
+        return Column(
+          children: [
+            // Sky-Blue Header Banner (matching Payments style, no duplicate title)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFBEE7FB),
+                    Color(0xFFE0F2FE),
                   ],
                 ),
-                const SizedBox(height: 16),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('Registrations, revenue, matches & Excel exports.'),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF0C4A6E),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Beautiful Calendar Date Range Picker Pill
+                      Material(
+                        color: Colors.white,
+                        elevation: 1,
+                        shadowColor: AppColors.primary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _pickDateRange(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_month_rounded,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                if (_selectedRange != null) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _rangeLabel,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0C4A6E),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  InkWell(
+                                    onTap: () =>
+                                        setState(() => _selectedRange = null),
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      size: 15,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                    children: [
 
                 // Top KPI Grid
                 Row(
@@ -706,15 +787,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                 // 2. Registrations Summary
                 _reportSectionCard(
-                  title: 'Registrations Summary',
-                  badge: _range,
+                  title: tr('Registrations Summary'),
+                  badge: _rangeLabel,
                   children: [
-                    _barRow('Total Profiles', totalProfiles,
+                    _barRow(tr('Total Profiles'), totalProfiles,
                         totalProfiles == 0 ? 1 : totalProfiles, AppColors.primary),
-                    _barRow('Brides Registered', store.brides.length,
+                    _barRow(tr('Brides Registered'), store.brides.length,
                         totalProfiles == 0 ? 1 : totalProfiles,
                         const Color(0xFF0284C7)),
-                    _barRow('Grooms Registered', store.grooms.length,
+                    _barRow(tr('Grooms Registered'), store.grooms.length,
                         totalProfiles == 0 ? 1 : totalProfiles,
                         const Color(0xFF0369A1)),
                   ],
@@ -723,8 +804,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                 // 3. Payments & Revenue
                 _reportSectionCard(
-                  title: 'Payments & Revenue',
-                  badge: _range,
+                  title: tr('Payments & Revenue'),
+                  badge: _rangeLabel,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -757,9 +838,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    _barRow('Paid Receipts', paidCount,
+                    _barRow(tr('Paid Receipts'), paidCount,
                         totalPayments == 0 ? 1 : totalPayments, AppColors.success),
-                    _barRow('Total Transactions', totalPayments,
+                    _barRow(tr('Total Transactions'), totalPayments,
                         totalPayments == 0 ? 1 : totalPayments, AppColors.info),
                   ],
                 ),
@@ -767,20 +848,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                 // 4. Matchmaking Activity
                 _reportSectionCard(
-                  title: 'Matchmaking Activity',
-                  badge: _range,
+                  title: tr('Matchmaking Activity'),
+                  badge: _rangeLabel,
                   children: [
-                    _barRow('Accepted', accepted,
+                    _barRow(tr('Accepted'), accepted,
                         totalRequests == 0 ? 1 : totalRequests, AppColors.success),
-                    _barRow('Pending', pending,
+                    _barRow(tr('Pending'), pending,
                         totalRequests == 0 ? 1 : totalRequests, AppColors.warning),
-                    _barRow('Rejected', rejected,
+                    _barRow(tr('Rejected'), rejected,
                         totalRequests == 0 ? 1 : totalRequests, AppColors.danger),
                   ],
                 ),
               ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         );
       },
     );

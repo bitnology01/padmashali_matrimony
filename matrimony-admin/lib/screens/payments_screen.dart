@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -18,18 +19,87 @@ class PaymentsScreen extends StatefulWidget {
   State<PaymentsScreen> createState() => _PaymentsScreenState();
 }
 
-class _PaymentsScreenState extends State<PaymentsScreen>
-    with SingleTickerProviderStateMixin {
+class _PaymentsScreenState extends State<PaymentsScreen> {
   final _searchController = TextEditingController();
-  late final TabController _tabController =
-      TabController(length: 3, vsync: this);
+  int _selectedTabIndex = 0;
   String _query = '';
 
   @override
   void dispose() {
     _searchController.dispose();
-    _tabController.dispose();
     super.dispose();
+  }
+
+  PaymentStatus? get _activeStatus {
+    if (_query.trim().isNotEmpty) return null;
+    switch (_selectedTabIndex) {
+      case 0:
+        return PaymentStatus.paid;
+      case 1:
+        return PaymentStatus.unpaid;
+      case 2:
+        return PaymentStatus.partial;
+      default:
+        return PaymentStatus.paid;
+    }
+  }
+
+  String _summaryCaption() {
+    if (_query.trim().isNotEmpty) return tr('Matching payments shown');
+    switch (_selectedTabIndex) {
+      case 0:
+        return tr('Paid payments shown');
+      case 1:
+        return tr('Unpaid payments shown');
+      case 2:
+        return tr('Partial payments shown');
+      default:
+        return tr('Paid payments shown');
+    }
+  }
+
+  String _formatInr(double amount) {
+    final whole = amount.round().toString();
+    if (whole.length <= 3) return '₹$whole';
+    final last3 = whole.substring(whole.length - 3);
+    var rest = whole.substring(0, whole.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '₹${parts.join(',')},$last3';
+  }
+
+  String _initials(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '?';
+    if (words.length == 1) return words.first[0].toUpperCase();
+    return '${words[0][0]}${words[1][0]}'.toUpperCase();
+  }
+
+  String _dateGroupLabel(DateTime d) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final target = DateTime(d.year, d.month, d.day);
+    final dayMonth = '${d.day.toString().padLeft(2, '0')} ${months[d.month - 1]}';
+    if (target == today) return '${tr('Today')}, $dayMonth';
+    if (target == yesterday) return '${tr('Yesterday')}, $dayMonth';
+    return '$dayMonth ${d.year}';
+  }
+
+  String _shortDate(DateTime d) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${d.day.toString().padLeft(2, '0')} ${months[d.month - 1]} ${d.year}';
   }
 
   @override
@@ -37,23 +107,138 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     final store = DemoStore.instance;
     final isSearching = _query.trim().isNotEmpty;
 
-    return Column(
-      children: [
-        Container(
-          color: Colors.white,
-          child: Column(
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) {
+        final statusFilter = _activeStatus;
+        final filtered = store.payments.where((p) {
+          if (statusFilter != null && p.status != statusFilter) return false;
+          if (isSearching) {
+            final q = _query.toLowerCase();
+            return p.customerName.toLowerCase().contains(q) ||
+                p.receiptNumber.toLowerCase().contains(q);
+          }
+          return true;
+        }).toList()
+          ..sort((a, b) => b.paymentDate.compareTo(a.paymentDate));
+
+        final totalShown = filtered.fold<double>(0, (sum, p) => sum + p.amount);
+
+        // Group payments by date label while preserving descending order
+        final grouped = <String, List<PaymentRecord>>{};
+        for (final p in filtered) {
+          final label = _dateGroupLabel(p.paymentDate);
+          grouped.putIfAbsent(label, () => []).add(p);
+        }
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8FBFE),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => const RecordPaymentDialog(),
+              );
+            },
+            backgroundColor: const Color(0xFF0277BD),
+            foregroundColor: Colors.white,
+            elevation: 4,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(
+              tr('Add payment'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          body: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
+              // Sky-blue Summary Header + Overlapping Search Pill
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 44),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xFFBEE7FB),
+                          Color(0xFFD6F0FD),
+                        ],
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _summaryCaption(),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF0C4A6E),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              _formatInr(totalShown),
+                              style: const TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0C4A6E),
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              '${filtered.length} ${tr('receipts')}',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0369A1),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: -24,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
                       child: TextField(
                         controller: _searchController,
                         onChanged: (v) => setState(() => _query = v),
                         decoration: InputDecoration(
-                          hintText: 'Search by Receipt # or Name...',
-                          prefixIcon: const Icon(Icons.search_rounded),
+                          hintText: tr('Search name or receipt no.'),
+                          hintStyle: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 14,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            color: Color(0xFF475569),
+                          ),
                           suffixIcon: isSearching
                               ? IconButton(
                                   icon: const Icon(Icons.clear_rounded),
@@ -63,134 +248,276 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                                   },
                                 )
                               : null,
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF0284C7),
+                              width: 1.2,
+                            ),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    IconButton.filled(
-                      tooltip: 'Record Payment',
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => const RecordPaymentDialog(),
-                        );
-                      },
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              if (!isSearching)
-                TabBar(
-                  controller: _tabController,
-                  labelColor: AppColors.primary,
-                  indicatorColor: AppColors.primary,
-                  tabs: const [
-                    Tab(text: 'Paid'),
-                    Tab(text: 'Unpaid'),
-                    Tab(text: 'Partial'),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AnimatedBuilder(
-            animation: store,
-            builder: (context, _) {
-              if (isSearching) {
-                return _buildPaymentList(store, null);
-              }
-              return TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildPaymentList(store, PaymentStatus.paid),
-                  _buildPaymentList(store, PaymentStatus.unpaid),
-                  _buildPaymentList(store, PaymentStatus.partial),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPaymentList(DemoStore store, PaymentStatus? statusFilter) {
-    final filtered = store.payments.where((p) {
-      if (statusFilter != null && p.status != statusFilter) return false;
-      if (_query.trim().isNotEmpty) {
-        final q = _query.toLowerCase();
-        return p.customerName.toLowerCase().contains(q) ||
-            p.receiptNumber.toLowerCase().contains(q);
-      }
-      return true;
-    }).toList();
-
-    if (filtered.isEmpty) {
-      return const Center(
-        child: Text(
-          'No payments in this category.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: filtered.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final pay = filtered[index];
-        return Card(
-          child: ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.primaryContainer,
-              child: Icon(Icons.receipt_long_rounded, color: AppColors.primary),
-            ),
-            title: Text(
-              pay.customerName,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              '${pay.receiptNumber} • ${paymentModeLabel(pay.paymentMode)} • ${formatDate(pay.paymentDate)}\nSub: ${formatDate(pay.subscriptionStart)} → ${formatDate(pay.subscriptionExpiry)}',
-            ),
-            isThreeLine: true,
-            trailing: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '₹${pay.amount.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 4),
-                  StatusBadge.payment(pay.status),
                 ],
               ),
-            ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PaymentDetailScreen(paymentId: pay.id),
+              const SizedBox(height: 36),
+
+              // Segmented Pill Tabs
+              if (!isSearching)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF5FD),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        _segmentTab(0, tr('Paid')),
+                        _segmentTab(1, tr('Unpaid')),
+                        _segmentTab(2, tr('Partial')),
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            },
+
+              const SizedBox(height: 12),
+
+              // Date-Grouped Payment Cards
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          tr('No payments in this category.'),
+                          style: const TextStyle(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                        itemCount: grouped.length,
+                        itemBuilder: (context, groupIndex) {
+                          final entry = grouped.entries.elementAt(groupIndex);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                                child: Text(
+                                  entry.key,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2EEF8),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF0284C7)
+                                          .withValues(alpha: 0.04),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  children: [
+                                    for (int i = 0;
+                                        i < entry.value.length;
+                                        i++) ...[
+                                      _paymentTile(context, entry.value[i]),
+                                      if (i < entry.value.length - 1)
+                                        const Divider(
+                                          height: 1,
+                                          indent: 72,
+                                          endIndent: 16,
+                                          color: Color(0xFFF1F5F9),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _segmentTab(int index, String label) {
+    final selected = _selectedTabIndex == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedTabIndex = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF0277BD) : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : const Color(0xFF0277BD),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _paymentTile(BuildContext context, PaymentRecord pay) {
+    final isPaid = pay.status == PaymentStatus.paid;
+    final isPartial = pay.status == PaymentStatus.partial;
+    final statusColor = isPaid
+        ? const Color(0xFF15803D)
+        : (isPartial ? const Color(0xFFB45309) : const Color(0xFFB91C1C));
+    final statusIcon = isPaid
+        ? Icons.check_rounded
+        : (isPartial ? Icons.timelapse_rounded : Icons.error_outline_rounded);
+    final statusLabel = isPaid
+        ? tr('Paid')
+        : (isPartial ? tr('Partial') : tr('Unpaid'));
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PaymentDetailScreen(paymentId: pay.id),
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: const Color(0xFFE0F2FE),
+              child: Text(
+                _initials(pay.customerName),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0277BD),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pay.customerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    pay.receiptNumber,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(statusIcon, size: 14, color: statusColor),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '$statusLabel · ${tr('Valid till')} ${_shortDate(pay.subscriptionExpiry)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatInr(pay.amount),
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    paymentModeLabel(pay.paymentMode),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0277BD),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -212,7 +539,7 @@ class PaymentDetailScreen extends StatelessWidget {
         );
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Payment Details'),
+            title: Text(tr('Payment Details')),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -1155,7 +1482,7 @@ class DigitalBillScreen extends StatelessWidget {
                                     icon: const Icon(
                                         Icons.check_circle_outline_rounded,
                                         size: 18),
-                                    label: const Text('Mark Paid'),
+                                    label: Text(tr('Mark Paid')),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -1170,7 +1497,7 @@ class DigitalBillScreen extends StatelessWidget {
                                                 PaymentStatus.unpaid),
                                     icon: const Icon(Icons.pending_outlined,
                                         size: 18),
-                                    label: const Text('Mark Unpaid'),
+                                    label: Text(tr('Mark Unpaid')),
                                   ),
                                 ),
                               ],

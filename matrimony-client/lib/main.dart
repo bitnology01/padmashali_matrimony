@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/api_client.dart';
+import 'services/app_language.dart';
 import 'services/client_store.dart';
 import 'services/push_notification_service.dart';
 
@@ -14,6 +15,7 @@ bool _handlingSessionExpired = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLanguage.instance.init();
   await PushNotificationService.instance.init();
   ClientApiClient.instance.onSessionExpired = (String message) {
     if (_handlingSessionExpired) return;
@@ -83,11 +85,13 @@ class MyApp extends StatelessWidget {
       ),
     );
 
-    return MaterialApp(
-      navigatorKey: rootNavigatorKey,
-      scaffoldMessengerKey: rootScaffoldMessengerKey,
-      title: 'Padmashali Matrimony',
-      debugShowCheckedModeBanner: false,
+    return ListenableBuilder(
+      listenable: AppLanguage.instance,
+      builder: (context, _) => MaterialApp(
+        navigatorKey: rootNavigatorKey,
+        scaffoldMessengerKey: rootScaffoldMessengerKey,
+        title: tr('Padmashali Matrimony'),
+        debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: colorScheme,
         textTheme: textTheme,
@@ -122,7 +126,8 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const SplashScreen(),
+        home: const SplashScreen(),
+      ),
     );
   }
 }

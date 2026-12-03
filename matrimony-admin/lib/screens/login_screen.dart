@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import 'admin_shell.dart';
 
@@ -325,10 +326,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const SizedBox(height: 162),
-                            const Text(
-                              'Padmashali Matrimony',
+                            Text(
+                              tr('Padmashali Matrimony'),
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 25,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.3,
@@ -362,7 +363,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     enabled: !_loading,
                                     textInputAction: TextInputAction.next,
                                     decoration: InputDecoration(
-                                      hintText: 'Username',
+                                      hintText: tr('Username'),
                                       hintStyle: const TextStyle(
                                         color: Color(0xFF64748B),
                                         fontSize: 14.5,
@@ -401,7 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     obscureText: _obscurePassword,
                                     onSubmitted: (_) => _submit(),
                                     decoration: InputDecoration(
-                                      hintText: 'Password',
+                                      hintText: tr('Password'),
                                       hintStyle: const TextStyle(
                                         color: Color(0xFF64748B),
                                         fontSize: 14.5,
@@ -515,9 +516,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                                   color: Colors.white,
                                                 ),
                                               )
-                                            : const Text(
-                                                'Sign In',
-                                                style: TextStyle(
+                                            : Text(
+                                                tr('Sign In'),
+                                                style: const TextStyle(
                                                   fontSize: 15.5,
                                                   fontWeight: FontWeight.w700,
                                                   letterSpacing: 0.2,

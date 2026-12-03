@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'dashboard_screen.dart';
@@ -272,7 +273,7 @@ class _SidebarContent extends StatelessWidget {
                           selected ? AppColors.primary : AppColors.textSecondary,
                     ),
                     title: Text(
-                      item.label,
+                      tr(item.label),
                       style: TextStyle(
                         fontWeight:
                             selected ? FontWeight.w700 : FontWeight.w500,
@@ -299,14 +300,14 @@ class _SidebarContent extends StatelessWidget {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('Confirm Logout'),
-                        content: const Text(
-                          'Are you sure you want to logout from the Admin portal?',
+                        title: Text(tr('Confirm Logout')),
+                        content: Text(
+                          tr('Are you sure you want to logout from the Admin portal?'),
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancel'),
+                            child: Text(tr('Cancel')),
                           ),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
@@ -314,7 +315,7 @@ class _SidebarContent extends StatelessWidget {
                               foregroundColor: Colors.white,
                             ),
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('Logout'),
+                            child: Text(tr('Logout')),
                           ),
                         ],
                       ),
@@ -329,7 +330,7 @@ class _SidebarContent extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.logout_rounded, size: 18),
-                  label: const Text('Logout'),
+                  label: Text(tr('Logout')),
                 ),
               ),
             ),

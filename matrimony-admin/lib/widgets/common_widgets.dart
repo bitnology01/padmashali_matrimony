@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../models/admin_models.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 
 String formatDate(DateTime dt) {
@@ -176,7 +177,7 @@ class StatusBadge extends StatelessWidget {
             const SizedBox(width: 4),
           ],
           Text(
-            label,
+            tr(label),
             style: TextStyle(
               color: color,
               fontSize: 12,

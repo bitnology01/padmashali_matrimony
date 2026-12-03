@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'login_screen.dart';
@@ -20,36 +21,57 @@ class AboutUsScreen extends StatelessWidget {
       animation: store,
       builder: (context, _) {
         final c = store.companyDetails;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 4, bottom: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFBEE7FB),
+                    Color(0xFFE0F2FE),
+                  ],
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Row(
                     children: [
-                      Text(
-                        'About Us',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: Color(0xFF0C4A6E),
                       ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Organization contact details & developer info.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr('Organization contact details & developer info.'),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF0C4A6E),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                    children: [
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -166,8 +188,11 @@ class AboutUsScreen extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        );
+                  ),
+                ),
+              ),
+            ],
+          );
       },
     );
   }
@@ -373,44 +398,120 @@ class SettingsScreen extends StatelessWidget {
         final c = store.companyDetails;
         final hasSig = c.digitalSignatureUrl.trim().isNotEmpty;
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 4, bottom: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFBEE7FB),
+                    Color(0xFFE0F2FE),
+                  ],
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Row(
                     children: [
-                      Text(
-                        'Settings',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
+                      const Icon(
+                        Icons.tune_rounded,
+                        size: 18,
+                        color: Color(0xFF0C4A6E),
                       ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Manage app preferences, organization details, signature, and security.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr('Manage app preferences, organization details, signature, and security.'),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF0C4A6E),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                    children: [
+
+                // 0. App Language
+                _sectionCard(
+                  title: tr('App Language'),
+                  children: [
+                    _settingRow(
+                      title: tr('App Language'),
+                      subtitle: tr(
+                          'Choose between English and Marathi for the Admin portal'),
+                      trailing: _pillDropdown<String>(
+                        value: AppLanguage.instance.code,
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'en',
+                            child: Text('English'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'mr',
+                            child: Text('मराठी (Marathi)'),
+                          ),
+                        ],
+                        onChanged: (v) async {
+                          if (v == null || v == AppLanguage.instance.code) {
+                            return;
+                          }
+                          final targetLabel =
+                              v == 'mr' ? 'मराठी (Marathi)' : 'English';
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(tr('Change Language?')),
+                              content: Text(
+                                '${tr('Are you sure you want to change the app language to')} $targetLabel?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: Text(tr('Cancel')),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text(tr('Confirm')),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true) {
+                            await AppLanguage.instance.setLanguage(v);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
 
                 // 1. App Configuration
                 _sectionCard(
-                  title: 'App Configuration',
+                  title: tr('App Configuration'),
                   children: [
                     _settingRow(
-                      title: 'Expiry Reminder',
-                      subtitle: 'Days before expiry to highlight accounts',
+                      title: tr('Expiry Reminder'),
+                      subtitle: tr('Days before expiry to highlight accounts'),
                       trailing: _pillDropdown<int>(
                         value: [3, 7, 10, 14].contains(s.reminderLeadDays)
                             ? s.reminderLeadDays
@@ -433,8 +534,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(height: 24, color: AppColors.border),
                     _settingRow(
-                      title: 'Max Photos Per Profile',
-                      subtitle: 'Limit across Admin and member uploads',
+                      title: tr('Max Photos Per Profile'),
+                      subtitle: tr('Limit across Admin and member uploads'),
                       trailing: _pillDropdown<int>(
                         value: s.maxPhotosPerProfile.clamp(1, 10),
                         items: List.generate(
@@ -625,14 +726,14 @@ class SettingsScreen extends StatelessWidget {
 
                 // 3. Security & Session
                 _sectionCard(
-                  title: 'Security & Session',
+                  title: tr('Security & Session'),
                   children: [
                     _settingRow(
-                      title: 'Admin Password',
-                      subtitle: 'Change your Admin Portal password',
+                      title: tr('Admin Password'),
+                      subtitle: tr('Change your Admin Portal password'),
                       trailing: OutlinedButton(
                         onPressed: () => _showChangePasswordDialog(context),
-                        child: const Text('Change'),
+                        child: Text(tr('Change')),
                       ),
                     ),
                     const Divider(height: 24, color: AppColors.border),
@@ -759,8 +860,11 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        );
+                  ),
+                ),
+              ),
+            ],
+          );
       },
     );
   }

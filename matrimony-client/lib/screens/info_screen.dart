@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/user_role.dart';
+import '../services/app_language.dart';
 import '../services/client_store.dart';
 
 class InfoScreen extends StatelessWidget {
@@ -58,9 +59,9 @@ class InfoScreen extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Padmashali Matrimony',
-                          style: TextStyle(
+                        Text(
+                          tr('Padmashali Matrimony'),
+                          style: const TextStyle(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF0F172A),
@@ -93,13 +94,13 @@ class InfoScreen extends StatelessWidget {
                       children: [
                         _ContactRow(
                           icon: Icons.person_outline_rounded,
-                          label: 'Name',
+                          label: tr('Name'),
                           value: contactName,
                         ),
                         const Divider(height: 22, color: Color(0xFFE2E8F0)),
                         _ContactRow(
                           icon: Icons.phone_outlined,
-                          label: 'Phone',
+                          label: tr('Phone'),
                           value: contactPhone,
                           onTap: () => launchUrl(
                             Uri(scheme: 'tel', path: contactPhone.trim()),
@@ -109,7 +110,7 @@ class InfoScreen extends StatelessWidget {
                         const Divider(height: 22, color: Color(0xFFE2E8F0)),
                         _ContactRow(
                           icon: Icons.location_on_outlined,
-                          label: 'Address',
+                          label: tr('Address'),
                           value: contactAddress,
                         ),
                       ],
@@ -145,17 +146,17 @@ class InfoScreen extends StatelessWidget {
                       borderRadius:
                           BorderRadius.vertical(top: Radius.circular(17)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.gavel_rounded,
                           size: 19,
                           color: Color(0xFF0284C7),
                         ),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Text(
-                          'Terms & Conditions',
-                          style: TextStyle(
+                          tr('Terms & Conditions'),
+                          style: const TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF0F172A),
@@ -183,10 +184,10 @@ class InfoScreen extends StatelessWidget {
             // Made with Bitnology Footer
             Column(
               children: [
-                const Text(
-                  'Made with',
+                Text(
+                  tr('Made with'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     color: Color(0xFF475569),

@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/app_language.dart';
 import '../services/client_store.dart';
 import 'change_password_screen.dart';
 
@@ -601,7 +602,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             );
           },
           icon: const Icon(Icons.lock_reset_rounded),
-          label: const Text('Change Password'),
+          label: Text(tr('Change Password')),
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
@@ -646,7 +647,7 @@ class _ProfileInfoBlock extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              title,
+              tr(title),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -661,13 +662,13 @@ class _ProfileInfoBlock extends StatelessWidget {
                     SizedBox(
                       width: 120,
                       child: Text(
-                        item.$1,
+                        tr(item.$1),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                       ),
                     ),
-                    Expanded(child: Text(item.$2)),
+                    Expanded(child: Text(tr(item.$2))),
                   ],
                 ),
               ),

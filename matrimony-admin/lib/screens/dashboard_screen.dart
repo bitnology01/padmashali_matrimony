@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'create_profile_flow.dart';
@@ -174,7 +175,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     onPressed: () =>
                         _openCreateFlow(gender: ProfileGender.bride),
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                    label: const Text('Add Bride'),
+                    label: Text(tr('Add Bride')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -183,7 +184,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     onPressed: () =>
                         _openCreateFlow(gender: ProfileGender.groom),
                     icon: const Icon(Icons.person_add_rounded, size: 18),
-                    label: const Text('Add Groom'),
+                    label: Text(tr('Add Groom')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0369A1),
                     ),
@@ -209,7 +210,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 children: [
                   Expanded(
                     child: KpiStatCard(
-                      title: 'Total Users',
+                      title: tr('Total Users'),
                       value: '${profiles.length}',
                       icon: Icons.people_outline_rounded,
                       color: AppColors.primary,
@@ -218,7 +219,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: KpiStatCard(
-                      title: 'Total Brides',
+                      title: tr('Total Brides'),
                       value: '$bridesCount',
                       icon: Icons.female_rounded,
                       color: const Color(0xFF0284C7),
@@ -228,7 +229,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: KpiStatCard(
-                      title: 'Total Grooms',
+                      title: tr('Total Grooms'),
                       value: '$groomsCount',
                       icon: Icons.male_rounded,
                       color: const Color(0xFF0369A1),
@@ -240,9 +241,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 16),
 
             // Profile Cards with sliding Brides / Grooms tabs (2 per row, 6 per page)
-            const Text(
-              'Profiles',
-              style: TextStyle(
+            Text(
+              tr('Profiles'),
+              style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -278,8 +279,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                     fontWeight: FontWeight.w600,
                   ),
                   tabs: [
-                    Tab(text: 'Brides ($bridesCount)'),
-                    Tab(text: 'Grooms ($groomsCount)'),
+                    Tab(text: '${tr('Brides')} ($bridesCount)'),
+                    Tab(text: '${tr('Grooms')} ($groomsCount)'),
                   ],
                 ),
               ),

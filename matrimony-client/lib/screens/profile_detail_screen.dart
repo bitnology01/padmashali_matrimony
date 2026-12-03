@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/app_language.dart';
 import '../services/client_store.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
@@ -46,14 +47,14 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Send Match Request'),
+        title: Text(tr('Send Match Request')),
         content: Text(
           'Send a match request to ${widget.profile.fullName}?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -70,7 +71,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                 ),
               );
             },
-            child: const Text('Send Request'),
+            child: Text(tr('Send Request')),
           ),
         ],
       ),
@@ -319,7 +320,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    _QuickPill(p.role == UserRole.bride ? 'Bride' : 'Groom'),
+                    _QuickPill(tr(p.role == UserRole.bride ? 'Bride' : 'Groom')),
                     _QuickPill('${p.age} yrs'),
                     if (p.height.isNotEmpty) _QuickPill(p.height),
                     if (p.maritalStatus.isNotEmpty)
@@ -767,7 +768,7 @@ class _SectionCard extends StatelessWidget {
                 Icon(icon, size: 19, color: const Color(0xFF0284C7)),
                 const SizedBox(width: 8),
                 Text(
-                  title,
+                  tr(title),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -790,7 +791,7 @@ class _SectionCard extends StatelessWidget {
                           SizedBox(
                             width: 125,
                             child: Text(
-                              row.$1,
+                              tr(row.$1),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
@@ -800,7 +801,7 @@ class _SectionCard extends StatelessWidget {
                           ),
                           Expanded(
                             child: Text(
-                              row.$2,
+                              tr(row.$2),
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,

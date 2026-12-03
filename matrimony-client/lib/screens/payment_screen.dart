@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/user_role.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../services/client_store.dart';
 
 class PaymentScreen extends StatelessWidget {
@@ -35,8 +36,8 @@ class PaymentScreen extends StatelessWidget {
     final statusUpper = store.subscriptionStatus.toUpperCase();
     final isActive = statusUpper == 'ACTIVE';
     final statusLabel = isActive
-        ? 'Active'
-        : (statusUpper.isEmpty ? 'Inactive' : statusUpper);
+        ? tr('Active')
+        : (statusUpper.isEmpty ? 'Inactive' : tr(statusUpper));
     final progressValue = isActive
         ? (1.0 - (store.subscriptionDaysRemaining / 180.0)).clamp(0.05, 1.0)
         : 0.0;
@@ -44,9 +45,9 @@ class PaymentScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       children: [
-        const Text(
-          'Subscription',
-          style: TextStyle(
+        Text(
+          tr('Subscription'),
+          style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
             color: Color(0xFF0F172A),
@@ -67,11 +68,11 @@ class PaymentScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '6-Month Standard',
+                      tr('6-Month Standard'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF0F172A),
@@ -104,8 +105,8 @@ class PaymentScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 store.subscriptionDaysRemaining > 0
-                    ? '${store.subscriptionDaysRemaining} days remaining'
-                    : 'Membership plan',
+                    ? '${store.subscriptionDaysRemaining} ${tr('days remaining')}'
+                    : tr('Membership plan'),
                 style: const TextStyle(
                   fontSize: 13,
                   color: Color(0xFF475569),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/app_language.dart';
 import '../widgets/profile_grid_card.dart';
 import 'profile_detail_screen.dart';
 
@@ -57,7 +58,7 @@ class DashboardScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Text(
-            "Admin suggested Bride's",
+            tr("Admin suggested Bride's"),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -66,7 +67,7 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(height: 8),
         _PaginatedProfileGrid(
           profiles: pendingGroomRequests.map((r) => r.profile).toList(),
-          emptyMessage: 'No pending bride requests.',
+          emptyMessage: tr('No pending bride requests.'),
           shrinkWrap: true,
           onReviewTap: (bride) {
             final req = pendingGroomRequests.firstWhere(
@@ -90,7 +91,7 @@ class DashboardScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Text(
-            'Your connected with',
+            tr('Your connected with'),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -99,7 +100,7 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(height: 10),
         _PaginatedProfileGrid(
           profiles: acceptedGroomRequests.map((r) => r.profile).toList(),
-          emptyMessage: 'No accepted connections yet.',
+          emptyMessage: tr('No accepted connections yet.'),
           shrinkWrap: true,
           onReviewTap: (bride) {
             final req = acceptedGroomRequests.firstWhere(
@@ -192,19 +193,19 @@ class _BrideDashboardTabs extends StatelessWidget {
                 Tab(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Added (${grooms.length})'),
+                    child: Text('${tr('Added')} (${grooms.length})'),
                   ),
                 ),
                 Tab(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Accepted (${acceptedProfiles.length})'),
+                    child: Text('${tr('Accepted')} (${acceptedProfiles.length})'),
                   ),
                 ),
                 Tab(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Pending (${pendingProfiles.length})'),
+                    child: Text('${tr('Pending')} (${pendingProfiles.length})'),
                   ),
                 ),
               ],
@@ -215,19 +216,19 @@ class _BrideDashboardTabs extends StatelessWidget {
               children: [
                 _PaginatedProfileGrid(
                   profiles: grooms,
-                  emptyMessage: 'No groom profiles added yet.',
+                  emptyMessage: tr('No groom profiles added yet.'),
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
                   onReviewTap: openGroomDetail,
                 ),
                 _PaginatedProfileGrid(
                   profiles: acceptedProfiles,
-                  emptyMessage: 'No accepted profiles yet.',
+                  emptyMessage: tr('No accepted profiles yet.'),
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
                   onReviewTap: openGroomDetail,
                 ),
                 _PaginatedProfileGrid(
                   profiles: pendingProfiles,
-                  emptyMessage: 'No pending requests sent.',
+                  emptyMessage: tr('No pending requests sent.'),
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
                   onReviewTap: openGroomDetail,
                 ),

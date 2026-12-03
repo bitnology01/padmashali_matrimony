@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../services/client_store.dart';
 import 'change_password_screen.dart';
 import 'main_shell_screen.dart';
@@ -203,10 +204,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const SizedBox(height: 158),
-                        const Text(
-                          'Padmashali Matrimony',
+                        Text(
+                          tr('Padmashali Matrimony'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 25,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
@@ -255,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 controller: _usernameController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: 'Username',
+                                  hintText: tr('Username'),
                                   hintStyle: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14.5,
@@ -295,7 +296,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onSubmitted: (_) =>
                                     _isLoading ? null : _handleLogin(),
                                 decoration: InputDecoration(
-                                  hintText: 'Password',
+                                  hintText: tr('Password'),
                                   hintStyle: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14.5,
@@ -406,9 +407,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                               color: Colors.white,
                                             ),
                                           )
-                                        : const Text(
-                                            'Continue',
-                                            style: TextStyle(
+                                        : Text(
+                                            tr('Continue'),
+                                            style: const TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.2,
@@ -421,9 +422,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        const Text(
-                          'Need access? Contact support.',
-                          style: TextStyle(
+                        Text(
+                          tr('Need access? Contact support.'),
+                          style: const TextStyle(
                             fontSize: 12.5,
                             color: Color(0xFF64748B),
                           ),
@@ -432,7 +433,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextButton.icon(
                           onPressed: _showServerSettingsDialog,
                           icon: const Icon(Icons.dns_outlined, size: 16),
-                          label: const Text('Server Settings'),
+                          label: Text(tr('Server Settings')),
                           style: TextButton.styleFrom(
                             foregroundColor: navyColor,
                             textStyle: const TextStyle(

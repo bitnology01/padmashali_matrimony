@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/app_language.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({
@@ -70,11 +71,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Notifications',
+                    tr('Notifications'),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF0F172A),
@@ -87,9 +88,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFF0284C7),
                     ),
-                    child: const Text(
-                      'Mark all read',
-                      style: TextStyle(
+                    child: Text(
+                      tr('Mark all read'),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -100,7 +101,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
           Expanded(
             child: _items.isEmpty
-                ? const Center(child: Text('No notifications yet.'))
+                ? Center(child: Text(tr('No notifications yet.')))
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                     itemCount: _items.length,
