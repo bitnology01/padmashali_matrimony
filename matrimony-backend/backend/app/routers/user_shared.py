@@ -263,6 +263,7 @@ def _build_receipt_pdf_response(receipt: Receipt, current_user: User, db: Sessio
         subscription_start=str(sub.start_date) if sub else "",
         subscription_expiry=str(sub.expiry_date) if sub else "",
         digital_signature_url=company.digital_signature_url if company else None,
+        admin_remarks=payment.admin_remarks or "",
     )
 
     return Response(
@@ -296,7 +297,14 @@ def download_receipt_by_payment(
     """Generate and stream the PDF receipt by payment ID."""
     receipt = db.query(Receipt).filter(Receipt.payment_id == payment_id).first()
     if not receipt:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+        payment = db.get(Payment, payment_id)
+        if not payment:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+        receipt_number = f"RCPT-{payment.payment_date.strftime('%Y%m%d')}-{payment.id:05d}"
+        receipt = Receipt(payment_id=payment.id, receipt_number=receipt_number)
+        db.add(receipt)
+        db.commit()
+        db.refresh(receipt)
     return _build_receipt_pdf_response(receipt, current_user, db)
 
 

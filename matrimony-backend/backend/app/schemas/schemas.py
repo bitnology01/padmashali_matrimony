@@ -214,6 +214,7 @@ class PaymentOut(BaseModel):
     payment_mode: PaymentMode
     transaction_reference: str | None = None
     payment_status: PaymentStatus
+    admin_remarks: str | None = None
     created_at: datetime
 
 

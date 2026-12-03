@@ -593,6 +593,24 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                         _BillRow('Payment Mode', payment.paymentMode),
                         _BillRow('Transaction Ref', payment.transactionRef),
                         _BillRow('Valid Until', payment.periodExpiry),
+                        if (payment.status.toLowerCase() == 'partial') ...[
+                          _BillRow('Amount Paid', payment.amount),
+                          () {
+                            final match = RegExp(
+                                    r'Pending:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)',
+                                    caseSensitive: false)
+                                .firstMatch(payment.adminRemarks);
+                            final rem = match != null
+                                ? double.tryParse(match.group(1) ?? '')
+                                : null;
+                            return _BillRow(
+                              'Remaining Amount',
+                              rem != null
+                                  ? '₹${rem.toStringAsFixed(2)}'
+                                  : 'N/A',
+                            );
+                          }(),
+                        ],
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.all(12),
@@ -678,7 +696,18 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                               width: 145,
                               child: Column(
                                 children: [
-                                  if (sigUrl.startsWith('data:'))
+                                  if (sigUrl.startsWith('http'))
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Image.network(
+                                        sigUrl,
+                                        height: 40,
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, _, _) =>
+                                            const SizedBox(height: 28),
+                                      ),
+                                    )
+                                  else if (sigUrl.startsWith('data:'))
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 4),
                                       child: Image.memory(

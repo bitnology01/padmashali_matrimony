@@ -81,6 +81,12 @@ def _decode_signature_image(sig_url: str | None) -> ImageReader | None:
     if not sig_url:
         return None
     try:
+        if sig_url.startswith("http://") or sig_url.startswith("https://"):
+            import httpx
+
+            resp = httpx.get(sig_url, timeout=10.0)
+            if resp.status_code == 200 and resp.content:
+                return ImageReader(BytesIO(resp.content))
         if sig_url.startswith("data:") and ";base64," in sig_url:
             b64_part = sig_url.split(";base64,", 1)[1]
             raw = base64.b64decode(b64_part)
@@ -109,6 +115,7 @@ def generate_receipt_pdf(
     subscription_start: str = "",
     subscription_expiry: str = "",
     digital_signature_url: str | None = None,
+    admin_remarks: str = "",
 ) -> bytes:
     """Generate a PDF payment receipt matching the official Padmashali Matrimony bill layout."""
     buffer = BytesIO()
@@ -253,15 +260,27 @@ def generate_receipt_pdf(
     pdf.setFont("Helvetica-Bold", 10)
     pdf.drawString(margin + 12, y - 34, _amount_in_words(amount))
 
-    # Subtotal & Discount
+    # Subtotal & Discount (plus Remaining if Partial)
     y -= words_h + 22
     pdf.setFillColor(_TEXT_MUTED)
     pdf.setFont("Helvetica", 9.5)
-    pdf.drawString(margin, y, "Subtotal")
+    pdf.drawString(margin, y, "Amount Paid" if payment_status.lower() == "partial" else "Subtotal")
     pdf.drawRightString(width - margin, y, amt_formatted)
     y -= 18
     pdf.drawString(margin, y, "Discount")
     pdf.drawRightString(width - margin, y, "Rs. 0.00")
+
+    if payment_status.lower() == "partial" and admin_remarks:
+        import re
+
+        m = re.search(r"Pending:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)", admin_remarks, re.IGNORECASE)
+        if m:
+            rem_val = float(m.group(1))
+            y -= 18
+            pdf.setFillColor(colors.HexColor("#B45309"))
+            pdf.setFont("Helvetica-Bold", 9.5)
+            pdf.drawString(margin, y, "Remaining Amount")
+            pdf.drawRightString(width - margin, y, f"Rs. {rem_val:,.2f}")
 
     # TOTAL PAID Maroon Bar
     y -= 14

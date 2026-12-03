@@ -960,8 +960,30 @@ class DigitalBillScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 14),
 
-                            _billRow('Subtotal', amountStr),
+                            _billRow(
+                              payment.status == PaymentStatus.partial
+                                  ? 'Amount Paid'
+                                  : 'Subtotal',
+                              amountStr,
+                            ),
                             _billRow('Discount', '₹0.00'),
+                            if (payment.status == PaymentStatus.partial) ...[
+                              () {
+                                final match = RegExp(
+                                        r'Pending:\s*(?:₹|Rs\.?\s*)?([0-9]+(?:\.[0-9]+)?)',
+                                        caseSensitive: false)
+                                    .firstMatch(payment.adminRemarks);
+                                final rem = match != null
+                                    ? double.tryParse(match.group(1) ?? '')
+                                    : null;
+                                return _billRow(
+                                  'Remaining Amount',
+                                  rem != null
+                                      ? '₹${rem.toStringAsFixed(2)}'
+                                      : 'N/A',
+                                );
+                              }(),
+                            ],
                             const SizedBox(height: 10),
 
                             // TOTAL PAID Maroon Bar
@@ -1032,6 +1054,20 @@ class DigitalBillScreen extends StatelessWidget {
                                   child: Column(
                                     children: [
                                       if (hasSig &&
+                                          company.digitalSignatureUrl
+                                              .startsWith('http'))
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 4),
+                                          child: Image.network(
+                                            company.digitalSignatureUrl,
+                                            height: 46,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, _, _) =>
+                                                const SizedBox(height: 36),
+                                          ),
+                                        )
+                                      else if (hasSig &&
                                           company.digitalSignatureUrl
                                               .startsWith('data:'))
                                         Padding(

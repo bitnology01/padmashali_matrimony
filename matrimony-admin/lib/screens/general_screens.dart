@@ -308,6 +308,20 @@ class SettingsScreen extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (store.companyDetails.digitalSignatureUrl
+                                  .startsWith('http')) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.network(
+                                    store.companyDetails.digitalSignatureUrl,
+                                    width: 60,
+                                    height: 28,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) =>
+                                        const SizedBox.shrink(),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ] else if (store.companyDetails.digitalSignatureUrl
                                   .startsWith('data:')) ...[
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(6),
@@ -355,8 +369,8 @@ class SettingsScreen extends StatelessWidget {
                                 },
                                 child: Text(store.companyDetails
                                         .digitalSignatureUrl.isNotEmpty
-                                    ? 'Replace'
-                                    : 'Upload'),
+                                    ? 'Change Signature'
+                                    : 'Upload Signature'),
                               ),
                             ],
                           ),

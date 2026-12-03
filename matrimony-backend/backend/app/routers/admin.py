@@ -606,28 +606,39 @@ async def upload_company_signature(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Upload the Admin digital signature image used on payment receipts."""
-    content_type = (file.content_type or "image/png").lower()
-    if content_type not in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only PNG, JPG, or WEBP signature images are allowed",
-        )
+    """Upload the Admin digital signature image to Cloudinary and save URL in DB."""
     raw = await file.read()
-    if not raw or len(raw) > 2 * 1024 * 1024:
+    if not raw or len(raw) > 5 * 1024 * 1024:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Signature image must be non-empty and under 2 MB",
+            detail="Signature image must be non-empty and under 5 MB",
         )
 
-    b64 = base64.b64encode(raw).decode("ascii")
-    data_uri = f"data:{content_type};base64,{b64}"
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY and settings.CLOUDINARY_API_SECRET:
+        import cloudinary.uploader
+
+        result = cloudinary.uploader.upload(
+            raw,
+            folder="company/signature",
+            resource_type="image",
+            overwrite=True,
+        )
+        sig_url = result["secure_url"]
+    else:
+        content_type = (file.content_type or "image/png").lower()
+        if not content_type.startswith("image/"):
+            content_type = "image/png"
+        b64 = base64.b64encode(raw).decode("ascii")
+        sig_url = f"data:{content_type};base64,{b64}"
 
     row = db.query(CompanyDetail).first()
     if not row:
         row = CompanyDetail()
         db.add(row)
-    row.digital_signature_url = data_uri
+    row.digital_signature_url = sig_url
     log_admin_action(db, current_user.id, "UPLOAD_DIGITAL_SIGNATURE", "company_details")
     db.commit()
     db.refresh(row)

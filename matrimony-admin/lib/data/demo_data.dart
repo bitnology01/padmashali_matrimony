@@ -204,6 +204,7 @@ class DemoStore extends ChangeNotifier {
             subscriptionStart: subStart,
             subscriptionExpiry: subExpiry,
             status: BackendMapper.parsePaymentStatus(m['payment_status']),
+            adminRemarks: (m['admin_remarks'] ?? '').toString(),
           );
         }));
 

@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
-import '../services/api_client.dart';
 import '../services/client_store.dart';
-import 'change_password_screen.dart';
-import 'login_screen.dart';
 
 class InfoScreen extends StatelessWidget {
   const InfoScreen({
@@ -39,46 +36,21 @@ class InfoScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0C4A6E),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.favorite_rounded,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Padmashali Matrimony',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Version 1.0.0',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              const Text(
+                'Padmashali Matrimony',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'Version 1.0.0',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF475569),
+                ),
               ),
               const SizedBox(height: 18),
               _ContactRow(
@@ -163,145 +135,27 @@ class InfoScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 24),
-
-        const Text(
-          'ACCOUNT',
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-            color: Color(0xFF64748B),
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Divider(height: 1, color: Color(0xFFE2E8F0)),
-
-        _InfoActionRow(
-          icon: Icons.lock_outline,
-          title: 'Change password',
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const ChangePasswordScreen(
-                  isFirstLogin: false,
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 22),
-
-        // Logout / Switch Role Button Card
-        InkWell(
-          onTap: () async {
-            await ClientApiClient.instance.logout();
-            ClientStore.instance.clearAll();
-            if (!context.mounted) return;
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute<void>(
-                builder: (_) => const LoginScreen(),
-              ),
-              (_) => false,
-            );
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.logout_rounded,
-                  color: Color(0xFFDC2626),
-                  size: 22,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Logout / Switch role',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFDC2626),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Signed in as ${currentUser.role.label}',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InfoActionRow extends StatelessWidget {
-  const _InfoActionRow({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
+        const SizedBox(height: 28),
+        const Column(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F2FE),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                color: const Color(0xFF0C4A6E),
-                size: 20,
+            Text(
+              'Made with',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF475569),
               ),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFF64748B),
+            SizedBox(height: 6),
+            Image(
+              image: ExactAssetImage('assets/images/bitnology_logo.png'),
+              height: 36,
+              fit: BoxFit.contain,
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

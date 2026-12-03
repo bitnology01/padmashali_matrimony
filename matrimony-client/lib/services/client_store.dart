@@ -137,6 +137,7 @@ class ClientStore extends ChangeNotifier {
           status: (m['payment_status'] ?? 'Paid').toString(),
           periodStart: _formatDate(subStartDt),
           periodExpiry: _formatDate(subExpDt),
+          adminRemarks: (m['admin_remarks'] ?? '').toString(),
         );
       }).toList();
 
