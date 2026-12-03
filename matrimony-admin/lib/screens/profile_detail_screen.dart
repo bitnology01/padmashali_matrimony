@@ -1108,6 +1108,38 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                 onPressed: (profile.userId != null &&
                                         profile.isLoggedIn)
                                     ? () async {
+                                        final confirmed =
+                                            await showDialog<bool>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: const Text(
+                                                'Force Logout Account?'),
+                                            content: Text(
+                                              'Are you sure you want to log out ${profile.fullName} from their active session?',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx, false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      AppColors.primary,
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx, true),
+                                                child: const Text('Logout'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed != true ||
+                                            !context.mounted) {
+                                          return;
+                                        }
                                         try {
                                           await store.forceLogoutUserRemote(
                                               profile.userId!);
