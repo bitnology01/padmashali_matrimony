@@ -13,7 +13,7 @@ from app.models import (
 )
 from app.schemas.schemas import MatchRequestCreate, MatchRequestOut, ProfilePublicOut
 from app.services.cloudinary_service import get_signed_image_url
-from app.services.notification_service import create_notification
+from app.services.notification_service import create_notification, notify_admins
 
 router = APIRouter(tags=["Bride"])
 
@@ -139,7 +139,13 @@ def send_match_request(
         db,
         user_id=groom.user_id,
         title="New Match Request",
-        message=f"You received a new request from {bride_profile.profile_code}.",
+        message=f"You received a new match request from {bride_profile.full_name} ({bride_profile.profile_code}).",
+        notification_type="NEW_REQUEST",
+    )
+    notify_admins(
+        db,
+        title="New Match Request",
+        message=f"{bride_profile.full_name} ({bride_profile.profile_code}) sent a match request to {groom.full_name} ({groom.profile_code}).",
         notification_type="NEW_REQUEST",
     )
     db.commit()

@@ -7,7 +7,7 @@ from app.core.deps import require_groom
 from app.models import MatchRequest, MatchRequestStatus, Profile, User
 from app.schemas.schemas import MatchRequestOut, MatchRequestRespond, ProfilePublicOut
 from app.services.cloudinary_service import get_signed_image_url
-from app.services.notification_service import create_notification
+from app.services.notification_service import create_notification, notify_admins
 
 router = APIRouter(tags=["Groom"])
 
@@ -107,7 +107,13 @@ def respond_to_request(
             db,
             user_id=bride.user_id,
             title=f"Request {req.status.value.title()}",
-            message=f"Groom {groom_profile.profile_code} has {req.status.value.lower()} your request.",
+            message=f"{groom_profile.full_name} ({groom_profile.profile_code}) has {req.status.value.lower()} your match request.",
+            notification_type=f"REQUEST_{req.status.value}",
+        )
+        notify_admins(
+            db,
+            title=f"Match Request {req.status.value.title()}",
+            message=f"{groom_profile.full_name} ({groom_profile.profile_code}) {req.status.value.lower()} {bride.full_name} ({bride.profile_code})'s match request.",
             notification_type=f"REQUEST_{req.status.value}",
         )
 

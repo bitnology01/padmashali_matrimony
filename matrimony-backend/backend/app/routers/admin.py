@@ -287,6 +287,13 @@ def update_profile_status(
         profile.profile_code,
         {"profile_status": payload.profile_status.value},
     )
+    create_notification(
+        db,
+        user_id=profile.user_id,
+        title="Profile Status Updated",
+        message=f"Your profile status has been updated to {payload.profile_status.value}.",
+        notification_type="PROFILE_STATUS_UPDATED",
+    )
     db.commit()
     return {"message": "Status updated", "profile_status": profile.profile_status.value}
 
@@ -383,6 +390,13 @@ def reset_user_password(
     user.password_hash = hash_password(new_password)
     user.admin_encrypted_password = encrypt_admin_password(new_password)
     log_admin_action(db, current_user.id, "RESET_PASSWORD", user.username)
+    create_notification(
+        db,
+        user_id=user.id,
+        title="Password Reset",
+        message="Your password has been reset by Admin. Please use your new password to sign in.",
+        notification_type="PASSWORD_RESET",
+    )
     db.commit()
     return {"username": user.username, "temporary_password": new_password}
 
@@ -401,6 +415,9 @@ def force_logout_user(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot force-logout an Admin user")
 
     user.is_logged_in = False
+    db.query(UserDevice).filter(UserDevice.user_id == user.id).delete(
+        synchronize_session=False
+    )
     log_admin_action(db, current_user.id, "FORCE_LOGOUT", user.username)
     db.commit()
     return {"message": f"{user.username} logged out", "user_id": user.id, "is_logged_in": False}
@@ -467,6 +484,16 @@ def record_payment(
     receipt_number = f"RCPT-{payload.payment_date.strftime('%Y%m%d')}-{payment.id:05d}"
     db.add(Receipt(payment_id=payment.id, receipt_number=receipt_number))
     log_admin_action(db, current_user.id, "RECORD_PAYMENT", user.username, {"amount": str(payload.amount)})
+    create_notification(
+        db,
+        user_id=user.id,
+        title="Payment Recorded",
+        message=(
+            f"Payment of ₹{payload.amount} ({payload.payment_status.value}) recorded. "
+            f"Receipt: {receipt_number}. Subscription valid until {expiry_date.strftime('%d %b %Y')}."
+        ),
+        notification_type="PAYMENT_RECORDED",
+    )
     db.commit()
     db.refresh(payment)
     return payment

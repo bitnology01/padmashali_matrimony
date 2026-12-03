@@ -96,6 +96,13 @@ class PushNotificationService {
         registerTokenWithBackend();
       });
 
+      FirebaseMessaging.onMessageOpenedApp.listen((_) {
+        final role = ClientStore.instance.role;
+        if (role != null) {
+          ClientStore.instance.loadAll(role);
+        }
+      });
+
       _initialized = true;
     } catch (e) {
       debugPrint('PushNotificationService init skipped: $e');

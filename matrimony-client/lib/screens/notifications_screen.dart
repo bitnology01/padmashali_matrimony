@@ -27,6 +27,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _items = [...widget.notifications];
   }
 
+  @override
+  void didUpdateWidget(covariant NotificationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notifications != widget.notifications) {
+      _items = [...widget.notifications];
+    }
+  }
+
   void _markRead(String id) {
     setState(() {
       _items = _items

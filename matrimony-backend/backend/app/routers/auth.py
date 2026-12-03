@@ -14,7 +14,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import CompanyDetail, User, UserRole
+from app.models import CompanyDetail, User, UserDevice, UserRole
 from app.schemas.schemas import (
     ChangePasswordRequest,
     CompanyDetailOut,
@@ -116,8 +116,11 @@ def check_session(current_user: User = Depends(get_current_user)):
 
 @router.post("/api/auth/logout")
 def logout(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Clear active login flag and log out session."""
+    """Clear active login flag, detach push device tokens, and log out session."""
     current_user.is_logged_in = False
+    db.query(UserDevice).filter(UserDevice.user_id == current_user.id).delete(
+        synchronize_session=False
+    )
     db.commit()
     return {"message": "Logged out successfully"}
 

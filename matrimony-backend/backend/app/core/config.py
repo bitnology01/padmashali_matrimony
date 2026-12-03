@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     CLOUDINARY_API_SECRET: str = ""
 
     FIREBASE_CREDENTIALS_PATH: str = ""
+    FIREBASE_CREDENTIALS_JSON: str = ""
     ALLOWED_ORIGINS: str = "*"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
