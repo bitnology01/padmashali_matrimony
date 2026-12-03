@@ -95,6 +95,26 @@ class AboutUsScreen extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 28),
+            const Column(
+              children: [
+                Text(
+                  'Made with',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Image(
+                  image: ExactAssetImage('assets/images/bitnology_logo.png'),
+                  height: 36,
+                  fit: BoxFit.contain,
+                ),
+              ],
+            ),
           ],
         );
       },
