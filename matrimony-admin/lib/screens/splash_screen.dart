@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import 'admin_shell.dart';
 import 'login_screen.dart';
@@ -149,10 +150,10 @@ class _SplashScreenState extends State<SplashScreen>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            'Padmashali Matrimony',
+                          Text(
+                            tr('Padmashali Matrimony'),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppColors.textPrimary,
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
@@ -160,10 +161,10 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Made with',
+                          Text(
+                            tr('Made with'),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,

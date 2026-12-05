@@ -49,7 +49,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                   controller: _searchController,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'Search by Name or Mobile...',
+                    hintText: tr('Search by Name or Mobile...'),
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: isSearching
                         ? IconButton(
@@ -115,10 +115,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
     }).toList();
 
     if (items.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No subscriptions in this category.',
-          style: TextStyle(color: AppColors.textSecondary),
+          tr('No subscriptions in this category.'),
+          style: const TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -132,10 +132,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
         final effectiveStatus = p.effectiveSubscriptionStatus;
         final daysLeft = p.daysRemaining;
         final daysLabel = daysLeft == 0
-            ? 'Expires today'
+            ? tr('Expires today')
             : daysLeft == 1
-                ? '1 day left'
-                : '$daysLeft days left';
+                ? tr('1 day left')
+                : trArgs('{days} days left', {'days': '$daysLeft'});
         return Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -204,7 +204,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Start: ${formatDate(p.subscriptionStart)}',
+                              '${tr('Start')}: ${formatDate(p.subscriptionStart)}',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: AppColors.textSecondary,
@@ -212,7 +212,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Expiry: ${formatDate(p.subscriptionExpiry)}',
+                              '${tr('Expiry')}: ${formatDate(p.subscriptionExpiry)}',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: AppColors.textSecondary,
@@ -240,7 +240,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                                   RecordPaymentDialog(initialProfileId: p.id),
                             );
                           },
-                          child: const Text('Renew'),
+                          child: Text(tr('Renew')),
                         ),
                       ],
                     ],
@@ -464,7 +464,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final encoded = excel.encode();
     if (encoded == null) return;
     final savedPath = await FilePicker.saveFile(
-      dialogTitle: 'Save Profiles Excel Report',
+      dialogTitle: tr('Save Profiles Excel Report'),
       fileName: fileName,
       bytes: Uint8List.fromList(encoded),
     );
@@ -473,8 +473,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         SnackBar(
           content: Text(
             savedPath != null
-                ? 'Saved $fileName to $savedPath'
-                : 'Exported ${list.length} profile(s) to $fileName.',
+                ? trArgs('Saved {file} to {path}',
+                    {'file': fileName, 'path': '$savedPath'})
+                : trArgs('Exported {count} profile(s) to {file}.',
+                    {'count': '${list.length}', 'file': fileName}),
           ),
         ),
       );
@@ -488,7 +490,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final payments = store.payments;
     if (payments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No payment records available to export.')),
+        SnackBar(content: Text(tr('No payment records available to export.'))),
       );
       return;
     }
@@ -531,7 +533,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (encoded == null) return;
     const fileName = 'payment_report.xlsx';
     final savedPath = await FilePicker.saveFile(
-      dialogTitle: 'Save Payment Excel Report',
+      dialogTitle: tr('Save Payment Excel Report'),
       fileName: fileName,
       bytes: Uint8List.fromList(encoded),
     );
@@ -540,8 +542,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         SnackBar(
           content: Text(
             savedPath != null
-                ? 'Saved $fileName to $savedPath'
-                : 'Exported ${payments.length} payment(s) to $fileName.',
+                ? trArgs('Saved {file} to {path}',
+                    {'file': fileName, 'path': '$savedPath'})
+                : trArgs('Exported {count} payment(s) to {file}.',
+                    {'count': '${payments.length}', 'file': fileName}),
           ),
         ),
       );
@@ -686,7 +690,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   children: [
                     Expanded(
                       child: _kpiTile(
-                        label: 'Total Profiles',
+                        label: tr('Total Profiles'),
                         value: '$totalProfiles',
                         color: AppColors.primary,
                       ),
@@ -694,7 +698,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _kpiTile(
-                        label: 'Net Revenue',
+                        label: tr('Net Revenue'),
                         value: '₹${totalRevenue.toStringAsFixed(0)}',
                         color: AppColors.success,
                       ),
@@ -706,7 +710,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   children: [
                     Expanded(
                       child: _kpiTile(
-                        label: 'Paid Receipts',
+                        label: tr('Paid Receipts'),
                         value: '$paidCount',
                         color: const Color(0xFF0284C7),
                       ),
@@ -714,7 +718,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _kpiTile(
-                        label: 'Accepted Matches',
+                        label: tr('Accepted Matches'),
                         value: '$accepted',
                         color: AppColors.warning,
                       ),
@@ -725,12 +729,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                 // 1. Export Excel Reports
                 _reportSectionCard(
-                  title: 'Download Excel Reports',
+                  title: tr('Download Excel Reports'),
                   badge: '.xlsx',
                   children: [
-                    const Text(
-                      'Export Profiles Table',
-                      style: TextStyle(
+                    Text(
+                      tr('Export Profiles Table'),
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -740,14 +744,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     DropdownButtonFormField<String>(
                       initialValue: _profileFilter,
                       isExpanded: true,
-                      decoration: skyInputDecoration('Select profile filter'),
-                      items: const [
+                      decoration:
+                          skyInputDecoration(tr('Select profile filter')),
+                      items: [
                         DropdownMenuItem(
-                            value: 'All', child: Text('All Profiles')),
+                            value: 'All', child: Text(tr('All Profiles'))),
                         DropdownMenuItem(
-                            value: 'Bride', child: Text('Bride Profiles')),
+                            value: 'Bride', child: Text(tr('Bride Profiles'))),
                         DropdownMenuItem(
-                            value: 'Groom', child: Text('Groom Profiles')),
+                            value: 'Groom', child: Text(tr('Groom Profiles'))),
                       ],
                       onChanged: (v) {
                         if (v != null) setState(() => _profileFilter = v);
@@ -760,13 +765,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         onPressed: () => _exportProfilesExcel(
                             context, store, _profileFilter),
                         icon: const Icon(Icons.table_view_rounded, size: 18),
-                        label: const Text('Download Profiles (.xlsx)'),
+                        label: Text(tr('Download Profiles (.xlsx)')),
                       ),
                     ),
                     const Divider(height: 24, color: AppColors.border),
-                    const Text(
-                      'Export Payment Report',
-                      style: TextStyle(
+                    Text(
+                      tr('Export Payment Report'),
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -778,7 +783,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       child: OutlinedButton.icon(
                         onPressed: () => _exportPaymentsExcel(context, store),
                         icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                        label: const Text('Download Payment Report (.xlsx)'),
+                        label: Text(tr('Download Payment Report (.xlsx)')),
                       ),
                     ),
                   ],
@@ -819,9 +824,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Net Collected Revenue',
-                            style: TextStyle(
+                          Text(
+                            tr('Net Collected Revenue'),
+                            style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),

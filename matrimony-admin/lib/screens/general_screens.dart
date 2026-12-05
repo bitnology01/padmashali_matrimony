@@ -99,16 +99,16 @@ class AboutUsScreen extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Padmashali Matrimony',
-                              style: TextStyle(
+                            Text(
+                              tr('Padmashali Matrimony'),
+                              style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Edit Details',
+                              tooltip: tr('Edit Details'),
                               onPressed: () =>
                                   showEditCompanyDetailsDialog(context),
                               icon: const Icon(
@@ -141,10 +141,10 @@ class AboutUsScreen extends StatelessWidget {
                 const SizedBox(height: 32),
                 Column(
                   children: [
-                    const Text(
-                      'Made with',
+                    Text(
+                      tr('Made with'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
@@ -215,7 +215,7 @@ class AboutUsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                label,
+                tr(label),
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
@@ -249,9 +249,9 @@ void showEditCompanyDetailsDialog(BuildContext context) {
     context: context,
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text(
-        'Edit Details',
-        style: TextStyle(fontWeight: FontWeight.w700),
+      title: Text(
+        tr('Edit Details'),
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
         width: 400,
@@ -262,22 +262,22 @@ void showEditCompanyDetailsDialog(BuildContext context) {
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: skyInputDecoration('Name')
-                    .copyWith(labelText: 'Name'),
+                decoration: skyInputDecoration(tr('Name'))
+                    .copyWith(labelText: tr('Name')),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: skyInputDecoration('Phone')
-                    .copyWith(labelText: 'Phone'),
+                decoration: skyInputDecoration(tr('Phone'))
+                    .copyWith(labelText: tr('Phone')),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: addrCtrl,
                 maxLines: 2,
-                decoration: skyInputDecoration('Address')
-                    .copyWith(labelText: 'Address'),
+                decoration: skyInputDecoration(tr('Address'))
+                    .copyWith(labelText: tr('Address')),
               ),
             ],
           ),
@@ -286,7 +286,7 @@ void showEditCompanyDetailsDialog(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         ElevatedButton(
           onPressed: () async {
@@ -302,12 +302,12 @@ void showEditCompanyDetailsDialog(BuildContext context) {
             } catch (e) {
               if (ctx.mounted) {
                 ScaffoldMessenger.of(ctx).showSnackBar(
-                  SnackBar(content: Text('Failed to save: $e')),
+                  SnackBar(content: Text('${tr('Failed to save')}: $e')),
                 );
               }
             }
           },
-          child: const Text('Save'),
+          child: Text(tr('Save')),
         ),
       ],
     ),
@@ -516,11 +516,11 @@ class SettingsScreen extends StatelessWidget {
                         value: [3, 7, 10, 14].contains(s.reminderLeadDays)
                             ? s.reminderLeadDays
                             : 7,
-                        items: const [
-                          DropdownMenuItem(value: 3, child: Text('3 Days')),
-                          DropdownMenuItem(value: 7, child: Text('7 Days')),
-                          DropdownMenuItem(value: 10, child: Text('10 Days')),
-                          DropdownMenuItem(value: 14, child: Text('14 Days')),
+                        items: [
+                          DropdownMenuItem(value: 3, child: Text('3 ${tr('Days')}')),
+                          DropdownMenuItem(value: 7, child: Text('7 ${tr('Days')}')),
+                          DropdownMenuItem(value: 10, child: Text('10 ${tr('Days')}')),
+                          DropdownMenuItem(value: 14, child: Text('14 ${tr('Days')}')),
                         ],
                         onChanged: (v) async {
                           if (v != null) {
@@ -542,7 +542,7 @@ class SettingsScreen extends StatelessWidget {
                           10,
                           (i) => DropdownMenuItem(
                             value: i + 1,
-                            child: Text('${i + 1} photos'),
+                            child: Text('${i + 1} ${tr('photos')}'),
                           ),
                         ),
                         onChanged: (v) async {
@@ -561,7 +561,7 @@ class SettingsScreen extends StatelessWidget {
 
                 // 2. Digital Bill & Signature
                 _sectionCard(
-                  title: 'Digital Bill & Signature',
+                  title: tr('Digital Bill & Signature'),
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -573,9 +573,9 @@ class SettingsScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Digital Signature',
-                                    style: TextStyle(
+                                  Text(
+                                    tr('Digital Signature'),
+                                    style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 14,
                                       color: AppColors.textPrimary,
@@ -584,8 +584,8 @@ class SettingsScreen extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     hasSig
-                                        ? 'Signature uploaded (shown on digital bills)'
-                                        : 'Required before generating digital bills',
+                                        ? tr('Signature uploaded (shown on digital bills)')
+                                        : tr('Required before generating digital bills'),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,
@@ -649,9 +649,9 @@ class SettingsScreen extends StatelessWidget {
                                                   height: 44,
                                                   fit: BoxFit.contain,
                                                   errorBuilder: (_, _, _) =>
-                                                      const Text(
-                                                    'Signature preview unavailable',
-                                                    style: TextStyle(
+                                                      Text(
+                                                    tr('Signature preview unavailable'),
+                                                    style: const TextStyle(
                                                       fontSize: 12,
                                                       color: AppColors
                                                           .textSecondary,
@@ -671,9 +671,9 @@ class SettingsScreen extends StatelessWidget {
                                                   : const SizedBox(height: 44)),
                                         ),
                                       )
-                                    : const Text(
-                                        'No signature uploaded yet',
-                                        style: TextStyle(
+                                    : Text(
+                                        tr('No signature uploaded yet'),
+                                        style: const TextStyle(
                                           fontSize: 12.5,
                                           color: AppColors.textSecondary,
                                         ),
@@ -693,9 +693,9 @@ class SettingsScreen extends StatelessWidget {
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                              'Digital signature uploaded successfully.'),
+                                        SnackBar(
+                                          content: Text(tr(
+                                              'Digital signature uploaded successfully.')),
                                         ),
                                       );
                                     }
@@ -705,15 +705,15 @@ class SettingsScreen extends StatelessWidget {
                                           .showSnackBar(
                                         SnackBar(
                                             content: Text(
-                                                'Signature upload failed: $e')),
+                                                '${tr('Signature upload failed')}: $e')),
                                       );
                                     }
                                   }
                                 },
                                 icon: const Icon(Icons.upload_rounded, size: 18),
                                 label: Text(hasSig
-                                    ? 'Change Signature'
-                                    : 'Upload Signature'),
+                                    ? tr('Change Signature')
+                                    : tr('Upload Signature')),
                               ),
                             ],
                           ),
@@ -754,14 +754,14 @@ class SettingsScreen extends StatelessWidget {
                           final confirmed = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                              title: const Text('Confirm Sign Out'),
-                              content: const Text(
-                                'Are you sure you want to sign out from the Admin portal?',
+                              title: Text(tr('Confirm Sign Out')),
+                              content: Text(
+                                tr('Are you sure you want to sign out from the Admin portal?'),
                               ),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Cancel'),
+                                  child: Text(tr('Cancel')),
                                 ),
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
@@ -769,7 +769,7 @@ class SettingsScreen extends StatelessWidget {
                                     foregroundColor: Colors.white,
                                   ),
                                   onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Sign Out'),
+                                  child: Text(tr('Sign Out')),
                                 ),
                               ],
                             ),
@@ -785,9 +785,9 @@ class SettingsScreen extends StatelessWidget {
                           );
                         },
                         icon: const Icon(Icons.logout_rounded, size: 18),
-                        label: const Text(
-                          'Sign Out',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        label: Text(
+                          tr('Sign Out'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -797,13 +797,13 @@ class SettingsScreen extends StatelessWidget {
 
                 // 4. Recent Activity
                 _sectionCard(
-                  title: 'Recent Activity',
+                  title: tr('Recent Activity'),
                   badge: '${store.activityLogs.length}',
                   children: store.activityLogs.isEmpty
                       ? [
-                          const Text(
-                            'No recent admin activity recorded.',
-                            style: TextStyle(color: AppColors.textSecondary),
+                          Text(
+                            tr('No recent admin activity recorded.'),
+                            style: const TextStyle(color: AppColors.textSecondary),
                           ),
                         ]
                       : store.activityLogs
@@ -877,7 +877,7 @@ class SettingsScreen extends StatelessWidget {
           appBar: AppBar(
             backgroundColor: Colors.black,
             foregroundColor: Colors.white,
-            title: const Text('Digital Signature'),
+            title: Text(tr('Digital Signature')),
           ),
           body: Center(
             child: InteractiveViewer(
@@ -912,13 +912,13 @@ class SettingsScreen extends StatelessWidget {
       await DemoStore.instance.updateSettingsRemote(nextSettings);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Settings saved to server.')),
+          SnackBar(content: Text(tr('Settings saved to server.'))),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update settings: $e')),
+          SnackBar(content: Text('${tr('Failed to update settings')}: $e')),
         );
       }
     }
@@ -935,7 +935,7 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Change Admin Password'),
+          title: Text(tr('Change Admin Password')),
           content: SizedBox(
             width: 380,
             child: Column(
@@ -945,20 +945,20 @@ class SettingsScreen extends StatelessWidget {
                   controller: currentCtrl,
                   obscureText: true,
                   decoration:
-                      const InputDecoration(labelText: 'Current Password'),
+                      InputDecoration(labelText: tr('Current Password')),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: newCtrl,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New Password'),
+                  decoration: InputDecoration(labelText: tr('New Password')),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: confirmCtrl,
                   obscureText: true,
                   decoration:
-                      const InputDecoration(labelText: 'Confirm New Password'),
+                      InputDecoration(labelText: tr('Confirm New Password')),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 10),
@@ -972,7 +972,7 @@ class SettingsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: saving ? null : () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             ElevatedButton(
               onPressed: saving
@@ -980,12 +980,12 @@ class SettingsScreen extends StatelessWidget {
                   : () async {
                       if (newCtrl.text.length < 8) {
                         setDialogState(() => error =
-                            'New password must be at least 8 characters.');
+                            tr('New password must be at least 8 characters.'));
                         return;
                       }
                       if (newCtrl.text != confirmCtrl.text) {
                         setDialogState(
-                            () => error = 'New passwords do not match.');
+                            () => error = tr('New passwords do not match.'));
                         return;
                       }
                       setDialogState(() {
@@ -1000,9 +1000,9 @@ class SettingsScreen extends StatelessWidget {
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                                 content:
-                                    Text('Password updated successfully.')),
+                                    Text(tr('Password updated successfully.'))),
                           );
                         }
                       } catch (e) {
@@ -1012,7 +1012,7 @@ class SettingsScreen extends StatelessWidget {
                         });
                       }
                     },
-              child: const Text('Update'),
+              child: Text(tr('Update')),
             ),
           ],
         ),

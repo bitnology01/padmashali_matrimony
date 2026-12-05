@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'profile_detail_screen.dart';
@@ -43,7 +44,7 @@ class _RequestsScreenState extends State<RequestsScreen>
                   controller: _searchController,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'Search Bride or Groom name in connections...',
+                    hintText: tr('Search Bride or Groom name in connections...'),
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: isSearching
                         ? IconButton(
@@ -62,10 +63,10 @@ class _RequestsScreenState extends State<RequestsScreen>
                   controller: _tabController,
                   labelColor: AppColors.primary,
                   indicatorColor: AppColors.primary,
-                  tabs: const [
-                    Tab(text: 'Pending'),
-                    Tab(text: 'Accepted'),
-                    Tab(text: 'Rejected'),
+                  tabs: [
+                    Tab(text: tr('Pending')),
+                    Tab(text: tr('Accepted')),
+                    Tab(text: tr('Rejected')),
                   ],
                 ),
             ],
@@ -107,10 +108,10 @@ class _RequestsScreenState extends State<RequestsScreen>
     }).toList();
 
     if (items.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'No match requests in this category.',
-          style: TextStyle(color: AppColors.textSecondary),
+          tr('No match requests in this category.'),
+          style: const TextStyle(color: AppColors.textSecondary),
         ),
       );
     }
@@ -198,14 +199,14 @@ class _ConnectionTimeline extends StatelessWidget {
             : AppColors.textSecondary;
 
     final String stage2Label = isAccepted
-        ? 'Groom Accepted'
+        ? tr('Groom Accepted')
         : isRejected
-            ? 'Groom Rejected'
-            : 'Pending';
+            ? tr('Groom Rejected')
+            : tr('Pending');
 
     final String stage2Sub = req.responseDate != null
         ? formatDateTime(req.responseDate!)
-        : 'Awaiting response';
+        : tr('Awaiting response');
 
     return Column(
       children: [
@@ -268,9 +269,9 @@ class _ConnectionTimeline extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Request Sent (Bride)',
-                    style: TextStyle(
+                  Text(
+                    tr('Request Sent (Bride)'),
+                    style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.success,

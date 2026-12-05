@@ -104,7 +104,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               controller: _searchController,
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: 'Search by Name or Mobile...',
+                hintText: tr('Search by Name or Mobile...'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _query.isNotEmpty
                     ? IconButton(
@@ -120,7 +120,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             if (_query.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                'Search Results (${searchResults.length})',
+                '${tr('Search Results')} (${searchResults.length})',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -129,11 +129,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               const SizedBox(height: 10),
               if (searchResults.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    'No matching profiles found.',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    tr('No matching profiles found.'),
+                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 )
               else
@@ -159,9 +159,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(height: 16),
 
             // Quick Actions (PRD 6.2)
-            const Text(
-              'Quick Actions',
-              style: TextStyle(
+            Text(
+              tr('Quick Actions'),
+              style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,

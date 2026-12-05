@@ -48,22 +48,22 @@ class _LoginScreenState extends State<LoginScreen> {
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Backend Server URL'),
+        title: Text(tr('Backend Server URL')),
         content: TextField(
           controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'API Base URL',
+          decoration: InputDecoration(
+            labelText: tr('API Base URL'),
             hintText: 'http://127.0.0.1:8000',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -89,28 +89,28 @@ class _LoginScreenState extends State<LoginScreen> {
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Change Temporary Password'),
+          title: Text(tr('Change Temporary Password')),
           content: SizedBox(
             width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'You must set a new password (at least 8 characters) before accessing the Admin Portal.',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                Text(
+                  tr('You must set a new password (at least 8 characters) before accessing the Admin Portal.'),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: newCtrl,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New Password'),
+                  decoration: InputDecoration(labelText: tr('New Password')),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: confirmCtrl,
                   obscureText: true,
                   decoration:
-                      const InputDecoration(labelText: 'Confirm Password'),
+                      InputDecoration(labelText: tr('Confirm Password')),
                 ),
                 if (dialogError != null) ...[
                   const SizedBox(height: 10),
@@ -126,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
           actions: [
             TextButton(
               onPressed: saving ? null : () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             ElevatedButton(
               onPressed: saving
@@ -135,12 +135,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       final np = newCtrl.text;
                       if (np.length < 8) {
                         setDialogState(() => dialogError =
-                            'Password must be at least 8 characters.');
+                            tr('Password must be at least 8 characters.'));
                         return;
                       }
                       if (np != confirmCtrl.text) {
                         setDialogState(
-                            () => dialogError = 'Passwords do not match.');
+                            () => dialogError = tr('Passwords do not match.'));
                         return;
                       }
                       setDialogState(() {
@@ -169,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Update Password'),
+                  : Text(tr('Update Password')),
             ),
           ],
         ),
@@ -183,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text;
     if (username.length < 3 || password.length < 4) {
       setState(() {
-        _error = 'Please enter a valid username and password.';
+        _error = tr('Please enter a valid username and password.');
       });
       return;
     }
@@ -207,7 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
           if (mounted) {
             setState(() {
               _loading = false;
-              _error = 'Password change is required to continue.';
+              _error = tr('Password change is required to continue.');
             });
           }
           return;

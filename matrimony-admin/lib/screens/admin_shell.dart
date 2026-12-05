@@ -77,7 +77,7 @@ class _AdminShellState extends State<AdminShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_navItems[_selectedIndex].label),
+        title: Text(tr(_navItems[_selectedIndex].label)),
         actions: [
           AnimatedBuilder(
             animation: store,
@@ -89,7 +89,7 @@ class _AdminShellState extends State<AdminShell> {
                   clipBehavior: Clip.none,
                   children: [
                     IconButton(
-                      tooltip: 'Notifications',
+                      tooltip: tr('Notifications'),
                       onPressed: _openNotificationsPage,
                       icon: const Icon(Icons.notifications_outlined),
                     ),
@@ -148,7 +148,7 @@ class _AdminShellState extends State<AdminShell> {
                 actions: [
                   TextButton(
                     onPressed: () => store.loadAllFromBackend(),
-                    child: const Text('Retry'),
+                    child: Text(tr('Retry')),
                   ),
                 ],
               );
@@ -232,9 +232,9 @@ class _SidebarContent extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Padmashali Matrimony',
-                      style: TextStyle(
+                    Text(
+                      tr('Padmashali Matrimony'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 17,
@@ -242,7 +242,7 @@ class _SidebarContent extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Admin Portal',
+                      tr('Admin Portal'),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: Colors.white.withValues(alpha: 0.85),
@@ -350,7 +350,7 @@ class NotificationsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(tr('Notifications')),
         actions: [
           AnimatedBuilder(
             animation: store,
@@ -360,7 +360,7 @@ class NotificationsScreen extends StatelessWidget {
               }
               return TextButton(
                 onPressed: () => store.markAllNotificationsReadRemote(),
-                child: const Text('Mark all read'),
+                child: Text(tr('Mark all read')),
               );
             },
           ),
@@ -376,20 +376,20 @@ class NotificationsScreen extends StatelessWidget {
             child: items.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    children: const [
-                      SizedBox(height: 160),
+                    children: [
+                      const SizedBox(height: 160),
                       Center(
                         child: Column(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.notifications_none_rounded,
                               size: 48,
                               color: AppColors.textSecondary,
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'No notifications yet.',
-                              style: TextStyle(color: AppColors.textSecondary),
+                              tr('No notifications yet.'),
+                              style: const TextStyle(color: AppColors.textSecondary),
                             ),
                           ],
                         ),

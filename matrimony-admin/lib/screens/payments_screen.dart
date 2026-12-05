@@ -629,7 +629,7 @@ class PaymentDetailScreen extends StatelessWidget {
                           },
                           icon: const Icon(Icons.picture_as_pdf_outlined,
                               size: 18),
-                          label: const Text('Digital Bill'),
+                          label: Text(tr('Digital Bill')),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -637,7 +637,7 @@ class PaymentDetailScreen extends StatelessWidget {
                         child: OutlinedButton.icon(
                           onPressed: () => _showEditBillDialog(context, pay),
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('Edit Bill'),
+                          label: Text(tr('Edit Bill')),
                         ),
                       ),
                     ],
@@ -661,7 +661,7 @@ class PaymentDetailScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text('Edit Bill • ${pay.receiptNumber}'),
+          title: Text('${tr('Edit Bill')} • ${pay.receiptNumber}'),
           content: SizedBox(
             width: 380,
             child: Column(
@@ -669,16 +669,16 @@ class PaymentDetailScreen extends StatelessWidget {
               children: [
                 DropdownButtonFormField<PaymentStatus>(
                   initialValue: status,
-                  decoration: const InputDecoration(labelText: 'Payment Status'),
-                  items: const [
+                  decoration: InputDecoration(labelText: tr('Payment Status')),
+                  items: [
                     DropdownMenuItem(
-                        value: PaymentStatus.paid, child: Text('Paid')),
+                        value: PaymentStatus.paid, child: Text(tr('Paid'))),
                     DropdownMenuItem(
-                        value: PaymentStatus.unpaid, child: Text('Unpaid')),
+                        value: PaymentStatus.unpaid, child: Text(tr('Unpaid'))),
                     DropdownMenuItem(
-                        value: PaymentStatus.partial, child: Text('Partial')),
+                        value: PaymentStatus.partial, child: Text(tr('Partial'))),
                     DropdownMenuItem(
-                        value: PaymentStatus.refunded, child: Text('Refunded')),
+                        value: PaymentStatus.refunded, child: Text(tr('Refunded'))),
                   ],
                   onChanged: (v) {
                     if (v != null) setLocal(() => status = v);
@@ -688,7 +688,7 @@ class PaymentDetailScreen extends StatelessWidget {
                 TextField(
                   controller: amountCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Amount (₹)'),
+                  decoration: InputDecoration(labelText: tr('Amount (₹)')),
                 ),
                 const SizedBox(height: 12),
                 InkWell(
@@ -704,9 +704,9 @@ class PaymentDetailScreen extends StatelessWidget {
                     }
                   },
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Payment Date',
-                      suffixIcon: Icon(Icons.calendar_today_rounded, size: 18),
+                    decoration: InputDecoration(
+                      labelText: tr('Payment Date'),
+                      suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
                     ),
                     child: Text(formatDate(selectedDate)),
                   ),
@@ -717,7 +717,7 @@ class PaymentDetailScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -731,10 +731,10 @@ class PaymentDetailScreen extends StatelessWidget {
                 );
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Bill updated.')),
+                  SnackBar(content: Text(tr('Bill updated.'))),
                 );
               },
-              child: const Text('Save'),
+              child: Text(tr('Save')),
             ),
           ],
         ),
@@ -781,24 +781,24 @@ class DigitalBillScreen extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.draw_outlined, color: AppColors.warning),
-            SizedBox(width: 8),
-            Text('Digital Signature Required'),
+            const Icon(Icons.draw_outlined, color: AppColors.warning),
+            const SizedBox(width: 8),
+            Text(tr('Digital Signature Required')),
           ],
         ),
-        content: const Text(
-          'Please upload your digital signature image before generating or downloading a digital bill:\n\n'
-          '1. Open Settings from the Admin navigation.\n'
-          '2. Under App Configuration, find Digital Signature.\n'
-          '3. Click Upload and select your signature image.\n'
-          '4. Return here to generate or download the digital bill.',
+        content: Text(
+          tr('Please upload your digital signature image before generating or downloading a digital bill:\n\n'
+              '1. Open Settings from the Admin navigation.\n'
+              '2. Under App Configuration, find Digital Signature.\n'
+              '3. Click Upload and select your signature image.\n'
+              '4. Return here to generate or download the digital bill.'),
         ),
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK, Got It'),
+            child: Text(tr('OK, Got It')),
           ),
         ],
       ),
@@ -1525,18 +1525,22 @@ class DigitalBillScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Payment Change'),
+        title: Text(tr('Confirm Payment Change')),
         content: Text(
-          'Change payment status for ${payment.receiptNumber} (${payment.customerName}) to $label?',
+          trArgs('Change payment status for {receipt} ({name}) to {status}?', {
+            'receipt': payment.receiptNumber,
+            'name': payment.customerName,
+            'status': tr(label),
+          }),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Confirm ($label)'),
+            child: Text('${tr('Confirm')} (${tr(label)})'),
           ),
         ],
       ),
@@ -1546,13 +1550,15 @@ class DigitalBillScreen extends StatelessWidget {
       await DemoStore.instance.updatePaymentStatusRemote(payment.id, nextStatus);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Payment status updated to $label.')),
+          SnackBar(
+              content: Text(trArgs('Payment status updated to {status}.',
+                  {'status': tr(label)}))),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update status: $e')),
+          SnackBar(content: Text('${tr('Failed to update status')}: $e')),
         );
       }
     }
@@ -1619,7 +1625,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AlertDialog(
-      title: const Text('Record Payment / Renewal'),
+      title: Text(tr('Record Payment / Renewal')),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -1629,7 +1635,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _selectedProfileId,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Profile'),
+                decoration: InputDecoration(labelText: tr('Profile')),
                 items: store.profiles
                     .map((p) => DropdownMenuItem(
                           value: p.id,
@@ -1643,18 +1649,18 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               const SizedBox(height: 10),
               TextField(
                 controller: _amountCtrl,
-                decoration: const InputDecoration(labelText: 'Amount (₹)'),
+                decoration: InputDecoration(labelText: tr('Amount (₹)')),
                 keyboardType: TextInputType.number,
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<PaymentMode>(
                 initialValue: _mode,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Payment Mode'),
+                decoration: InputDecoration(labelText: tr('Payment Mode')),
                 items: PaymentMode.values
                     .map((m) => DropdownMenuItem(
                           value: m,
-                          child: Text(paymentModeLabel(m)),
+                          child: Text(tr(paymentModeLabel(m))),
                         ))
                     .toList(),
                 onChanged: (v) {
@@ -1678,10 +1684,10 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                         }
                       },
                       child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Starting Date',
+                        decoration: InputDecoration(
+                          labelText: tr('Starting Date'),
                           suffixIcon:
-                              Icon(Icons.calendar_today_rounded, size: 16),
+                              const Icon(Icons.calendar_today_rounded, size: 16),
                         ),
                         child: Text(formatDate(_startDate)),
                       ),
@@ -1704,10 +1710,10 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                         }
                       },
                       child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Ending Date',
+                        decoration: InputDecoration(
+                          labelText: tr('Ending Date'),
                           suffixIcon:
-                              Icon(Icons.calendar_today_rounded, size: 16),
+                              const Icon(Icons.calendar_today_rounded, size: 16),
                         ),
                         child: Text(formatDate(_endDate)),
                       ),
@@ -1719,14 +1725,14 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               DropdownButtonFormField<PaymentStatus>(
                 initialValue: _status,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Payment Status'),
-                items: const [
+                decoration: InputDecoration(labelText: tr('Payment Status')),
+                items: [
                   DropdownMenuItem(
-                      value: PaymentStatus.paid, child: Text('Paid')),
+                      value: PaymentStatus.paid, child: Text(tr('Paid'))),
                   DropdownMenuItem(
-                      value: PaymentStatus.partial, child: Text('Partial')),
+                      value: PaymentStatus.partial, child: Text(tr('Partial'))),
                   DropdownMenuItem(
-                      value: PaymentStatus.unpaid, child: Text('Unpaid')),
+                      value: PaymentStatus.unpaid, child: Text(tr('Unpaid'))),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _status = v);
@@ -1739,8 +1745,8 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                     Expanded(
                       child: TextField(
                         controller: _partialAmountCtrl,
-                        decoration: const InputDecoration(
-                            labelText: 'Partial Amount (₹)'),
+                        decoration: InputDecoration(
+                            labelText: tr('Partial Amount (₹)')),
                         keyboardType: TextInputType.number,
                       ),
                     ),
@@ -1748,8 +1754,8 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                     Expanded(
                       child: TextField(
                         controller: _pendingAmountCtrl,
-                        decoration: const InputDecoration(
-                            labelText: 'Pending Amount (₹)'),
+                        decoration: InputDecoration(
+                            labelText: tr('Pending Amount (₹)')),
                         keyboardType: TextInputType.number,
                       ),
                     ),
@@ -1759,14 +1765,14 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               const SizedBox(height: 10),
               TextField(
                 controller: _txCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Transaction Reference (Optional)'),
+                decoration: InputDecoration(
+                    labelText: tr('Transaction Reference (Optional)')),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _remarksCtrl,
                 decoration:
-                    const InputDecoration(labelText: 'Admin Remarks (Optional)'),
+                    InputDecoration(labelText: tr('Admin Remarks (Optional)')),
               ),
             ],
           ),
@@ -1775,7 +1781,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         ElevatedButton(
           onPressed: () async {
@@ -1798,18 +1804,22 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
             final confirmed = await showDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
-                title: const Text('Confirm Payment'),
+                title: Text(tr('Confirm Payment')),
                 content: Text(
-                  'Save payment of ₹${amt.toStringAsFixed(0)} (${_status.name.toUpperCase()}) for ${p.fullName}?',
+                  trArgs('Save payment of ₹{amount} ({status}) for {name}?', {
+                    'amount': amt.toStringAsFixed(0),
+                    'status': _status.name.toUpperCase(),
+                    'name': p.fullName,
+                  }),
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                   ElevatedButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Confirm & Save'),
+                    child: Text(tr('Confirm & Save')),
                   ),
                 ],
               ),
@@ -1829,19 +1839,20 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               if (!context.mounted) return;
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content:
-                        Text('Payment saved and digital receipt is ready.')),
+                SnackBar(
+                    content: Text(
+                        tr('Payment saved and digital receipt is ready.'))),
               );
             } catch (e) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to record payment: $e')),
+                  SnackBar(
+                      content: Text('${tr('Failed to record payment')}: $e')),
                 );
               }
             }
           },
-          child: const Text('Save Payment'),
+          child: Text(tr('Save Payment')),
         ),
       ],
     );

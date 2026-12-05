@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/api_client.dart';
+import '../services/app_language.dart';
 import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -432,25 +433,25 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     final rawText = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Extract Biodata Text (Backend OCR)'),
+        title: Text(tr('Extract Biodata Text (Backend OCR)')),
         content: SizedBox(
           width: 440,
           child: TextField(
             controller: textCtrl,
             maxLines: 8,
-            decoration: const InputDecoration(
-              hintText: 'Paste biodata text here (Name, DOB, Height, Education, Occupation, Income, Contact...)',
+            decoration: InputDecoration(
+              hintText: tr('Paste biodata text here (Name, DOB, Height, Education, Occupation, Income, Contact...)'),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, textCtrl.text.trim()),
-            child: const Text('Extract'),
+            child: Text(tr('Extract')),
           ),
         ],
       ),
@@ -926,8 +927,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         Expanded(
                           child: Text(
                             hasPresetGender
-                                ? 'Select Creation Method'
-                                : '2. Select Creation Method',
+                                ? tr('Select Creation Method')
+                                : tr('2. Select Creation Method'),
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -1026,7 +1027,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    tr(title),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -1035,7 +1036,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    subtitle,
+                    tr(subtitle),
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -2830,15 +2831,16 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       DropdownButtonFormField<PaymentStatus>(
                         initialValue: _paymentStatus,
                         isExpanded: true,
-                        items: const [
+                        items: [
                           DropdownMenuItem(
-                              value: PaymentStatus.paid, child: Text('Paid')),
+                              value: PaymentStatus.paid,
+                              child: Text(tr('Paid'))),
                           DropdownMenuItem(
                               value: PaymentStatus.partial,
-                              child: Text('Partial')),
+                              child: Text(tr('Partial'))),
                           DropdownMenuItem(
                               value: PaymentStatus.unpaid,
-                              child: Text('Unpaid')),
+                              child: Text(tr('Unpaid'))),
                         ],
                         onChanged: (v) {
                           if (v != null) setState(() => _paymentStatus = v);
@@ -2970,7 +2972,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   }) {
     return Text.rich(
       TextSpan(
-        text: text,
+        text: tr(text),
         style: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
@@ -2984,7 +2986,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             ),
           if (optionalLabel != null)
             TextSpan(
-              text: optionalLabel,
+              text: tr(optionalLabel),
               style: TextStyle(
                 fontWeight: FontWeight.w400,
                 color: AppColors.textSecondary.withValues(alpha: 0.8),
@@ -3066,7 +3068,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         onCopy: () {
                           Clipboard.setData(ClipboardData(text: p.username));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Username copied.')),
+                            SnackBar(content: Text(tr('Username copied.'))),
                           );
                         },
                       ),
@@ -3078,8 +3080,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         onCopy: () {
                           Clipboard.setData(ClipboardData(text: _tempPassword));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Temporary password copied.')),
+                            SnackBar(
+                                content: Text(tr('Temporary password copied.'))),
                           );
                         },
                       ),
@@ -3155,8 +3157,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         Clipboard.setData(const ClipboardData(
                             text: 'https://padmashalimatrimony.in/app'));
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('App download link copied.')),
+                          SnackBar(
+                              content: Text(tr('App download link copied.'))),
                         );
                       },
                       child: const Text(
@@ -3382,12 +3384,12 @@ class _ChoiceTile extends StatelessWidget {
             Icon(icon, size: 32, color: color),
             const SizedBox(height: 8),
             Text(
-              title,
+              tr(title),
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 2),
             Text(
-              subtitle,
+              tr(subtitle),
               textAlign: TextAlign.center,
               style:
                   const TextStyle(fontSize: 12, color: AppColors.textSecondary),

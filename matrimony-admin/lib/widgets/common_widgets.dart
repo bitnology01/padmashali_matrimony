@@ -320,7 +320,7 @@ class SectionCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    tr(title),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -529,7 +529,7 @@ class ProfileShowcaseCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${profile.age} yrs • $_shortCity',
+                        '${profile.age} ${tr('yrs')} • $_shortCity',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -582,8 +582,8 @@ class PaginationBar extends StatelessWidget {
           Expanded(
             child: Text(
               totalItems == 0
-                  ? '0 results'
-                  : '$startItem–$endItem of $totalItems',
+                  ? tr('0 results')
+                  : '$startItem–$endItem ${tr('of')} $totalItems',
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 13,
@@ -717,7 +717,7 @@ class NumberedFormCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                title,
+                tr(title),
                 style: const TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.w700,
@@ -755,7 +755,7 @@ class LabeledField extends StatelessWidget {
       children: [
         RichText(
           text: TextSpan(
-            text: label,
+            text: tr(label),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -769,7 +769,7 @@ class LabeledField extends StatelessWidget {
                 ),
               if (optionalText != null)
                 TextSpan(
-                  text: ' $optionalText',
+                  text: ' ${tr(optionalText!)}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w400,
                     color: AppColors.textSecondary,
@@ -829,7 +829,7 @@ class SkySegmentedToggle<T> extends StatelessWidget {
                       : null,
                 ),
                 child: Text(
-                  opt.label,
+                  tr(opt.label),
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -879,7 +879,7 @@ class SkyChoiceChips extends StatelessWidget {
               ),
             ),
             child: Text(
-              opt,
+              tr(opt),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -1022,7 +1022,11 @@ class _SkyYearMonthDayDialogState extends State<_SkyYearMonthDayDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final stepTitles = ['Select Year', 'Select Month', 'Select Date'];
+    final stepTitles = [
+      tr('Select Year'),
+      tr('Select Month'),
+      tr('Select Date'),
+    ];
     return Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -1105,13 +1109,13 @@ class _SkyYearMonthDayDialogState extends State<_SkyYearMonthDayDialog> {
                     TextButton.icon(
                       onPressed: () => setState(() => _step--),
                       icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                      label: const Text('Back'),
+                      label: Text(tr('Back')),
                     )
                   else
                     const SizedBox.shrink(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                 ],
               ),
@@ -1434,7 +1438,7 @@ class SkyPillActionsRow extends StatelessWidget {
                 ),
                 onPressed: onBack,
                 child: Text(
-                  backLabel,
+                  tr(backLabel),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -1462,7 +1466,7 @@ class SkyPillActionsRow extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      nextLabel,
+                      tr(nextLabel),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15.5,

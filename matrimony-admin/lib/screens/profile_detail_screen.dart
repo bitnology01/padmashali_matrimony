@@ -47,12 +47,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         _pendingKundli = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Changes saved successfully.')),
+        SnackBar(content: Text(tr('Changes saved successfully.'))),
       );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save changes: $e')),
+          SnackBar(content: Text('${tr('Failed to save changes')}: $e')),
         );
       }
     } finally {
@@ -69,10 +69,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         final profile = store.getProfileById(widget.profileId);
         if (profile == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Profile Not Found')),
-            body: const Center(
-                child: Text(
-                    'We couldn\'t find this profile. It may have been removed.')),
+            appBar: AppBar(title: Text(tr('Profile Not Found'))),
+            body: Center(
+                child: Text(tr(
+                    'We couldn\'t find this profile. It may have been removed.'))),
           );
         }
 
@@ -99,7 +99,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                '${_pendingPhotos.length} photo(s)${_pendingKundli != null ? ' + 1 kundli' : ''} ready to save',
+                                '${_pendingPhotos.length} ${tr('photo(s)')}${_pendingKundli != null ? ' + 1 ${tr('kundli')}' : ''} ${tr('ready to save')}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
@@ -113,7 +113,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                         _pendingPhotos.clear();
                                         _pendingKundli = null;
                                       }),
-                              child: const Text('Discard'),
+                              child: Text(tr('Discard')),
                             ),
                             const SizedBox(width: 8),
                             ElevatedButton.icon(
@@ -130,8 +130,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                       ),
                                     )
                                   : const Icon(Icons.save_rounded, size: 18),
-                              label: Text(
-                                  _savingMedia ? 'Saving...' : 'Save Changes'),
+                              label: Text(_savingMedia
+                                  ? tr('Saving...')
+                                  : tr('Save Changes')),
                             ),
                           ],
                         ),
@@ -482,8 +483,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                                       },
                                                 child: Text(
                                                   ph.isPrimary
-                                                      ? 'Primary'
-                                                      : 'Set Primary',
+                                                      ? tr('Primary')
+                                                      : tr('Set Primary'),
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -503,9 +504,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                                 if (profile.photos.length <= 1) {
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
-                                                    const SnackBar(
-                                                      content: Text(
-                                                          'At least one primary photo is compulsory and cannot be deleted.'),
+                                                    SnackBar(
+                                                      content: Text(tr(
+                                                          'At least one primary photo is compulsory and cannot be deleted.')),
                                                     ),
                                                   );
                                                   return;
@@ -514,10 +515,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                                     await showDialog<bool>(
                                                   context: context,
                                                   builder: (ctx) => AlertDialog(
-                                                    title: const Text(
-                                                        'Delete Photo?'),
-                                                    content: const Text(
-                                                        'Are you sure you want to delete this photo?'),
+                                                    title: Text(
+                                                        tr('Delete Photo?')),
+                                                    content: Text(tr(
+                                                        'Are you sure you want to delete this photo?')),
                                                     actions: [
                                                       TextButton(
                                                         onPressed: () =>
@@ -1025,7 +1026,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         ),
                       ),
                       child: Text(
-                        profile.isLoggedIn ? 'Logged In' : 'Logged Out',
+                        profile.isLoggedIn ? tr('Logged In') : tr('Logged Out'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1058,11 +1059,11 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                   );
                                 },
                                 icon: const Icon(Icons.edit_outlined, size: 17),
-                                label: const Text(
-                                  'Edit Account',
+                                label: Text(
+                                  tr('Edit Account'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12.5),
+                                  style: const TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
@@ -1083,11 +1084,11 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                     : null,
                                 icon: const Icon(Icons.lock_reset_rounded,
                                     size: 17),
-                                label: const Text(
-                                  'Reset Password',
+                                label: Text(
+                                  tr('Reset Password'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12.5),
+                                  style: const TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
@@ -1113,16 +1114,18 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                             await showDialog<bool>(
                                           context: context,
                                           builder: (ctx) => AlertDialog(
-                                            title: const Text(
-                                                'Force Logout Account?'),
+                                            title: Text(
+                                                tr('Force Logout Account?')),
                                             content: Text(
-                                              'Are you sure you want to log out ${profile.fullName} from their active session?',
+                                              trArgs(
+                                                  'Are you sure you want to log out {name} from their active session?',
+                                                  {'name': profile.fullName}),
                                             ),
                                             actions: [
                                               TextButton(
                                                 onPressed: () =>
                                                     Navigator.pop(ctx, false),
-                                                child: const Text('Cancel'),
+                                                child: Text(tr('Cancel')),
                                               ),
                                               ElevatedButton(
                                                 style: ElevatedButton.styleFrom(
@@ -1132,7 +1135,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                                 ),
                                                 onPressed: () =>
                                                     Navigator.pop(ctx, true),
-                                                child: const Text('Logout'),
+                                                child: Text(tr('Logout')),
                                               ),
                                             ],
                                           ),
@@ -1148,8 +1151,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                               SnackBar(
-                                                content: Text(
-                                                    '${profile.fullName} logged out.'),
+                                                content: Text(trArgs(
+                                                    '{name} logged out.',
+                                                    {'name': profile.fullName})),
                                               ),
                                             );
                                           }
@@ -1158,8 +1162,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                               SnackBar(
-                                                content:
-                                                    Text('Logout failed: $e'),
+                                                content: Text(
+                                                    '${tr('Logout failed')}: $e'),
                                               ),
                                             );
                                           }
@@ -1168,11 +1172,11 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                     : null,
                                 icon:
                                     const Icon(Icons.logout_rounded, size: 17),
-                                label: const Text(
-                                  'Logout Account',
+                                label: Text(
+                                  tr('Logout Account'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12.5),
+                                  style: const TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
@@ -1193,11 +1197,11 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                     _deleteAccount(context, store, profile),
                                 icon: const Icon(Icons.delete_outline_rounded,
                                     size: 17),
-                                label: const Text(
-                                  'Delete Account',
+                                label: Text(
+                                  tr('Delete Account'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12.5),
+                                  style: const TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ),
@@ -1896,7 +1900,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: TextField(
         controller: ctrl,
         maxLines: maxLines,
-        decoration: skyInputDecoration(hint ?? 'Enter $label'),
+        decoration: skyInputDecoration(
+            hint != null ? tr(hint) : '${tr('Enter')} ${tr(label)}'),
       ),
     );
   }
@@ -1906,7 +1911,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Edit ${widget.profile.fullName}'),
+        title: Text('${tr('Edit')} ${widget.profile.fullName}'),
       ),
       body: Center(
         child: ConstrainedBox(

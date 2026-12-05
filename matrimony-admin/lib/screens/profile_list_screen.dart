@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'profile_detail_screen.dart';
@@ -64,8 +65,9 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
                   _page = 0;
                 }),
                 decoration: InputDecoration(
-                  hintText:
-                      'Search ${isBride ? "Brides" : "Grooms"} by name or mobile...',
+                  hintText: tr(isBride
+                      ? 'Search Brides by name or mobile...'
+                      : 'Search Grooms by name or mobile...'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
@@ -84,10 +86,10 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
             ),
             Expanded(
               child: pageItems.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'No profiles match your search.',
-                        style: TextStyle(color: AppColors.textSecondary),
+                        tr('No profiles match your search.'),
+                        style: const TextStyle(color: AppColors.textSecondary),
                       ),
                     )
                   : GridView.builder(
