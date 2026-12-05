@@ -1025,34 +1025,47 @@ class SettingsScreen extends StatelessWidget {
     required String subtitle,
     required Widget trailing,
   }) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final info = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        );
+        if (constraints.maxWidth < 340) {
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
+              info,
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: trailing),
             ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        trailing,
-      ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: info),
+            const SizedBox(width: 10),
+            trailing,
+          ],
+        );
+      },
     );
   }
 

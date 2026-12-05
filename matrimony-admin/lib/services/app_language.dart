@@ -485,5 +485,45 @@ class AppLanguage extends ChangeNotifier {
     'Username copied.': 'युजरनेम कॉपी केले.',
     'Temporary password copied.': 'तात्पुरता पासवर्ड कॉपी केला.',
     'App download link copied.': 'अॅप डाउनलोड लिंक कॉपी केली.',
+    'Biodata OCR Scanner': 'बायोडाटा OCR स्कॅनर',
+    'Upload or capture biodata image to auto-fill details':
+        'माहिती आपोआप भरण्यासाठी बायोडाटा प्रतिमा अपलोड करा किंवा कॅप्चर करा',
+    'Extracting biodata details from the photo...':
+        'फोटोमधून बायोडाटा माहिती काढली जात आहे...',
+    'Upload a biodata image from gallery or capture by camera':
+        'गॅलरीमधून बायोडाटा प्रतिमा अपलोड करा किंवा कॅमेऱ्याने फोटो काढा',
+    'Upload from Gallery': 'गॅलरीमधून अपलोड करा',
+    'Capture by Camera': 'कॅमेऱ्याने फोटो काढा',
+    'Current OCR service is not available. Please try manual entry or try again after some time.':
+        'सध्या OCR सेवा उपलब्ध नाही. कृपया मॅन्युअल नोंदणी करा किंवा थोड्या वेळाने पुन्हा प्रयत्न करा.',
+    'We couldn\'t read the biodata clearly. Please take a sharper photo in good light, or enter the details manually.':
+        'बायोडाटा स्पष्ट वाचता आला नाही. कृपया चांगल्या प्रकाशात स्पष्ट फोटो घ्या किंवा माहिती मॅन्युअली भरा.',
+    'Mapped Preview (Admin confirmation required before saving)':
+        'तयार पूर्वावलोकन (जतन करण्यापूर्वी अॅडमिनची पुष्टी आवश्यक आहे)',
+    'Profile Photos': 'प्रोफाइल फोटो',
+    'Biodata image is compulsory. You can also upload up to 2 personal photos.':
+        'बायोडाटा प्रतिमा अनिवार्य आहे. तुम्ही २ वैयक्तिक फोटो देखील अपलोड करू शकता.',
+    'Biodata': 'बायोडाटा',
+    'Personal Image': 'वैयक्तिक फोटो',
+    'Upload Biodata image (Compulsory)': 'बायोडाटा प्रतिमा अपलोड करा (अनिवार्य)',
+    'Tap a photo to set as primary': 'मुख्य करण्यासाठी फोटोवर टॅप करा',
+    'Slot 1 is for Biodata, Slots 2 & 3 for personal photos.':
+        'स्लॉट १ बायोडाटासाठी, स्लॉट २ आणि ३ वैयक्तिक फोटोंसाठी आहेत.',
+    'slot(s) remaining': 'स्लॉट शिल्लक',
+    'Upload Biodata Image': 'बायोडाटा प्रतिमा अपलोड करा',
+    'Pick Photo': 'फोटो निवडा',
+    'Please upload the Biodata image (compulsory) before continuing.':
+        'पुढे जाण्यापूर्वी कृपया बायोडाटा प्रतिमा (अनिवार्य) अपलोड करा.',
+    'Biodata image and 1st personal photo (profile image) are compulsory. You can also add 1 more personal photo.':
+        'बायोडाटा प्रतिमा आणि १ला वैयक्तिक फोटो (प्रोफाइल फोटो) अनिवार्य आहेत. तुम्ही आणखी १ वैयक्तिक फोटो जोडू शकता.',
+    'Upload 1st Personal Image (Compulsory)':
+        '१ला वैयक्तिक फोटो अपलोड करा (अनिवार्य)',
+    '1st Personal Image is set as profile photo':
+        '१ला वैयक्तिक फोटो प्रोफाइल फोटो म्हणून सेट केला आहे',
+    'Slot 1: Biodata, Slot 2: Main Profile Photo, Slot 3: Optional Photo.':
+        'स्लॉट १: बायोडाटा, स्लॉट २: मुख्य प्रोफाइल फोटो, स्लॉट ३: ऐच्छिक फोटो.',
+    'Upload Profile Photo': 'प्रोफाइल फोटो अपलोड करा',
+    'Please upload the 1st personal photo (compulsory profile image) before continuing.':
+        'पुढे जाण्यापूर्वी कृपया १ला वैयक्तिक फोटो (अनिवार्य प्रोफाइल फोटो) अपलोड करा.',
   };
 }

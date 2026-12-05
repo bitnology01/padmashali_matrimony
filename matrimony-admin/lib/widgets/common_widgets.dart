@@ -598,37 +598,45 @@ class PaginationBar extends StatelessWidget {
             onTap: () => onPageChanged(currentPage - 1),
           ),
           const SizedBox(width: 6),
-          ...List.generate(totalPages, (index) {
-            final isActive = index == currentPage;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: isActive ? null : () => onPageChanged(index),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isActive ? AppColors.primary : AppColors.background,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isActive ? AppColors.primary : AppColors.border,
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(totalPages, (index) {
+                  final isActive = index == currentPage;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: isActive ? null : () => onPageChanged(index),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isActive ? AppColors.primary : AppColors.background,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isActive ? AppColors.primary : AppColors.border,
+                          ),
+                        ),
+                        child: Text(
+                          '${index + 1}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: isActive ? Colors.white : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    '${index + 1}',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: isActive ? Colors.white : AppColors.textPrimary,
-                    ),
-                  ),
-                ),
+                  );
+                }),
               ),
-            );
-          }),
+            ),
+          ),
           const SizedBox(width: 6),
           _navArrow(
             icon: Icons.chevron_right_rounded,

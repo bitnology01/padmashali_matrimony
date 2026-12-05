@@ -317,7 +317,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   _CredentialsCard(
-                    username: profile.username,
+                    username: profile.contactNumber.isNotEmpty
+                        ? profile.contactNumber
+                        : profile.username,
                     password: profile.currentPassword,
                   ),
                   const SizedBox(height: 12),
@@ -630,7 +632,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   _DetailCategoryCard(
                     title: '1. BASIC',
                     child: _buildKvRows([
-                      ('Username', profile.username),
                       ('Name', profile.fullName),
                       (
                         'Gender',

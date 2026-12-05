@@ -96,8 +96,8 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
                       padding: const EdgeInsets.all(16),
                       itemCount: pageItems.length,
                       gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 260,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
                         mainAxisExtent: 252,

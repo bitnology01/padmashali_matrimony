@@ -9,7 +9,6 @@ import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/api_client.dart';
 import '../services/app_language.dart';
-import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -41,7 +40,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   // OCR state
   bool _ocrScanning = false;
   bool _ocrFailed = false;
-  String _ocrLanguage = 'English';
   String _ocrExtractedPreview = '';
 
   // 1. BASIC
@@ -217,9 +215,16 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _otherDetails = TextEditingController();
   final _adminRemarks = TextEditingController();
 
-  // Photos (max 3)
-  final List<ProfilePhoto> _photos = [];
-  final List<({Uint8List bytes, String filename})> _photoFiles = [];
+  // Photos: Slot 0 = Biodata (compulsory), Slots 1..2 = Personal Images
+  final List<ProfilePhoto?> _slotPhotos = [null, null, null];
+  final List<({Uint8List bytes, String filename})?> _slotFiles = [
+    null,
+    null,
+    null,
+  ];
+  List<ProfilePhoto> get _photos => _slotPhotos.whereType<ProfilePhoto>().toList();
+  List<({Uint8List bytes, String filename})> get _photoFiles =>
+      _slotFiles.whereType<({Uint8List bytes, String filename})>().toList();
   final _scrollController = ScrollController();
   bool _submitting = false;
 
@@ -419,101 +424,37 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         _ocrExtractedPreview = '';
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Current OCR service is not available. Please try manual entry or try again after some time.',
+            tr('Current OCR service is not available. Please try manual entry or try again after some time.'),
           ),
         ),
       );
     }
   }
 
-  Future<void> _extractFromTextDialog() async {
-    final textCtrl = TextEditingController();
-    final rawText = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Extract Biodata Text (Backend OCR)')),
-        content: SizedBox(
-          width: 440,
-          child: TextField(
-            controller: textCtrl,
-            maxLines: 8,
-            decoration: InputDecoration(
-              hintText: tr('Paste biodata text here (Name, DOB, Height, Education, Occupation, Income, Contact...)'),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('Cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, textCtrl.text.trim()),
-            child: Text(tr('Extract')),
-          ),
-        ],
-      ),
+  Future<void> _pickPhotoForSlot(int slotIndex) async {
+    final file = await FilePicker.pickFile(
+      type: FileType.image,
     );
-    if (rawText == null || rawText.length < 5) return;
+    if (file == null) return;
+    final bytes = await file.xFile.readAsBytes();
+    if (!mounted) return;
+    final hasPersonalPrimary =
+        (_slotPhotos[1]?.isPrimary ?? false) || (_slotPhotos[2]?.isPrimary ?? false);
     setState(() {
-      _ocrScanning = true;
-      _ocrFailed = false;
-    });
-    try {
-      final res = await DemoStore.instance.extractOcrRemote(rawText);
-      final f = res.fields;
-      if (f['full_name'] != null) _fullName.text = f['full_name'].toString();
-      if (f['date_of_birth'] != null) {
-        _dob = BackendMapper.parseDate(f['date_of_birth'], fallback: _dob);
-      }
-      if (f['height_cm'] != null) {
-        _height.text = BackendMapper.formatHeightFromCm(
-            int.tryParse(f['height_cm'].toString()));
-      }
-      if (f['education'] != null) {
-        _qualification.text = f['education'].toString();
-      }
-      if (f['occupation'] != null) {
-        _occupation.text = f['occupation'].toString();
-      }
-      if (f['income'] != null) {
-        _annualIncome.text = BackendMapper.formatIncome(f['income']);
-      }
-      if (f['contact_number'] != null) {
-        _contactNumber.text = f['contact_number'].toString();
-      }
-      if (f['current_location'] != null) {
-        _currentLocation.text = f['current_location'].toString();
-      }
-      if (f['native_place'] != null) {
-        _nativePlace.text = f['native_place'].toString();
-      }
-      if (!mounted) return;
-      setState(() {
-        _ocrScanning = false;
-        _ocrFailed = false;
-        _ocrExtractedPreview = f.entries
-            .map((e) => '${e.key}: ${e.value}')
-            .join('\n');
-      });
-      if (res.warnings.isNotEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('OCR warnings: ${res.warnings.join(", ")}')),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _ocrScanning = false;
-        _ocrFailed = true;
-        _ocrExtractedPreview = '';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('OCR extract failed: $e')),
+      _slotFiles[slotIndex] = (bytes: bytes, filename: file.name);
+      _slotPhotos[slotIndex] = ProfilePhoto(
+        id: 'NEW-${slotIndex + 1}',
+        label: slotIndex == 0 ? 'Biodata' : 'Personal Image',
+        // Biodata (slot 0) is never the main profile photo; slot 1 is primary by default.
+        isPrimary: slotIndex == 0
+            ? false
+            : (slotIndex == 1
+                ? !hasPersonalPrimary || (_slotPhotos[1]?.isPrimary ?? false)
+                : (_slotPhotos[2]?.isPrimary ?? false)),
       );
-    }
+    });
   }
 
   Future<void> _completeAccountCreation() async {
@@ -1097,52 +1038,27 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Biodata OCR Scanner',
-                                style: TextStyle(
+                                tr('Biodata OCR Scanner'),
+                                style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
                                 ),
                               ),
-                              SizedBox(height: 2),
+                              const SizedBox(height: 2),
                               Text(
-                                'On-Device + Field Mapping',
-                                style: TextStyle(
+                                tr('Upload or capture biodata image to auto-fill details'),
+                                style: const TextStyle(
                                   fontSize: 13,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _ocrLanguage,
-                              isDense: true,
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'English', child: Text('English')),
-                                DropdownMenuItem(
-                                    value: 'Marathi',
-                                    child: Text('Marathi (Beta)')),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) setState(() => _ocrLanguage = v);
-                              },
-                            ),
                           ),
                         ),
                       ],
@@ -1183,8 +1099,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           const SizedBox(height: 16),
                           Text(
                             _ocrScanning
-                                ? 'Reading biodata details from the photo...'
-                                : 'Capture a biodata photo or pick\nfrom gallery',
+                                ? tr('Extracting biodata details from the photo...')
+                                : tr('Upload a biodata image from gallery or capture by camera'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 14,
@@ -1193,13 +1109,26 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                               color: AppColors.textSecondary,
                             ),
                           ),
+                          if (_ocrScanning) ...[
+                            const SizedBox(height: 16),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                minHeight: 6,
+                                backgroundColor: AppColors.primaryContainer,
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           ElevatedButton.icon(
                             onPressed:
-                                _ocrScanning ? null : _extractFromTextDialog,
-                            icon: const Icon(Icons.text_snippet_outlined,
+                                _ocrScanning ? null : _scanBiodataWithOcr,
+                            icon: const Icon(Icons.photo_library_outlined,
                                 size: 18),
-                            label: const Text('Paste Biodata Text (Backend OCR)'),
+                            label: Text(tr('Upload from Gallery')),
                           ),
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
@@ -1208,9 +1137,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             ),
                             onPressed:
                                 _ocrScanning ? null : _scanBiodataWithOcr,
-                            icon: const Icon(Icons.document_scanner_outlined,
+                            icon: const Icon(Icons.camera_alt_outlined,
                                 size: 18),
-                            label: const Text('Scan Biodata Card (OCR)'),
+                            label: Text(tr('Capture by Camera')),
                           ),
                         ],
                       ),
@@ -1223,15 +1152,15 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           color: AppColors.dangerBg,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.error_outline_rounded,
+                            const Icon(Icons.error_outline_rounded,
                                 color: AppColors.danger),
-                            SizedBox(width: 10),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'We couldn\'t read the biodata clearly. Please take a sharper photo in good light, or enter the details manually.',
-                                style: TextStyle(color: AppColors.danger),
+                                tr('We couldn\'t read the biodata clearly. Please take a sharper photo in good light, or enter the details manually.'),
+                                style: const TextStyle(color: AppColors.danger),
                               ),
                             ),
                           ],
@@ -1240,9 +1169,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     ],
                     if (_ocrExtractedPreview.isNotEmpty) ...[
                       const SizedBox(height: 14),
-                      const Text(
-                        'Mapped Preview (Admin confirmation required before saving)',
-                        style: TextStyle(
+                      Text(
+                        tr('Mapped Preview (Admin confirmation required before saving)'),
+                        style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             color: AppColors.success,
                             fontSize: 13),
@@ -2395,10 +2324,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Profile Photos',
-                            style: TextStyle(
+                            tr('Profile Photos'),
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -2425,9 +2354,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Each profile can hold at most 3 photos total (Admin + User combined). Mark one photo as primary.',
-                      style: TextStyle(
+                    Text(
+                      tr('Biodata image and 1st personal photo (profile image) are compulsory. You can also add 1 more personal photo.'),
+                      style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 13,
                         height: 1.35,
@@ -2448,125 +2377,195 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(
-                            children: List.generate(maxPhotos, (i) {
-                              final hasPhoto = i < _photos.length;
-                              final photo = hasPhoto ? _photos[i] : null;
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: List.generate(3, (i) {
+                              final photo = _slotPhotos[i];
+                              final fileData = _slotFiles[i];
+                              final hasPhoto = photo != null;
+                              final isBiodata = i == 0;
+                              final isCompulsory = i == 0 || i == 1;
                               return Expanded(
                                 child: Padding(
-                                  padding: EdgeInsets.only(
-                                      right: i < maxPhotos - 1 ? 10 : 0),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(14),
-                                    onTap: !hasPhoto
-                                        ? null
-                                        : () {
-                                            setState(() {
-                                              for (int j = 0;
-                                                  j < _photos.length;
-                                                  j++) {
-                                                _photos[j] = _photos[j]
-                                                    .copyWith(isPrimary: j == i);
-                                              }
-                                            });
-                                          },
-                                    child: Container(
-                                      height: 88,
-                                      decoration: BoxDecoration(
-                                        color: hasPhoto
-                                            ? AppColors.primaryContainer
-                                            : Colors.white,
+                                  padding: EdgeInsets.only(right: i < 2 ? 10 : 0),
+                                  child: Column(
+                                    children: [
+                                      InkWell(
                                         borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: photo?.isPrimary == true
-                                              ? AppColors.primary
-                                              : AppColors.border,
-                                          width: photo?.isPrimary == true
-                                              ? 1.8
-                                              : 1,
-                                        ),
-                                      ),
-                                      child: hasPhoto
-                                          ? Stack(
-                                              children: [
-                                                Center(
-                                                  child: Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      const Icon(
-                                                        Icons.person_rounded,
-                                                        size: 34,
-                                                        color:
-                                                            AppColors.primary,
-                                                      ),
-                                                      Text(
-                                                        photo!.isPrimary
-                                                            ? 'Primary'
-                                                            : photo.label,
-                                                        style: TextStyle(
-                                                          fontSize: 10.5,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          color: photo.isPrimary
-                                                              ? AppColors
-                                                                  .primary
-                                                              : AppColors
-                                                                  .textSecondary,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                Positioned(
-                                                  top: 4,
-                                                  right: 4,
-                                                  child: InkWell(
-                                                    onTap: () {
-                                                      setState(() {
-                                                        _photos.removeAt(i);
-                                                        if (i < _photoFiles.length) {
-                                                          _photoFiles.removeAt(i);
-                                                        }
-                                                        if (_photos
-                                                                .isNotEmpty &&
-                                                            !_photos.any((p) =>
-                                                                p.isPrimary)) {
-                                                          _photos[0] =
-                                                              _photos[0]
+                                        onTap: !hasPhoto
+                                            ? () => _pickPhotoForSlot(i)
+                                            : isBiodata
+                                                ? null
+                                                : () {
+                                                    setState(() {
+                                                      for (int j = 1; j < 3; j++) {
+                                                        if (_slotPhotos[j] != null) {
+                                                          _slotPhotos[j] =
+                                                              _slotPhotos[j]!
                                                                   .copyWith(
                                                                       isPrimary:
-                                                                          true);
+                                                                          j == i);
                                                         }
-                                                      });
-                                                    },
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                              2),
-                                                      decoration:
-                                                          const BoxDecoration(
-                                                        color: Colors.white,
-                                                        shape: BoxShape.circle,
+                                                      }
+                                                    });
+                                                  },
+                                        child: Container(
+                                          height: 88,
+                                          decoration: BoxDecoration(
+                                            color: hasPhoto
+                                                ? AppColors.primaryContainer
+                                                : Colors.white,
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            border: Border.all(
+                                              color: photo?.isPrimary == true
+                                                  ? AppColors.primary
+                                                  : isCompulsory && !hasPhoto
+                                                      ? AppColors.primary
+                                                          .withValues(
+                                                              alpha: 0.5)
+                                                      : AppColors.border,
+                                              width: photo?.isPrimary == true
+                                                  ? 1.8
+                                                  : 1,
+                                            ),
+                                          ),
+                                          child: hasPhoto
+                                              ? Stack(
+                                                  fit: StackFit.expand,
+                                                  children: [
+                                                    if (fileData != null)
+                                                      ClipRRect(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(13),
+                                                        child: Image.memory(
+                                                          fileData.bytes,
+                                                          fit: BoxFit.cover,
+                                                        ),
                                                       ),
-                                                      child: const Icon(
-                                                        Icons.close_rounded,
-                                                        size: 14,
-                                                        color: AppColors.danger,
+                                                    if (photo.isPrimary)
+                                                      Positioned(
+                                                        left: 4,
+                                                        bottom: 4,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 6,
+                                                                  vertical: 2),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: AppColors
+                                                                .primary,
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        6),
+                                                          ),
+                                                          child: Text(
+                                                            tr('Primary'),
+                                                            style:
+                                                                const TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 9.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    Positioned(
+                                                      top: 4,
+                                                      right: 4,
+                                                      child: InkWell(
+                                                        onTap: () {
+                                                          setState(() {
+                                                            _slotPhotos[i] =
+                                                                null;
+                                                            _slotFiles[i] =
+                                                                null;
+                                                            final hasPersonalPrimary =
+                                                                (_slotPhotos[1]?.isPrimary ?? false) ||
+                                                                    (_slotPhotos[2]?.isPrimary ?? false);
+                                                            if (!hasPersonalPrimary) {
+                                                              if (_slotPhotos[1] != null) {
+                                                                _slotPhotos[1] = _slotPhotos[1]!.copyWith(isPrimary: true);
+                                                              } else if (_slotPhotos[2] != null) {
+                                                                _slotPhotos[2] = _slotPhotos[2]!.copyWith(isPrimary: true);
+                                                              }
+                                                            }
+                                                          });
+                                                        },
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(2),
+                                                          decoration:
+                                                              const BoxDecoration(
+                                                            color: Colors.white,
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
+                                                          child: const Icon(
+                                                            Icons.close_rounded,
+                                                            size: 14,
+                                                            color: AppColors
+                                                                .danger,
+                                                          ),
+                                                        ),
                                                       ),
                                                     ),
+                                                  ],
+                                                )
+                                              : Center(
+                                                  child: Icon(
+                                                    isBiodata
+                                                        ? Icons
+                                                            .description_outlined
+                                                        : Icons
+                                                            .add_a_photo_outlined,
+                                                    size: 26,
+                                                    color: isCompulsory
+                                                        ? AppColors.primary
+                                                        : AppColors
+                                                            .textSecondary,
                                                   ),
                                                 ),
-                                              ],
-                                            )
-                                          : (i == 0
-                                              ? const Icon(
-                                                  Icons.photo_outlined,
-                                                  size: 28,
-                                                  color:
-                                                      AppColors.textSecondary,
-                                                )
-                                              : const SizedBox.shrink()),
-                                    ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text.rich(
+                                        TextSpan(
+                                          text: isBiodata
+                                              ? tr('Biodata')
+                                              : tr('Personal Image'),
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: isCompulsory
+                                                ? FontWeight.w700
+                                                : FontWeight.w600,
+                                            color: isCompulsory
+                                                ? AppColors.textPrimary
+                                                : AppColors.textSecondary,
+                                          ),
+                                          children: [
+                                            if (isCompulsory)
+                                              const TextSpan(
+                                                text: ' *',
+                                                style: TextStyle(
+                                                  color: AppColors.danger,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );
@@ -2574,9 +2573,11 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            _photos.isEmpty
-                                ? 'No photos added yet'
-                                : 'Tap a photo to set as primary',
+                            _slotPhotos[0] == null
+                                ? tr('Upload Biodata image (Compulsory)')
+                                : _slotPhotos[1] == null
+                                    ? tr('Upload 1st Personal Image (Compulsory)')
+                                    : tr('1st Personal Image is set as profile photo'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 15,
@@ -2587,8 +2588,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           const SizedBox(height: 4),
                           Text(
                             _photos.isEmpty
-                                ? 'You can add up to $maxPhotos photos.'
-                                : '${maxPhotos - _photos.length} slot(s) remaining',
+                                ? tr('Slot 1: Biodata, Slot 2: Main Profile Photo, Slot 3: Optional Photo.')
+                                : '${3 - _photos.length} ${tr('slot(s) remaining')}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 13,
@@ -2605,35 +2606,25 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                 shape: const StadiumBorder(),
                                 elevation: 0,
                               ),
-                              onPressed: _photos.length >= maxPhotos
+                              onPressed: _photos.length >= 3
                                   ? null
                                   : () async {
-                                      final file = await FilePicker.pickFile(
-                                        type: FileType.image,
-                                      );
-                                      if (file == null) return;
-                                      final bytes =
-                                          await file.xFile.readAsBytes();
-                                      setState(() {
-                                        final idx = _photos.length + 1;
-                                        _photoFiles.add((
-                                          bytes: bytes,
-                                          filename: file.name,
-                                        ));
-                                        _photos.add(
-                                          ProfilePhoto(
-                                            id: 'NEW-$idx',
-                                            label: file.name,
-                                            isPrimary: _photos.isEmpty,
-                                          ),
-                                        );
-                                      });
+                                      final nextSlot = _slotPhotos
+                                          .indexWhere((p) => p == null);
+                                      if (nextSlot != -1) {
+                                        await _pickPhotoForSlot(nextSlot);
+                                      }
                                     },
                               icon: const Icon(Icons.add_a_photo_outlined,
                                   size: 18),
-                              label: const Text(
-                                'Pick Photo',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                              label: Text(
+                                _slotPhotos[0] == null
+                                    ? tr('Upload Biodata Image')
+                                    : _slotPhotos[1] == null
+                                        ? tr('Upload Profile Photo')
+                                        : tr('Pick Photo'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700),
                               ),
                             ),
                           ),
@@ -2651,6 +2642,26 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 _scrollToTop();
               },
               onNext: () {
+                if (_slotPhotos[0] == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        tr('Please upload the Biodata image (compulsory) before continuing.'),
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                if (_slotPhotos[1] == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        tr('Please upload the 1st personal photo (compulsory profile image) before continuing.'),
+                      ),
+                    ),
+                  );
+                  return;
+                }
                 setState(() => _step = 4);
                 _scrollToTop();
               },
@@ -3000,8 +3011,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   Widget _buildSuccessStep() {
     final p = _createdProfile!;
     final pay = _createdPayment;
+    final displayUsername =
+        p.contactNumber.isNotEmpty ? p.contactNumber : p.username;
     final credentialsText = 'Welcome to Padmashali Matrimony!\n'
-        'Username: ${p.username}\n'
+        'Username: $displayUsername\n'
         'Temporary Password: $_tempPassword\n'
         'Subscription Expiry: ${formatDate(p.subscriptionExpiry)}\n'
         'App Link: https://padmashalimatrimony.in/app';
@@ -3064,9 +3077,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     children: [
                       _copyBoxRow(
                         label: 'USERNAME',
-                        value: p.username,
+                        value: displayUsername,
                         onCopy: () {
-                          Clipboard.setData(ClipboardData(text: p.username));
+                          Clipboard.setData(
+                              ClipboardData(text: displayUsername));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text(tr('Username copied.'))),
                           );
@@ -3216,7 +3230,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           'Namaste ${p.fullName}! Welcome to Padmashali Matrimony.\n'
                           'Your profile has been created.\n\n'
                           'Profile ID: ${p.id}\n'
-                          'Username: ${p.username}\n'
+                          'Username: $displayUsername\n'
                           'Temporary Password: $_tempPassword\n\n'
                           'Login here: https://padmashalimatrimony.in/app\n'
                           '(Please change your password after first login.)';
