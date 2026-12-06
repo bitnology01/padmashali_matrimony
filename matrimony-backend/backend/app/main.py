@@ -85,4 +85,9 @@ app.include_router(internal.router)
 
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["Health"])
 def health_check():
-    return {"status": "ok"}
+    from app.services.cloudinary_service import _imagekit_client
+
+    return {
+        "status": "ok",
+        "image_storage": "imagekit" if _imagekit_client is not None else "unconfigured",
+    }

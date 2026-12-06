@@ -679,9 +679,7 @@ async def upload_company_signature(
     from app.core.config import get_settings
 
     settings = get_settings()
-    if (settings.IMAGEKIT_PRIVATE_KEY and settings.IMAGEKIT_URL_ENDPOINT) or (
-        settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY and settings.CLOUDINARY_API_SECRET
-    ):
+    if settings.IMAGEKIT_PRIVATE_KEY and settings.IMAGEKIT_URL_ENDPOINT:
         _, sig_url = upload_profile_image(
             raw,
             folder="company/signature",
