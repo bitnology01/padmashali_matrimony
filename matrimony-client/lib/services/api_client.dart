@@ -41,7 +41,7 @@ class ClientApiClient {
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _productionBaseUrl =
-      'https://padmashali-matrimony-z85v.onrender.com';
+      'https://padmashali-matrimony-hs74.onrender.com';
 
   static String _defaultBaseUrl() {
     if (_envBaseUrl.trim().isNotEmpty) {
