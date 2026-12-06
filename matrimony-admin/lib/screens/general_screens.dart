@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/image_crop_dialog.dart';
 import 'login_screen.dart';
 
 class AboutUsScreen extends StatelessWidget {
@@ -686,10 +687,18 @@ class SettingsScreen extends StatelessWidget {
                                     type: FileType.image,
                                   );
                                   if (file == null) return;
-                                  final bytes = await file.xFile.readAsBytes();
+                                  final rawBytes = await file.xFile.readAsBytes();
+                                  if (!context.mounted) return;
+                                  final cropped = await showImageCropDialog(
+                                    context,
+                                    bytes: rawBytes,
+                                    filename: file.name,
+                                    title: 'Crop Signature',
+                                  );
+                                  if (cropped == null || !context.mounted) return;
                                   try {
                                     await store.uploadDigitalSignatureRemote(
-                                        bytes, file.name);
+                                        cropped.bytes, cropped.filename);
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(

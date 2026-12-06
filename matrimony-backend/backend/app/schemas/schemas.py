@@ -85,16 +85,32 @@ class ProfileBase(BaseModel):
 
 
 class UserProfileUpdate(BaseModel):
-    """Fields that Bride/Groom can edit themselves."""
+    """Fields that Bride/Groom can edit themselves (excludes full_name, contact_number, whatsapp_number)."""
+    date_of_birth: date | None = None
+    height_cm: int | None = Field(default=None, ge=100, le=250)
+    weight_kg: int | None = Field(default=None, ge=25, le=250)
+    marital_status: str | None = None
+    religion: str | None = None
+    caste: str | None = None
+    gotra: str | None = None
+    community_details: str | None = None
+    mother_tongue: str | None = None
+    known_languages: str | None = None
+    native_place: str | None = None
     current_location: str | None = None
+    email: str | None = None
     education: str | None = None
+    institution: str | None = None
+    education_field: str | None = None
     occupation: str | None = None
     employer_or_business: str | None = None
     work_location: str | None = None
     income: Decimal | None = None
-    about_me: str | None = None
-    hobbies: str | None = None
-    partner_preferences: dict[str, Any] | None = None
+    address: dict[str, Any] | None = None
+    horoscope_details: dict[str, Any] | None = None
+    family_details: dict[str, Any] | None = None
+    lifestyle_details: dict[str, Any] | None = None
+    other_details: str | None = None
 
 
 class ProfilePublicOut(ProfileBase):

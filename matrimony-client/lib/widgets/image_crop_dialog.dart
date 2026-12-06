@@ -1,0 +1,364 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+/// Shows an interactive image cropper dialog/page and returns the cropped
+/// image bytes and updated filename, or `null` if cancelled.
+Future<({Uint8List bytes, String filename})?> showImageCropDialog(
+  BuildContext context, {
+  required Uint8List bytes,
+  required String filename,
+  String title = 'Crop Image',
+}) {
+  return Navigator.of(context).push<({Uint8List bytes, String filename})>(
+    MaterialPageRoute<({Uint8List bytes, String filename})>(
+      fullscreenDialog: true,
+      builder: (_) => _ImageCropScreen(
+        bytes: bytes,
+        filename: filename,
+        title: title,
+      ),
+    ),
+  );
+}
+
+class _ImageCropScreen extends StatefulWidget {
+  const _ImageCropScreen({
+    required this.bytes,
+    required this.filename,
+    required this.title,
+  });
+
+  final Uint8List bytes;
+  final String filename;
+  final String title;
+
+  @override
+  State<_ImageCropScreen> createState() => _ImageCropScreenState();
+}
+
+enum _DragMode { none, move, topLeft, topRight, bottomLeft, bottomRight }
+
+class _ImageCropScreenState extends State<_ImageCropScreen> {
+  ui.Image? _image;
+  bool _cropping = false;
+  // Normalized crop rect in [0..1] image coordinates.
+  Rect _crop = const Rect.fromLTRB(0.05, 0.05, 0.95, 0.95);
+  _DragMode _dragMode = _DragMode.none;
+
+  @override
+  void initState() {
+    super.initState();
+    ui.decodeImageFromList(widget.bytes, (img) {
+      if (mounted) {
+        setState(() => _image = img);
+      } else {
+        img.dispose();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  Rect _fittedImageRect(Size boxSize, ui.Image img) {
+    final imgAspect = img.width / img.height;
+    final boxAspect = boxSize.width / boxSize.height;
+    double w, h;
+    if (imgAspect > boxAspect) {
+      w = boxSize.width;
+      h = w / imgAspect;
+    } else {
+      h = boxSize.height;
+      w = h * imgAspect;
+    }
+    final left = (boxSize.width - w) / 2;
+    final top = (boxSize.height - h) / 2;
+    return Rect.fromLTWH(left, top, w, h);
+  }
+
+  void _onPanStart(DragStartDetails details, Rect imgRect) {
+    final pos = details.localPosition;
+    final cropPx = Rect.fromLTRB(
+      imgRect.left + _crop.left * imgRect.width,
+      imgRect.top + _crop.top * imgRect.height,
+      imgRect.left + _crop.right * imgRect.width,
+      imgRect.top + _crop.bottom * imgRect.height,
+    );
+
+    const hitRadius = 26.0;
+    if ((pos - cropPx.topLeft).distance <= hitRadius) {
+      _dragMode = _DragMode.topLeft;
+    } else if ((pos - cropPx.topRight).distance <= hitRadius) {
+      _dragMode = _DragMode.topRight;
+    } else if ((pos - cropPx.bottomLeft).distance <= hitRadius) {
+      _dragMode = _DragMode.bottomLeft;
+    } else if ((pos - cropPx.bottomRight).distance <= hitRadius) {
+      _dragMode = _DragMode.bottomRight;
+    } else if (cropPx.contains(pos)) {
+      _dragMode = _DragMode.move;
+    } else {
+      _dragMode = _DragMode.none;
+    }
+  }
+
+  void _onPanUpdate(DragUpdateDetails details, Rect imgRect) {
+    if (_dragMode == _DragMode.none || imgRect.width <= 0 || imgRect.height <= 0) {
+      return;
+    }
+    final dx = details.delta.dx / imgRect.width;
+    final dy = details.delta.dy / imgRect.height;
+    const minSize = 0.1;
+
+    setState(() {
+      switch (_dragMode) {
+        case _DragMode.move:
+          final w = _crop.width;
+          final h = _crop.height;
+          final newLeft = (_crop.left + dx).clamp(0.0, 1.0 - w);
+          final newTop = (_crop.top + dy).clamp(0.0, 1.0 - h);
+          _crop = Rect.fromLTWH(newLeft, newTop, w, h);
+          break;
+        case _DragMode.topLeft:
+          final newLeft = (_crop.left + dx).clamp(0.0, _crop.right - minSize);
+          final newTop = (_crop.top + dy).clamp(0.0, _crop.bottom - minSize);
+          _crop = Rect.fromLTRB(newLeft, newTop, _crop.right, _crop.bottom);
+          break;
+        case _DragMode.topRight:
+          final newRight = (_crop.right + dx).clamp(_crop.left + minSize, 1.0);
+          final newTop = (_crop.top + dy).clamp(0.0, _crop.bottom - minSize);
+          _crop = Rect.fromLTRB(_crop.left, newTop, newRight, _crop.bottom);
+          break;
+        case _DragMode.bottomLeft:
+          final newLeft = (_crop.left + dx).clamp(0.0, _crop.right - minSize);
+          final newBottom = (_crop.bottom + dy).clamp(_crop.top + minSize, 1.0);
+          _crop = Rect.fromLTRB(newLeft, _crop.top, _crop.right, newBottom);
+          break;
+        case _DragMode.bottomRight:
+          final newRight = (_crop.right + dx).clamp(_crop.left + minSize, 1.0);
+          final newBottom = (_crop.bottom + dy).clamp(_crop.top + minSize, 1.0);
+          _crop = Rect.fromLTRB(_crop.left, _crop.top, newRight, newBottom);
+          break;
+        case _DragMode.none:
+          break;
+      }
+    });
+  }
+
+  String _croppedFilename(String original) {
+    final dot = original.lastIndexOf('.');
+    final base = dot > 0 ? original.substring(0, dot) : original;
+    return '$base.png';
+  }
+
+  Future<void> _applyCrop() async {
+    final img = _image;
+    if (img == null || _cropping) return;
+    setState(() => _cropping = true);
+
+    try {
+      final srcRect = Rect.fromLTRB(
+        (_crop.left * img.width).floorToDouble(),
+        (_crop.top * img.height).floorToDouble(),
+        (_crop.right * img.width).ceilToDouble().clamp(1, img.width.toDouble()),
+        (_crop.bottom * img.height).ceilToDouble().clamp(1, img.height.toDouble()),
+      );
+      final outW = math.max(1, srcRect.width.round());
+      final outH = math.max(1, srcRect.height.round());
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawImageRect(
+        img,
+        srcRect,
+        Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+        Paint()..filterQuality = FilterQuality.high,
+      );
+      final picture = recorder.endRecording();
+      final croppedImg = await picture.toImage(outW, outH);
+      final byteData = await croppedImg.toByteData(format: ui.ImageByteFormat.png);
+      croppedImg.dispose();
+      picture.dispose();
+
+      if (byteData == null) {
+        if (mounted) Navigator.of(context).pop((bytes: widget.bytes, filename: widget.filename));
+        return;
+      }
+      final outBytes = byteData.buffer.asUint8List();
+      if (mounted) {
+        Navigator.of(context).pop((
+          bytes: outBytes,
+          filename: _croppedFilename(widget.filename),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _cropping = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _image;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(widget.title),
+        actions: [
+          TextButton(
+            onPressed: img == null || _cropping
+                ? null
+                : () => setState(() {
+                      _crop = const Rect.fromLTRB(0.0, 0.0, 1.0, 1.0);
+                    }),
+            child: const Text('Full', style: TextStyle(color: Colors.white70)),
+          ),
+          TextButton(
+            onPressed: _cropping
+                ? null
+                : () => Navigator.of(context).pop((
+                      bytes: widget.bytes,
+                      filename: widget.filename,
+                    )),
+            child: const Text('Use Original', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+      body: img == null
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final imgRect = _fittedImageRect(constraints.biggest, img);
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (d) => _onPanStart(d, imgRect),
+                    onPanUpdate: (d) => _onPanUpdate(d, imgRect),
+                    onPanEnd: (_) => _dragMode = _DragMode.none,
+                    child: Stack(
+                      children: [
+                        Positioned.fromRect(
+                          rect: imgRect,
+                          child: RawImage(image: img, fit: BoxFit.fill),
+                        ),
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _CropOverlayPainter(
+                              imgRect: imgRect,
+                              crop: _crop,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          color: Colors.black,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white38),
+                  ),
+                  onPressed: _cropping ? null : () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: img == null || _cropping ? null : _applyCrop,
+                  icon: _cropping
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.crop),
+                  label: Text(_cropping ? 'Cropping...' : 'Crop & Use'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CropOverlayPainter extends CustomPainter {
+  _CropOverlayPainter({required this.imgRect, required this.crop});
+
+  final Rect imgRect;
+  final Rect crop;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cropRect = Rect.fromLTRB(
+      imgRect.left + crop.left * imgRect.width,
+      imgRect.top + crop.top * imgRect.height,
+      imgRect.left + crop.right * imgRect.width,
+      imgRect.top + crop.bottom * imgRect.height,
+    );
+
+    final overlayPath = Path.combine(
+      PathOperation.difference,
+      Path()..addRect(Offset.zero & size),
+      Path()..addRect(cropRect),
+    );
+    canvas.drawPath(
+      overlayPath,
+      Paint()..color = Colors.black.withValues(alpha: 0.58),
+    );
+
+    // Border
+    canvas.drawRect(
+      cropRect,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+
+    // Rule-of-thirds grid
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.4)
+      ..strokeWidth = 1;
+    for (int i = 1; i <= 2; i++) {
+      final x = cropRect.left + cropRect.width * i / 3;
+      canvas.drawLine(Offset(x, cropRect.top), Offset(x, cropRect.bottom), gridPaint);
+      final y = cropRect.top + cropRect.height * i / 3;
+      canvas.drawLine(Offset(cropRect.left, y), Offset(cropRect.right, y), gridPaint);
+    }
+
+    // Corner handles
+    final handlePaint = Paint()..color = Colors.white;
+    for (final corner in [
+      cropRect.topLeft,
+      cropRect.topRight,
+      cropRect.bottomLeft,
+      cropRect.bottomRight,
+    ]) {
+      canvas.drawCircle(corner, 7, handlePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CropOverlayPainter oldDelegate) =>
+      oldDelegate.imgRect != imgRect || oldDelegate.crop != crop;
+}

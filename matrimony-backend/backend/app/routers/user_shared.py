@@ -96,7 +96,10 @@ def update_my_profile(
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
 
+    protected_fields = {"full_name", "contact_number", "whatsapp_number"}
     for field, value in payload.model_dump(exclude_unset=True).items():
+        if field in protected_fields:
+            continue
         setattr(profile, field, value)
 
     db.commit()
@@ -208,16 +211,18 @@ def delete_photo(
         )
 
     if current_user.role != UserRole.ADMIN:
-        first_img = (
-            db.query(ProfileImage)
+        protected_ids = {
+            row[0]
+            for row in db.query(ProfileImage.id)
             .filter(ProfileImage.profile_id == profile_id)
             .order_by(ProfileImage.id.asc())
-            .first()
-        )
-        if first_img and img.id == first_img.id:
+            .limit(2)
+            .all()
+        }
+        if img.id in protected_ids:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The fixed card/profile image cannot be deleted.",
+                detail="Biodata and Profile Image are compulsory and cannot be deleted.",
             )
 
     was_primary = img.is_primary

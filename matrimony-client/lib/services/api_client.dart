@@ -217,17 +217,6 @@ class ClientApiClient {
     }
   }
 
-  Future<void> changePassword({
-    String? currentPassword,
-    required String newPassword,
-  }) async {
-    await post('/api/auth/change-password', body: {
-      if (currentPassword != null && currentPassword.isNotEmpty)
-        'current_password': currentPassword,
-      'new_password': newPassword,
-    });
-  }
-
   Future<void> logout() async {
     try {
       if (_accessToken != null) {
@@ -352,9 +341,35 @@ class ClientApiClient {
     required int profileId,
     required Uint8List bytes,
     required String filename,
+  }) =>
+      _sendProfilePhoto(
+        method: 'POST',
+        path: '/api/profiles/$profileId/images',
+        bytes: bytes,
+        filename: filename,
+      );
+
+  Future<Map<String, dynamic>> replaceProfilePhoto({
+    required int profileId,
+    required int imageId,
+    required Uint8List bytes,
+    required String filename,
+  }) =>
+      _sendProfilePhoto(
+        method: 'PUT',
+        path: '/api/profiles/$profileId/images/$imageId',
+        bytes: bytes,
+        filename: filename,
+      );
+
+  Future<Map<String, dynamic>> _sendProfilePhoto({
+    required String method,
+    required String path,
+    required Uint8List bytes,
+    required String filename,
   }) async {
     await init();
-    final uri = _uri('/api/profiles/$profileId/images');
+    final uri = _uri(path);
     final ext = filename.toLowerCase().split('.').last;
     final mediaType = ext == 'png'
         ? MediaType('image', 'png')
@@ -363,7 +378,7 @@ class ClientApiClient {
             : MediaType('image', 'jpeg');
 
     Future<http.StreamedResponse> sendOnce() {
-      final req = http.MultipartRequest('POST', uri);
+      final req = http.MultipartRequest(method, uri);
       if (_accessToken != null) {
         req.headers['Authorization'] = 'Bearer $_accessToken';
       }

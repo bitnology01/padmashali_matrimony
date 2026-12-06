@@ -57,7 +57,7 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
         access_token=access_token,
         refresh_token=refresh_token,
         role=user.role,
-        must_change_password=user.must_change_password,
+        must_change_password=user.must_change_password if user.role == UserRole.ADMIN else False,
         user_id=user.id,
         profile_id=user.profile.id if user.profile else None,
     )
@@ -82,7 +82,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
         access_token=create_access_token(str(user.id), user.role.value),
         refresh_token=create_refresh_token(str(user.id), user.role.value),
         role=user.role,
-        must_change_password=user.must_change_password,
+        must_change_password=user.must_change_password if user.role == UserRole.ADMIN else False,
         user_id=user.id,
         profile_id=user.profile.id if user.profile else None,
     )
@@ -94,7 +94,12 @@ def change_password(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Change current or temporary password and clear must_change_password."""
+    """Change current or temporary password (Admin only)."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password change is disabled for Bride and Groom accounts.",
+        )
     if payload.current_password is not None and not verify_password(
         payload.current_password, current_user.password_hash
     ):

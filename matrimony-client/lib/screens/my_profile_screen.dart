@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
-import 'change_password_screen.dart';
+import '../widgets/image_crop_dialog.dart';
 
 class MyProfileScreen extends StatefulWidget {
   const MyProfileScreen({
@@ -36,11 +36,19 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null) return;
+    final rawBytes = await file.xFile.readAsBytes();
+    if (!mounted) return;
+    final cropped = await showImageCropDialog(
+      context,
+      bytes: rawBytes,
+      filename: file.name,
+      title: 'Crop ${_slotLabel(widget.profile.photos.length)}',
+    );
+    if (cropped == null || !mounted) return;
 
     setState(() => _isPhotoBusy = true);
     try {
-      final bytes = await file.xFile.readAsBytes();
-      await ClientStore.instance.uploadPhoto(bytes, file.name);
+      await ClientStore.instance.uploadPhoto(cropped.bytes, cropped.filename);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Photo uploaded successfully.')),
@@ -57,13 +65,50 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     }
   }
 
+  Future<void> _replacePhoto(int index) async {
+    if (_isPhotoBusy || index >= widget.profile.photoIds.length) return;
+    final photoId = widget.profile.photoIds[index];
+    if (photoId == null) return;
+
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final rawBytes = await file.xFile.readAsBytes();
+    if (!mounted) return;
+    final cropped = await showImageCropDialog(
+      context,
+      bytes: rawBytes,
+      filename: file.name,
+      title: 'Crop ${_slotLabel(index)}',
+    );
+    if (cropped == null || !mounted) return;
+
+    setState(() => _isPhotoBusy = true);
+    try {
+      await ClientStore.instance
+          .replacePhoto(index, cropped.bytes, cropped.filename);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${_slotLabel(index)} updated successfully.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update photo: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPhotoBusy = false);
+    }
+  }
+
   Future<void> _deletePhoto(int index) async {
     if (_isPhotoBusy || index >= widget.profile.photoIds.length) return;
-    if (widget.profile.photos.length <= 1) {
+    if (index < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'At least one primary photo is compulsory and cannot be deleted.',
+            'Biodata and Profile Image are compulsory and cannot be deleted.',
           ),
         ),
       );
@@ -203,6 +248,20 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       ],
                     ),
                   ),
+                  FilledButton.tonalIcon(
+                    onPressed: () async {
+                      final updated = await Navigator.of(context).push<ProfileModel>(
+                        MaterialPageRoute<ProfileModel>(
+                          builder: (_) => _EditMyProfilePage(profile: p),
+                        ),
+                      );
+                      if (updated != null && mounted) {
+                        widget.onUpdateProfile(updated);
+                      }
+                    },
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: Text(tr('Edit')),
+                  ),
                 ],
               ),
               const Padding(
@@ -337,175 +396,218 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           children: List.generate(3, (index) {
             final hasPhoto = index < p.photos.length;
             final isPrimary = hasPhoto && index == p.primaryPhotoIndex;
+            final slotName = _slotLabel(index);
+            final canDelete = index >= 2;
 
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(right: index < 2 ? 10 : 0),
-                child: hasPhoto
-                    ? InkWell(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => _FullScreenPhotoPage(
-                                photo: p.photos[index],
-                                title: 'Photo ${index + 1}',
-                                initials: p.initials,
-                                color: p.avatarColor,
-                                photoIndex: index + 1,
-                                totalPhotos: p.photos.length,
-                              ),
-                            ),
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          height: 112,
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: p.avatarColor.withValues(alpha: 0.14),
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        tr(slotName),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    hasPhoto
+                        ? InkWell(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => _FullScreenPhotoPage(
+                                    photo: p.photos[index],
+                                    title: slotName,
+                                    initials: p.initials,
+                                    color: p.avatarColor,
+                                    photoIndex: index + 1,
+                                    totalPhotos: p.photos.length,
+                                  ),
+                                ),
+                              );
+                            },
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isPrimary
-                                  ? colorScheme.primary
-                                  : colorScheme.outlineVariant,
-                              width: isPrimary ? 2 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                            child: Container(
+                              height: 112,
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: p.avatarColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isPrimary
+                                      ? colorScheme.primary
+                                      : colorScheme.outlineVariant,
+                                  width: isPrimary ? 2 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  if (isPrimary)
-                                    Flexible(
-                                      child: Container(
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      if (isPrimary)
+                                        Flexible(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colorScheme.primary,
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: const Text(
+                                              'Primary',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 9,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Flexible(
+                                          child: InkWell(
+                                            onTap: () => _setPrimaryPhoto(index),
+                                            child: const Text(
+                                              'Primary',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                decoration:
+                                                    TextDecoration.underline,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            onTap: () => _replacePhoto(index),
+                                            child: Icon(
+                                              Icons.edit_outlined,
+                                              size: 16,
+                                              color: colorScheme.primary,
+                                            ),
+                                          ),
+                                          if (canDelete) ...[
+                                            const SizedBox(width: 6),
+                                            InkWell(
+                                              onTap: () => _deletePhoto(index),
+                                              child: const Icon(
+                                                Icons.delete_outline,
+                                                size: 16,
+                                                color: Colors.red,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  if (p.photos[index].startsWith('http://') ||
+                                      p.photos[index].startsWith('https://'))
+                                    Expanded(
+                                      child: Padding(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 5,
-                                          vertical: 2,
+                                          vertical: 4,
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.primary,
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: const Text(
-                                          'Primary',
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 9,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Image.network(
+                                            p.photos[index],
+                                            width: double.infinity,
+                                            fit: BoxFit.cover,
+                                            alignment: Alignment.topCenter,
                                           ),
                                         ),
                                       ),
                                     )
-                                  else
-                                    Flexible(
-                                      child: InkWell(
-                                        onTap: () => _setPrimaryPhoto(index),
-                                        child: const Text(
-                                          'Primary',
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 9.5,
-                                            decoration:
-                                                TextDecoration.underline,
+                                  else if (p.photos[index].startsWith('assets/'))
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 4,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Image.asset(
+                                            p.photos[index],
+                                            width: double.infinity,
+                                            fit: BoxFit.cover,
+                                            alignment: Alignment.topCenter,
                                           ),
                                         ),
                                       ),
+                                    )
+                                  else ...[
+                                    Icon(Icons.image_outlined, color: p.avatarColor),
+                                    Text(
+                                      p.photos[index],
+                                      style: const TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  InkWell(
-                                    onTap: () => _deletePhoto(index),
-                                    child: Icon(
-                                      Icons.delete_outline,
-                                      size: 16,
-                                      color: p.photos.length <= 1
-                                          ? Colors.grey
-                                          : Colors.red,
+                                  ],
+                                ],
+                              ),
+                            ),
+                          )
+                        : InkWell(
+                            onTap: _isPhotoBusy ? null : _uploadPhoto,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              height: 112,
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: colorScheme.outlineVariant,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.add_a_photo_outlined,
+                                    color: colorScheme.primary,
+                                    size: 22,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Add Photo',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: colorScheme.primary,
                                     ),
                                   ),
                                 ],
                               ),
-                              if (p.photos[index].startsWith('http://') ||
-                                  p.photos[index].startsWith('https://'))
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        p.photos[index],
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        alignment: Alignment.topCenter,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              else if (p.photos[index].startsWith('assets/'))
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.asset(
-                                        p.photos[index],
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        alignment: Alignment.topCenter,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              else ...[
-                                Icon(Icons.image_outlined, color: p.avatarColor),
-                                Text(
-                                  p.photos[index],
-                                  style: const TextStyle(fontSize: 11),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      )
-                    : InkWell(
-                        onTap: _isPhotoBusy ? null : _uploadPhoto,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          height: 112,
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant,
                             ),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.add_a_photo_outlined,
-                                color: colorScheme.primary,
-                                size: 22,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Add Photo',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  ],
+                ),
               ),
             );
           }),
@@ -574,7 +676,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Diet', _val(p.diet)),
             ('Smoking', _val(p.smoking)),
             ('Drinking', _val(p.drinking)),
-            ('Hobbies', _val(p.hobbies)),
             ('City', _val(p.city.isNotEmpty ? p.city : p.currentLocation)),
             ('State', _val(p.state)),
             ('Country', _val(p.country)),
@@ -748,4 +849,464 @@ ImageProvider<Object>? _myAvatarImage(String? photo) {
     return AssetImage(photo);
   }
   return null;
+}
+
+String _slotLabel(int index) {
+  switch (index) {
+    case 0:
+      return 'Biodata';
+    case 1:
+      return 'Profile Image';
+    default:
+      return 'Personal Image';
+  }
+}
+
+class _EditMyProfilePage extends StatefulWidget {
+  const _EditMyProfilePage({required this.profile});
+
+  final ProfileModel profile;
+
+  @override
+  State<_EditMyProfilePage> createState() => _EditMyProfilePageState();
+}
+
+class _EditMyProfilePageState extends State<_EditMyProfilePage> {
+  final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+
+  late final TextEditingController _heightCmCtrl;
+  late final TextEditingController _weightKgCtrl;
+  late final TextEditingController _maritalStatusCtrl;
+  late final TextEditingController _motherTongueCtrl;
+  late final TextEditingController _knownLanguagesCtrl;
+  late final TextEditingController _religionCtrl;
+  late final TextEditingController _casteCtrl;
+  late final TextEditingController _gotraCtrl;
+  late final TextEditingController _timeOfBirthCtrl;
+  late final TextEditingController _placeOfBirthCtrl;
+  late final TextEditingController _rashiCtrl;
+  late final TextEditingController _nakshatraCtrl;
+  late final TextEditingController _padaCtrl;
+  late final TextEditingController _manglikCtrl;
+  late final TextEditingController _grahaDetailsCtrl;
+  late final TextEditingController _educationCtrl;
+  late final TextEditingController _institutionCtrl;
+  late final TextEditingController _occupationCtrl;
+  late final TextEditingController _employerCtrl;
+  late final TextEditingController _workLocationCtrl;
+  late final TextEditingController _incomeCtrl;
+  late final TextEditingController _fatherCtrl;
+  late final TextEditingController _fatherAgeCtrl;
+  late final TextEditingController _motherCtrl;
+  late final TextEditingController _motherAgeCtrl;
+  late final TextEditingController _brothersCtrl;
+  late final TextEditingController _brotherDetailsCtrl;
+  late final TextEditingController _sistersCtrl;
+  late final TextEditingController _sisterDetailsCtrl;
+  late final TextEditingController _nativePlaceCtrl;
+  late final TextEditingController _dietCtrl;
+  late final TextEditingController _smokingCtrl;
+  late final TextEditingController _drinkingCtrl;
+  late final TextEditingController _willingToRelocateCtrl;
+  late final TextEditingController _cityCtrl;
+  late final TextEditingController _stateCtrl;
+  late final TextEditingController _countryCtrl;
+  late final TextEditingController _emailCtrl;
+  late final TextEditingController _addressCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.profile;
+    _heightCmCtrl = TextEditingController(text: _heightToCmText(p.height));
+    _weightKgCtrl = TextEditingController(
+      text: p.weight.replaceAll(RegExp(r'[^0-9]'), ''),
+    );
+    _maritalStatusCtrl = TextEditingController(text: p.maritalStatus);
+    _motherTongueCtrl = TextEditingController(text: p.motherTongue);
+    _knownLanguagesCtrl = TextEditingController(text: p.knownLanguages);
+    _religionCtrl = TextEditingController(text: p.religion);
+    _casteCtrl = TextEditingController(text: p.caste);
+    _gotraCtrl = TextEditingController(text: p.gotra);
+    _timeOfBirthCtrl = TextEditingController(text: p.timeOfBirth);
+    _placeOfBirthCtrl = TextEditingController(text: p.placeOfBirth);
+    _rashiCtrl = TextEditingController(text: p.rashi);
+    _nakshatraCtrl = TextEditingController(text: p.nakshatra);
+    _padaCtrl = TextEditingController(text: p.pada);
+    _manglikCtrl = TextEditingController(text: p.manglik);
+    _grahaDetailsCtrl = TextEditingController(text: p.grahaDetails);
+    _educationCtrl = TextEditingController(text: p.education);
+    _institutionCtrl = TextEditingController(text: p.institution);
+    _occupationCtrl = TextEditingController(text: p.occupation);
+    _employerCtrl = TextEditingController(text: p.employer);
+    _workLocationCtrl = TextEditingController(text: p.workLocation);
+    _incomeCtrl = TextEditingController(text: _incomeToNumericText(p.annualIncome));
+    _fatherCtrl = TextEditingController(text: p.fatherName);
+    _fatherAgeCtrl = TextEditingController(text: p.fatherOccupation);
+    _motherCtrl = TextEditingController(text: p.motherName);
+    _motherAgeCtrl = TextEditingController(text: p.motherOccupation);
+    _brothersCtrl = TextEditingController(text: p.brothers);
+    _brotherDetailsCtrl = TextEditingController(text: p.brotherDetails);
+    _sistersCtrl = TextEditingController(text: p.sisters);
+    _sisterDetailsCtrl = TextEditingController(text: p.sisterDetails);
+    _nativePlaceCtrl = TextEditingController(text: p.nativePlace);
+    _dietCtrl = TextEditingController(text: p.diet);
+    _smokingCtrl = TextEditingController(text: p.smoking);
+    _drinkingCtrl = TextEditingController(text: p.drinking);
+    _willingToRelocateCtrl = TextEditingController(text: p.willingToRelocate);
+    _cityCtrl = TextEditingController(
+      text: p.city.isNotEmpty ? p.city : p.currentLocation,
+    );
+    _stateCtrl = TextEditingController(text: p.state);
+    _countryCtrl = TextEditingController(text: p.country);
+    _emailCtrl = TextEditingController(text: p.email);
+    _addressCtrl = TextEditingController(text: p.addressLine);
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _heightCmCtrl,
+      _weightKgCtrl,
+      _maritalStatusCtrl,
+      _motherTongueCtrl,
+      _knownLanguagesCtrl,
+      _religionCtrl,
+      _casteCtrl,
+      _gotraCtrl,
+      _timeOfBirthCtrl,
+      _placeOfBirthCtrl,
+      _rashiCtrl,
+      _nakshatraCtrl,
+      _padaCtrl,
+      _manglikCtrl,
+      _grahaDetailsCtrl,
+      _educationCtrl,
+      _institutionCtrl,
+      _occupationCtrl,
+      _employerCtrl,
+      _workLocationCtrl,
+      _incomeCtrl,
+      _fatherCtrl,
+      _fatherAgeCtrl,
+      _motherCtrl,
+      _motherAgeCtrl,
+      _brothersCtrl,
+      _brotherDetailsCtrl,
+      _sistersCtrl,
+      _sisterDetailsCtrl,
+      _nativePlaceCtrl,
+      _dietCtrl,
+      _smokingCtrl,
+      _drinkingCtrl,
+      _willingToRelocateCtrl,
+      _cityCtrl,
+      _stateCtrl,
+      _countryCtrl,
+      _emailCtrl,
+      _addressCtrl,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _heightToCmText(String heightStr) {
+    final m = RegExp(r"(\d+)'(\d+)").firstMatch(heightStr);
+    if (m != null) {
+      final feet = int.tryParse(m.group(1) ?? '') ?? 0;
+      final inches = int.tryParse(m.group(2) ?? '') ?? 0;
+      return ((feet * 12 + inches) * 2.54).round().toString();
+    }
+    return heightStr.replaceAll(RegExp(r'[^0-9]'), '');
+  }
+
+  String _incomeToNumericText(String incomeStr) {
+    final cleaned = incomeStr.replaceAll(',', '').trim();
+    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(cleaned);
+    if (match == null) return '';
+    final val = double.tryParse(match.group(1) ?? '');
+    if (val == null) return '';
+    if (cleaned.toLowerCase().contains('lpa') ||
+        cleaned.toLowerCase().contains('lakh')) {
+      return (val * 100000).round().toString();
+    }
+    return val.round().toString();
+  }
+
+  String? _nonEmpty(TextEditingController c) {
+    final t = c.text.trim();
+    return t.isEmpty ? null : t;
+  }
+
+  Future<void> _save() async {
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _saving = true);
+
+    try {
+      final heightCm = int.tryParse(_heightCmCtrl.text.trim());
+      final weightKg = int.tryParse(_weightKgCtrl.text.trim());
+      final income = double.tryParse(_incomeCtrl.text.trim());
+
+      final payload = <String, dynamic>{
+        if (heightCm != null) 'height_cm': heightCm,
+        if (weightKg != null) 'weight_kg': weightKg,
+        'marital_status': _nonEmpty(_maritalStatusCtrl),
+        'mother_tongue': _nonEmpty(_motherTongueCtrl),
+        'known_languages': _nonEmpty(_knownLanguagesCtrl),
+        'religion': _nonEmpty(_religionCtrl),
+        'caste': _nonEmpty(_casteCtrl),
+        'gotra': _nonEmpty(_gotraCtrl),
+        'native_place': _nonEmpty(_nativePlaceCtrl),
+        'current_location': _nonEmpty(_cityCtrl),
+        'email': _nonEmpty(_emailCtrl),
+        'education': _nonEmpty(_educationCtrl),
+        'institution': _nonEmpty(_institutionCtrl),
+        'occupation': _nonEmpty(_occupationCtrl),
+        'employer_or_business': _nonEmpty(_employerCtrl),
+        'work_location': _nonEmpty(_workLocationCtrl),
+        if (income != null) 'income': income,
+        'horoscope_details': {
+          'time_of_birth': _timeOfBirthCtrl.text.trim(),
+          'place_of_birth': _placeOfBirthCtrl.text.trim(),
+          'rashi': _rashiCtrl.text.trim(),
+          'nakshatra': _nakshatraCtrl.text.trim(),
+          'pada': _padaCtrl.text.trim(),
+          'manglik': _manglikCtrl.text.trim(),
+          'graha_details': _grahaDetailsCtrl.text.trim(),
+          if (widget.profile.kundliImageUrl.isNotEmpty)
+            'kundli_image_url': widget.profile.kundliImageUrl,
+        },
+        'family_details': {
+          'father': _fatherCtrl.text.trim(),
+          'father_age': _fatherAgeCtrl.text.trim(),
+          'mother': _motherCtrl.text.trim(),
+          'mother_age': _motherAgeCtrl.text.trim(),
+          'brothers': _brothersCtrl.text.trim(),
+          'brother_details': _brotherDetailsCtrl.text.trim(),
+          'sisters': _sistersCtrl.text.trim(),
+          'sister_details': _sisterDetailsCtrl.text.trim(),
+          if (widget.profile.familyType.isNotEmpty)
+            'family_type_and_location': widget.profile.familyType,
+          if (widget.profile.familyLocation.isNotEmpty)
+            'family_notes': widget.profile.familyLocation,
+        },
+        'lifestyle_details': {
+          'diet': _dietCtrl.text.trim(),
+          'smoking': _smokingCtrl.text.trim(),
+          'drinking': _drinkingCtrl.text.trim(),
+          'willing_to_relocate': _willingToRelocateCtrl.text.trim(),
+        },
+        'address': {
+          'full_address': _addressCtrl.text.trim(),
+          'city': _cityCtrl.text.trim(),
+          'state': _stateCtrl.text.trim(),
+          'country': _countryCtrl.text.trim(),
+        },
+      };
+
+      final updated = await ClientStore.instance.updateMyProfile(payload);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated successfully.')),
+      );
+      Navigator.of(context).pop(updated);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update profile: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    TextInputType? keyboardType,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        validator: validator,
+        decoration: InputDecoration(
+          labelText: tr(label),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _lockedField(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        initialValue: value,
+        enabled: false,
+        decoration: InputDecoration(
+          labelText: tr(label),
+          helperText: 'Cannot be changed',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title, List<Widget> children) {
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(title),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('Edit Profile')),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(tr('Save')),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _section('Locked Details', [
+              _lockedField('Name', p.fullName),
+              _lockedField('Mobile Number', p.phone),
+              _lockedField('WhatsApp Number', p.whatsappNumber),
+            ]),
+            _section('1. Basic Details', [
+              _field(
+                'Height (cm)',
+                _heightCmCtrl,
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return null;
+                  final n = int.tryParse(v.trim());
+                  if (n == null || n < 100 || n > 250) {
+                    return 'Enter height between 100 and 250 cm';
+                  }
+                  return null;
+                },
+              ),
+              _field(
+                'Weight (kg)',
+                _weightKgCtrl,
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return null;
+                  final n = int.tryParse(v.trim());
+                  if (n == null || n < 25 || n > 250) {
+                    return 'Enter weight between 25 and 250 kg';
+                  }
+                  return null;
+                },
+              ),
+              _field('Marital Status', _maritalStatusCtrl),
+              _field('Mother Tongue', _motherTongueCtrl),
+              _field('Known Languages', _knownLanguagesCtrl),
+            ]),
+            _section('2. Community', [
+              _field('Religion', _religionCtrl),
+              _field('Caste', _casteCtrl),
+              _field('Gotra', _gotraCtrl),
+            ]),
+            _section('3. Horoscope', [
+              _field('Time of Birth', _timeOfBirthCtrl),
+              _field('Place of Birth', _placeOfBirthCtrl),
+              _field('Rashi', _rashiCtrl),
+              _field('Nakshatra', _nakshatraCtrl),
+              _field('Pada', _padaCtrl),
+              _field('Manglik', _manglikCtrl),
+              _field('Graha Details', _grahaDetailsCtrl, maxLines: 2),
+            ]),
+            _section('4. Education & Career', [
+              _field('Qualification', _educationCtrl),
+              _field('Institution', _institutionCtrl),
+              _field('Occupation', _occupationCtrl),
+              _field('Company', _employerCtrl),
+              _field('Work Location', _workLocationCtrl),
+              _field(
+                'Annual Income (INR)',
+                _incomeCtrl,
+                keyboardType: TextInputType.number,
+              ),
+            ]),
+            _section('5. Family', [
+              _field('Father', _fatherCtrl),
+              _field("Father's Age", _fatherAgeCtrl),
+              _field('Mother', _motherCtrl),
+              _field("Mother's Age", _motherAgeCtrl),
+              _field('Brothers', _brothersCtrl),
+              _field('Brother Details', _brotherDetailsCtrl, maxLines: 2),
+              _field('Sisters', _sistersCtrl),
+              _field('Sister Details', _sisterDetailsCtrl, maxLines: 2),
+              _field('Native Place', _nativePlaceCtrl),
+            ]),
+            _section('6. Lifestyle & Location', [
+              _field('Diet', _dietCtrl),
+              _field('Smoking', _smokingCtrl),
+              _field('Drinking', _drinkingCtrl),
+              _field('Willing to Relocate', _willingToRelocateCtrl),
+              _field('City', _cityCtrl),
+              _field('State', _stateCtrl),
+              _field('Country', _countryCtrl),
+            ]),
+            _section('7. Contact & Address', [
+              _field('Email', _emailCtrl, keyboardType: TextInputType.emailAddress),
+              _field('Address', _addressCtrl, maxLines: 2),
+            ]),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? tr('Saving...') : tr('Save Changes')),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
 }

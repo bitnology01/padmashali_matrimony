@@ -8,6 +8,7 @@ import '../services/app_language.dart';
 import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/image_crop_dialog.dart';
 import 'payments_screen.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
@@ -668,12 +669,21 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           type: FileType.image,
                         );
                         if (file == null) return;
-                        final bytes = await file.xFile.readAsBytes();
-                        if (mounted) {
-                          setState(() {
-                            _pendingKundli = (bytes: bytes, filename: file.name);
-                          });
-                        }
+                        final rawBytes = await file.xFile.readAsBytes();
+                        if (!mounted) return;
+                        final cropped = await showImageCropDialog(
+                          context,
+                          bytes: rawBytes,
+                          filename: file.name,
+                          title: 'Crop Kundli Image',
+                        );
+                        if (cropped == null || !mounted) return;
+                        setState(() {
+                          _pendingKundli = (
+                            bytes: cropped.bytes,
+                            filename: cropped.filename,
+                          );
+                        });
                       },
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
@@ -1375,12 +1385,18 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       type: FileType.image,
     );
     if (file == null) return;
-    final bytes = await file.xFile.readAsBytes();
-    if (mounted) {
-      setState(() {
-        _pendingPhotos.add((bytes: bytes, filename: file.name));
-      });
-    }
+    final rawBytes = await file.xFile.readAsBytes();
+    if (!context.mounted) return;
+    final cropped = await showImageCropDialog(
+      context,
+      bytes: rawBytes,
+      filename: file.name,
+      title: 'Crop Photo',
+    );
+    if (cropped == null || !mounted) return;
+    setState(() {
+      _pendingPhotos.add((bytes: cropped.bytes, filename: cropped.filename));
+    });
   }
 
   void _openFullScreenGallery(

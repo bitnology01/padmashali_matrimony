@@ -293,6 +293,32 @@ class ClientStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> replacePhoto(int index, Uint8List bytes, String filename) async {
+    final u = currentUser;
+    if (u?.backendId == null || index < 0 || index >= u!.photoIds.length) {
+      return;
+    }
+    final imageId = u.photoIds[index];
+    if (imageId == null) return;
+    await _api.replaceProfilePhoto(
+      profileId: u.backendId!,
+      imageId: imageId,
+      bytes: bytes,
+      filename: filename,
+    );
+    final resp = await _api.get('/api/profiles/me') as Map<String, dynamic>;
+    currentUser = profileFromJson(resp);
+    notifyListeners();
+  }
+
+  Future<ProfileModel?> updateMyProfile(Map<String, dynamic> payload) async {
+    final resp =
+        await _api.patch('/api/profiles/me', body: payload) as Map<String, dynamic>;
+    currentUser = profileFromJson(resp);
+    notifyListeners();
+    return currentUser;
+  }
+
   Future<void> deletePhoto(int index) async {
     final u = currentUser;
     if (u?.backendId == null || index < 0 || index >= u!.photoIds.length) {

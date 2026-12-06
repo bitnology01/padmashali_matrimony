@@ -11,6 +11,7 @@ import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/image_crop_dialog.dart';
 
 class CreateProfileFlowScreen extends StatefulWidget {
   final ProfileGender? initialGender;
@@ -358,8 +359,15 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     final file = picked.first;
     final path = file.path;
     if (path == null || path.isEmpty) return;
-    final bytes = await File(path).readAsBytes();
-    if (bytes.isEmpty) return;
+    final rawBytes = await File(path).readAsBytes();
+    if (rawBytes.isEmpty || !mounted) return;
+    final cropped = await showImageCropDialog(
+      context,
+      bytes: rawBytes,
+      filename: file.name,
+      title: 'Crop Biodata for OCR',
+    );
+    if (cropped == null || !mounted) return;
 
     setState(() {
       _ocrScanning = true;
@@ -368,7 +376,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     });
 
     try {
-      final data = await ApiClient.instance.ocrBiodata(bytes, file.name);
+      final data =
+          await ApiClient.instance.ocrBiodata(cropped.bytes, cropped.filename);
       if (!mounted) return;
 
       String s(String key) => (data[key] ?? '').toString().trim();
@@ -438,12 +447,19 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       type: FileType.image,
     );
     if (file == null) return;
-    final bytes = await file.xFile.readAsBytes();
+    final rawBytes = await file.xFile.readAsBytes();
     if (!mounted) return;
+    final cropped = await showImageCropDialog(
+      context,
+      bytes: rawBytes,
+      filename: file.name,
+      title: slotIndex == 0 ? 'Crop Biodata' : 'Crop Personal Image',
+    );
+    if (cropped == null || !mounted) return;
     final hasPersonalPrimary =
         (_slotPhotos[1]?.isPrimary ?? false) || (_slotPhotos[2]?.isPrimary ?? false);
     setState(() {
-      _slotFiles[slotIndex] = (bytes: bytes, filename: file.name);
+      _slotFiles[slotIndex] = (bytes: cropped.bytes, filename: cropped.filename);
       _slotPhotos[slotIndex] = ProfilePhoto(
         id: 'NEW-${slotIndex + 1}',
         label: slotIndex == 0 ? 'Biodata' : 'Personal Image',
@@ -1788,9 +1804,18 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             type: FileType.image,
                           );
                           if (file == null) return;
-                          final bytes = await file.xFile.readAsBytes();
+                          final rawBytes = await file.xFile.readAsBytes();
+                          if (!mounted) return;
+                          final cropped = await showImageCropDialog(
+                            context,
+                            bytes: rawBytes,
+                            filename: file.name,
+                            title: 'Crop Kundli Image',
+                          );
+                          if (cropped == null || !mounted) return;
                           setState(() {
-                            _kundliFile = (bytes: bytes, filename: file.name);
+                            _kundliFile =
+                                (bytes: cropped.bytes, filename: cropped.filename);
                           });
                         },
                         icon: const Icon(Icons.upload_file_outlined, size: 18),
