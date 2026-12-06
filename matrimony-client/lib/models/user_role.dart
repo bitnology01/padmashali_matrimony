@@ -82,6 +82,8 @@ class ProfileModel {
     this.smoking = '',
     this.drinking = '',
     this.willingToRelocate = '',
+    this.instagramUrl = '',
+    this.facebookUrl = '',
     required this.partnerAgeRange,
     required this.partnerHeightRange,
     required this.partnerEducation,
@@ -156,6 +158,8 @@ class ProfileModel {
 
   final String aboutMe;
   final String hobbies;
+  final String instagramUrl;
+  final String facebookUrl;
   final Color avatarColor;
   final List<String> photos;
   final List<int?> photoIds;

@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/user_role.dart';
 import '../services/app_language.dart';
@@ -691,6 +692,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Address', _val(p.addressLine)),
           ],
         ),
+        _SocialLinksCard(
+          instagramUrl: p.instagramUrl,
+          facebookUrl: p.facebookUrl,
+        ),
         const SizedBox(height: 16),
       ],
     );
@@ -914,6 +919,8 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _countryCtrl;
   late final TextEditingController _emailCtrl;
   late final TextEditingController _addressCtrl;
+  late final TextEditingController _instagramCtrl;
+  late final TextEditingController _facebookCtrl;
 
   @override
   void initState() {
@@ -962,6 +969,8 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _countryCtrl = TextEditingController(text: p.country);
     _emailCtrl = TextEditingController(text: p.email);
     _addressCtrl = TextEditingController(text: p.addressLine);
+    _instagramCtrl = TextEditingController(text: p.instagramUrl);
+    _facebookCtrl = TextEditingController(text: p.facebookUrl);
   }
 
   @override
@@ -1006,6 +1015,8 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _countryCtrl,
       _emailCtrl,
       _addressCtrl,
+      _instagramCtrl,
+      _facebookCtrl,
     ]) {
       c.dispose();
     }
@@ -1097,6 +1108,8 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           'smoking': _smokingCtrl.text.trim(),
           'drinking': _drinkingCtrl.text.trim(),
           'willing_to_relocate': _willingToRelocateCtrl.text.trim(),
+          'instagram_url': _instagramCtrl.text.trim(),
+          'facebook_url': _facebookCtrl.text.trim(),
         },
         'address': {
           'full_address': _addressCtrl.text.trim(),
@@ -1298,6 +1311,18 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _field('Email', _emailCtrl, keyboardType: TextInputType.emailAddress),
               _field('Address', _addressCtrl, maxLines: 2),
             ]),
+            _section('8. Social Profiles', [
+              _field(
+                'Instagram Profile Link',
+                _instagramCtrl,
+                keyboardType: TextInputType.url,
+              ),
+              _field(
+                'Facebook Profile Link',
+                _facebookCtrl,
+                keyboardType: TextInputType.url,
+              ),
+            ]),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: _saving ? null : _save,
@@ -1307,6 +1332,114 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+Future<void> _openSocialProfileUrl(BuildContext context, String rawUrl) async {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return;
+  final normalized =
+      trimmed.startsWith('http://') || trimmed.startsWith('https://')
+          ? trimmed
+          : 'https://$trimmed';
+  final uri = Uri.tryParse(normalized);
+  if (uri == null || !(await launchUrl(uri, mode: LaunchMode.externalApplication))) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open profile link.')),
+      );
+    }
+  }
+}
+
+class _SocialLinksCard extends StatelessWidget {
+  const _SocialLinksCard({
+    required this.instagramUrl,
+    required this.facebookUrl,
+  });
+
+  final String instagramUrl;
+  final String facebookUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('8. Social Profiles'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const Divider(height: 18),
+            _SocialLinkRow(label: 'Instagram', url: instagramUrl),
+            const SizedBox(height: 8),
+            _SocialLinkRow(label: 'Facebook', url: facebookUrl),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SocialLinkRow extends StatelessWidget {
+  const _SocialLinkRow({required this.label, required this.url});
+
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasUrl = url.trim().isNotEmpty;
+    return Row(
+      children: [
+        SizedBox(
+          width: 120,
+          child: Text(
+            tr(label),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ),
+        Expanded(
+          child: hasUrl
+              ? InkWell(
+                  onTap: () => _openSocialProfileUrl(context, url),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          url.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colorScheme.primary,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.open_in_new, size: 16, color: colorScheme.primary),
+                    ],
+                  ),
+                )
+              : const Text('—'),
+        ),
+      ],
     );
   }
 }

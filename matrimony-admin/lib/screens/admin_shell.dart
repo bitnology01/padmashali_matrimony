@@ -20,7 +20,7 @@ class AdminShell extends StatefulWidget {
 }
 
 class _AdminShellState extends State<AdminShell> {
-  int _selectedIndex = 0;
+  int _selectedIndex = 1;
   DateTime _lastAutoRefresh = DateTime.now();
 
   static const List<({String label, IconData icon})> _navItems = [

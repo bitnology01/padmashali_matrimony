@@ -497,6 +497,8 @@ class ClientStore extends ChangeNotifier {
       smoking: (lifestyle['smoking'] ?? '').toString(),
       drinking: (lifestyle['drinking'] ?? '').toString(),
       willingToRelocate: (lifestyle['willing_to_relocate'] ?? '').toString(),
+      instagramUrl: (lifestyle['instagram_url'] ?? '').toString(),
+      facebookUrl: (lifestyle['facebook_url'] ?? '').toString(),
       partnerAgeRange: (prefs['age_range'] ?? '').toString(),
       partnerHeightRange: (prefs['height_range'] ?? '').toString(),
       partnerEducation: (prefs['education'] ?? '').toString(),

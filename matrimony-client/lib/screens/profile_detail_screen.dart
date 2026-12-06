@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/user_role.dart';
 import '../services/app_language.dart';
@@ -432,6 +433,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('Willing to Relocate', _displayVal(p.willingToRelocate)),
             ],
           ),
+          if (p.instagramUrl.trim().isNotEmpty ||
+              p.facebookUrl.trim().isNotEmpty)
+            _SocialLinksDetailCard(
+              instagramUrl: p.instagramUrl,
+              facebookUrl: p.facebookUrl,
+            ),
           const SizedBox(height: 24),
         ],
       ),
@@ -949,6 +956,106 @@ class _ProfileFullViewPhotoPageState extends State<_ProfileFullViewPhotoPage> {
           );
         },
       ),
+    );
+  }
+}
+
+Future<void> _openSocialProfileUrl(BuildContext context, String rawUrl) async {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return;
+  final normalized =
+      trimmed.startsWith('http://') || trimmed.startsWith('https://')
+          ? trimmed
+          : 'https://$trimmed';
+  final uri = Uri.tryParse(normalized);
+  if (uri == null || !(await launchUrl(uri, mode: LaunchMode.externalApplication))) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open profile link.')),
+      );
+    }
+  }
+}
+
+class _SocialLinksDetailCard extends StatelessWidget {
+  const _SocialLinksDetailCard({
+    required this.instagramUrl,
+    required this.facebookUrl,
+  });
+
+  final String instagramUrl;
+  final String facebookUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.public_rounded, size: 20, color: colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  tr('7. Social Profiles'),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
+            ),
+            const Divider(height: 20),
+            if (instagramUrl.trim().isNotEmpty)
+              _buildRow(context, 'Instagram', instagramUrl),
+            if (instagramUrl.trim().isNotEmpty && facebookUrl.trim().isNotEmpty)
+              const SizedBox(height: 10),
+            if (facebookUrl.trim().isNotEmpty)
+              _buildRow(context, 'Facebook', facebookUrl),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, String label, String url) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        SizedBox(
+          width: 110,
+          child: Text(
+            tr(label),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            url.trim(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => _openSocialProfileUrl(context, url),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: Text(tr('Visit')),
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+      ],
     );
   }
 }
