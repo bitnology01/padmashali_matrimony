@@ -18,8 +18,9 @@ class _RequestsScreenState extends State<RequestsScreen>
     with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
   late final TabController _tabController =
-      TabController(length: 3, vsync: this);
+      TabController(length: 4, vsync: this);
   String _query = '';
+  String? _busyRequestId;
 
   @override
   void dispose() {
@@ -61,9 +62,12 @@ class _RequestsScreenState extends State<RequestsScreen>
               if (!isSearching)
                 TabBar(
                   controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   labelColor: AppColors.primary,
                   indicatorColor: AppColors.primary,
                   tabs: [
+                    Tab(text: tr('Admin Review')),
                     Tab(text: tr('Pending')),
                     Tab(text: tr('Accepted')),
                     Tab(text: tr('Rejected')),
@@ -82,6 +86,7 @@ class _RequestsScreenState extends State<RequestsScreen>
               return TabBarView(
                 controller: _tabController,
                 children: [
+                  _buildList(store, MatchRequestStatus.adminPending),
                   _buildList(store, MatchRequestStatus.pending),
                   _buildList(store, MatchRequestStatus.accepted),
                   _buildList(store, MatchRequestStatus.rejected),
@@ -167,6 +172,86 @@ class _RequestsScreenState extends State<RequestsScreen>
                   ),
                 const SizedBox(height: 14),
                 _ConnectionTimeline(req: req),
+                if (req.status == MatchRequestStatus.adminPending) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            side: const BorderSide(color: AppColors.danger),
+                          ),
+                          onPressed: _busyRequestId == req.id
+                              ? null
+                              : () async {
+                                  setState(() => _busyRequestId = req.id);
+                                  try {
+                                    await store.rejectMatchRequestRemote(req);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                              tr('Request rejected by Admin.')),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(content: Text('Error: $e')),
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _busyRequestId = null);
+                                    }
+                                  }
+                                },
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          label: Text(tr('Reject')),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _busyRequestId == req.id
+                              ? null
+                              : () async {
+                                  setState(() => _busyRequestId = req.id);
+                                  try {
+                                    await store.processMatchRequestRemote(req);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                              tr('Request forwarded to Groom.')),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(content: Text('Error: $e')),
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _busyRequestId = null);
+                                    }
+                                  }
+                                },
+                          icon: const Icon(Icons.send_rounded, size: 18),
+                          label: Text(tr('Process')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -183,80 +268,98 @@ class _ConnectionTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isAdminPending = req.status == MatchRequestStatus.adminPending;
+    final isPending = req.status == MatchRequestStatus.pending;
     final isAccepted = req.status == MatchRequestStatus.accepted;
     final isRejected = req.status == MatchRequestStatus.rejected;
 
-    final Color lineColor = isAccepted
+    final adminDone = !isAdminPending;
+    final Color line1Color =
+        isAdminPending ? AppColors.warning : AppColors.success;
+    final Color line2Color = isAccepted
         ? AppColors.success
         : isRejected
             ? AppColors.danger
-            : AppColors.border;
+            : isPending
+                ? AppColors.warning
+                : AppColors.border;
 
-    final Color stage2Color = isAccepted
+    final Color adminColor =
+        isAdminPending ? AppColors.warning : AppColors.success;
+    final String adminLabel =
+        isAdminPending ? tr('Admin Review') : tr('Admin Processed');
+
+    final Color stage3Color = isAccepted
         ? AppColors.success
         : isRejected
             ? AppColors.danger
-            : AppColors.textSecondary;
+            : isPending
+                ? AppColors.warning
+                : AppColors.textSecondary;
 
-    final String stage2Label = isAccepted
+    final String stage3Label = isAccepted
         ? tr('Groom Accepted')
         : isRejected
-            ? tr('Groom Rejected')
-            : tr('Pending');
+            ? tr('Rejected')
+            : isPending
+                ? tr('With Groom')
+                : tr('Groom');
 
-    final String stage2Sub = req.responseDate != null
+    final String stage3Sub = req.responseDate != null
         ? formatDateTime(req.responseDate!)
-        : tr('Awaiting response');
+        : isAdminPending
+            ? tr('Awaiting Admin')
+            : tr('Awaiting Groom');
+
+    Widget dot({
+      required Color bg,
+      required Color border,
+      IconData? icon,
+    }) {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: border, width: 2),
+        ),
+        child: icon != null ? Icon(icon, color: Colors.white, size: 14) : null,
+      );
+    }
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              // Stage 1: Request Sent (Bride) - always green & marked
-              Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  color: AppColors.success,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.check_rounded,
-                    color: Colors.white, size: 15),
+              // Stage 1: Bride Sent
+              dot(
+                bg: AppColors.success,
+                border: AppColors.success,
+                icon: Icons.check_rounded,
               ),
-              Expanded(
-                child: Container(
-                  height: 3,
-                  color: lineColor,
-                ),
+              Expanded(child: Container(height: 3, color: line1Color)),
+              // Stage 2: Admin (Mediator)
+              dot(
+                bg: adminDone ? AppColors.success : Colors.white,
+                border: adminColor,
+                icon: adminDone ? Icons.check_rounded : null,
               ),
-              // Stage 2: Groom Accepted (green), Rejected (red), or Pending (blank)
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: isAccepted
-                      ? AppColors.success
-                      : isRejected
-                          ? AppColors.danger
-                          : Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isAccepted
-                        ? AppColors.success
-                        : isRejected
-                            ? AppColors.danger
-                            : AppColors.textSecondary.withValues(alpha: 0.45),
-                    width: 2,
-                  ),
-                ),
-                child: isAccepted
-                    ? const Icon(Icons.check_rounded,
-                        color: Colors.white, size: 15)
+              Expanded(child: Container(height: 3, color: line2Color)),
+              // Stage 3: Groom
+              dot(
+                bg: isAccepted
+                    ? AppColors.success
                     : isRejected
-                        ? const Icon(Icons.close_rounded,
-                            color: Colors.white, size: 15)
+                        ? AppColors.danger
+                        : Colors.white,
+                border: stage3Color,
+                icon: isAccepted
+                    ? Icons.check_rounded
+                    : isRejected
+                        ? Icons.close_rounded
                         : null,
               ),
             ],
@@ -264,15 +367,16 @@ class _ConnectionTimeline extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr('Request Sent (Bride)'),
+                    tr('Bride Sent'),
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.success,
                     ),
@@ -280,7 +384,31 @@ class _ConnectionTimeline extends StatelessWidget {
                   Text(
                     formatDateTime(req.requestDate),
                     style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    adminLabel,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
                       fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: adminColor,
+                    ),
+                  ),
+                  Text(
+                    tr('Mediator'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 10.5,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -292,19 +420,19 @@ class _ConnectionTimeline extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    stage2Label,
+                    stage3Label,
                     textAlign: TextAlign.end,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: stage2Color,
+                      color: stage3Color,
                     ),
                   ),
                   Text(
-                    stage2Sub,
+                    stage3Sub,
                     textAlign: TextAlign.end,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 10.5,
                       color: AppColors.textSecondary,
                     ),
                   ),

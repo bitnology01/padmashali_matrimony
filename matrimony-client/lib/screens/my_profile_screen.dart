@@ -1119,7 +1119,7 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
         },
       };
 
-      final updated = await ClientStore.instance.updateMyProfile(payload);
+      final updated = await ClientStore.instance.patchMyProfile(payload);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile updated successfully.')),

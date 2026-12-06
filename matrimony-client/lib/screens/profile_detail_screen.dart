@@ -61,14 +61,16 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
             onPressed: () {
               Navigator.pop(ctx);
               setState(() {
-                _status = RequestStatus.pending;
+                _status = RequestStatus.adminPending;
                 _requestDate = 'Just now';
                 _responseDate = null;
               });
               widget.onSendRequest?.call();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Request sent to ${widget.profile.fullName}'),
+                  content: Text(
+                    'Request for ${widget.profile.fullName} sent to Admin for review',
+                  ),
                 ),
               );
             },
@@ -555,36 +557,70 @@ class _ConnectionStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isAdminPending = status == RequestStatus.adminPending;
+    final isPending = status == RequestStatus.pending;
     final isAccepted = status == RequestStatus.accepted;
     final isRejected = status == RequestStatus.rejected;
 
     const successColor = Color(0xFF16A34A);
+    const warningColor = Color(0xFFD97706);
     const dangerColor = Color(0xFFDC2626);
     const mutedColor = Color(0xFF64748B);
     const borderColor = Color(0xFFCBD5E1);
 
-    final Color lineColor = isAccepted
+    final adminDone = !isAdminPending;
+    final Color line1Color = isAdminPending ? warningColor : successColor;
+    final Color line2Color = isAccepted
         ? successColor
         : isRejected
             ? dangerColor
-            : borderColor;
+            : isPending
+                ? warningColor
+                : borderColor;
 
-    final Color stage2Color = isAccepted
+    final Color adminColor = isAdminPending ? warningColor : successColor;
+    final String adminLabel =
+        isAdminPending ? 'Admin Review' : 'Admin Processed';
+
+    final Color stage3Color = isAccepted
         ? successColor
         : isRejected
             ? dangerColor
-            : mutedColor;
+            : isPending
+                ? warningColor
+                : mutedColor;
 
-    final String stage2Label = isAccepted
+    final String stage3Label = isAccepted
         ? 'Groom Accepted'
         : isRejected
-            ? 'Groom Rejected'
-            : 'Pending';
+            ? 'Rejected'
+            : isPending
+                ? 'With Groom'
+                : 'Groom';
 
-    final String stage2Sub =
+    final String stage3Sub =
         responseDate != null && responseDate!.trim().isNotEmpty
             ? responseDate!
-            : (isAccepted || isRejected ? 'Responded' : 'Awaiting response');
+            : isAdminPending
+                ? 'Awaiting Admin'
+                : (isAccepted || isRejected ? 'Responded' : 'Awaiting Groom');
+
+    Widget dot({
+      required Color bg,
+      required Color border,
+      IconData? icon,
+    }) {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: border, width: 2),
+        ),
+        child: icon != null ? Icon(icon, color: Colors.white, size: 14) : null,
+      );
+    }
 
     return Card(
       elevation: 0,
@@ -614,59 +650,32 @@ class _ConnectionStatusCard extends StatelessWidget {
             ),
             const Divider(height: 18),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: const BoxDecoration(
-                      color: successColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 15,
-                    ),
+                  dot(
+                    bg: successColor,
+                    border: successColor,
+                    icon: Icons.check_rounded,
                   ),
-                  Expanded(
-                    child: Container(
-                      height: 3,
-                      color: lineColor,
-                    ),
+                  Expanded(child: Container(height: 3, color: line1Color)),
+                  dot(
+                    bg: adminDone ? successColor : Colors.white,
+                    border: adminColor,
+                    icon: adminDone ? Icons.check_rounded : null,
                   ),
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: isAccepted
-                          ? successColor
-                          : isRejected
-                              ? dangerColor
-                              : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isAccepted
-                            ? successColor
-                            : isRejected
-                                ? dangerColor
-                                : mutedColor.withValues(alpha: 0.45),
-                        width: 2,
-                      ),
-                    ),
-                    child: isAccepted
-                        ? const Icon(
-                            Icons.check_rounded,
-                            color: Colors.white,
-                            size: 15,
-                          )
+                  Expanded(child: Container(height: 3, color: line2Color)),
+                  dot(
+                    bg: isAccepted
+                        ? successColor
                         : isRejected
-                            ? const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                                size: 15,
-                              )
+                            ? dangerColor
+                            : Colors.white,
+                    border: stage3Color,
+                    icon: isAccepted
+                        ? Icons.check_rounded
+                        : isRejected
+                            ? Icons.close_rounded
                             : null,
                   ),
                 ],
@@ -674,15 +683,16 @@ class _ConnectionStatusCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Request Sent (Bride)',
+                        'Bride Sent',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: successColor,
                         ),
@@ -692,7 +702,31 @@ class _ConnectionStatusCard extends StatelessWidget {
                             ? requestDate!
                             : 'Sent',
                         style: const TextStyle(
+                          fontSize: 10.5,
+                          color: mutedColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        adminLabel,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
                           fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: adminColor,
+                        ),
+                      ),
+                      const Text(
+                        'Mediator',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10.5,
                           color: mutedColor,
                         ),
                       ),
@@ -704,19 +738,19 @@ class _ConnectionStatusCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        stage2Label,
+                        stage3Label,
                         textAlign: TextAlign.end,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: stage2Color,
+                          color: stage3Color,
                         ),
                       ),
                       Text(
-                        stage2Sub,
+                        stage3Sub,
                         textAlign: TextAlign.end,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 10.5,
                           color: mutedColor,
                         ),
                       ),

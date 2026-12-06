@@ -442,6 +442,84 @@ def monitor_requests(
     return query.order_by(MatchRequest.request_date.desc()).offset(skip).limit(limit).all()
 
 
+@router.post("/requests/{request_id}/process", response_model=MatchRequestOut)
+def process_match_request(
+    request_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin mediator forwards an ADMIN_PENDING request to the target Groom."""
+    req = db.get(MatchRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+    if req.status != MatchRequestStatus.ADMIN_PENDING:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request is not awaiting admin review")
+
+    req.status = MatchRequestStatus.PENDING
+    bride = db.get(Profile, req.bride_profile_id)
+    groom = db.get(Profile, req.groom_profile_id)
+
+    from app.services.notification_service import create_notification
+
+    if groom and bride:
+        create_notification(
+            db,
+            user_id=groom.user_id,
+            title="New Match Request",
+            message=f"You received a new match request from {bride.full_name} ({bride.profile_code}).",
+            notification_type="NEW_REQUEST",
+        )
+        create_notification(
+            db,
+            user_id=bride.user_id,
+            title="Request Forwarded to Groom",
+            message=f"Admin forwarded your match request to {groom.full_name} ({groom.profile_code}).",
+            notification_type="REQUEST_FORWARDED",
+        )
+
+    log_admin_action(db, current_user.id, "PROCESS_MATCH_REQUEST", "match_request", req.id)
+    db.commit()
+    db.refresh(req)
+    return req
+
+
+@router.post("/requests/{request_id}/reject", response_model=MatchRequestOut)
+def reject_match_request_by_admin(
+    request_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin mediator rejects an ADMIN_PENDING request before it reaches the Groom."""
+    req = db.get(MatchRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+    if req.status != MatchRequestStatus.ADMIN_PENDING:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request is not awaiting admin review")
+
+    req.status = MatchRequestStatus.REJECTED
+    req.response_date = datetime.now(timezone.utc)
+    req.responded_by = current_user.id
+
+    bride = db.get(Profile, req.bride_profile_id)
+    groom = db.get(Profile, req.groom_profile_id)
+
+    from app.services.notification_service import create_notification
+
+    if bride and groom:
+        create_notification(
+            db,
+            user_id=bride.user_id,
+            title="Request Declined",
+            message=f"Your match request for {groom.full_name} ({groom.profile_code}) was declined by Admin.",
+            notification_type="REQUEST_REJECTED",
+        )
+
+    log_admin_action(db, current_user.id, "REJECT_MATCH_REQUEST", "match_request", req.id)
+    db.commit()
+    db.refresh(req)
+    return req
+
+
 @router.post("/payments", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
 def record_payment(
     payload: PaymentCreate,

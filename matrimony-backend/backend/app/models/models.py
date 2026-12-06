@@ -56,6 +56,7 @@ class SubscriptionStatus(str, enum.Enum):
 
 
 class MatchRequestStatus(str, enum.Enum):
+    ADMIN_PENDING = "ADMIN_PENDING"
     PENDING = "PENDING"
     ACCEPTED = "ACCEPTED"
     REJECTED = "REJECTED"

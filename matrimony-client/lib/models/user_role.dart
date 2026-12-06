@@ -11,17 +11,20 @@ enum UserRole {
 }
 
 enum RequestStatus {
+  adminPending,
   pending,
   accepted,
   rejected;
 
   String get label => switch (this) {
+        RequestStatus.adminPending => 'Admin Review',
         RequestStatus.pending => 'Pending',
         RequestStatus.accepted => 'Accepted',
         RequestStatus.rejected => 'Rejected',
       };
 
   Color get color => switch (this) {
+        RequestStatus.adminPending => Colors.blue,
         RequestStatus.pending => Colors.orange,
         RequestStatus.accepted => Colors.green,
         RequestStatus.rejected => Colors.red,

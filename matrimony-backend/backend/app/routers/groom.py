@@ -29,7 +29,19 @@ def get_assigned_brides(
     if not groom_profile:
         return []
 
-    query = db.query(MatchRequest).filter(MatchRequest.groom_profile_id == groom_profile.id)
+    if status_filter == MatchRequestStatus.ADMIN_PENDING:
+        return []
+
+    query = db.query(MatchRequest).filter(
+        MatchRequest.groom_profile_id == groom_profile.id,
+        (
+            MatchRequest.status.in_([MatchRequestStatus.PENDING, MatchRequestStatus.ACCEPTED])
+            | (
+                (MatchRequest.status == MatchRequestStatus.REJECTED)
+                & (MatchRequest.responded_by == current_user.id)
+            )
+        ),
+    )
     if status_filter:
         query = query.filter(MatchRequest.status == status_filter)
     return query.order_by(MatchRequest.request_date.desc()).all()
@@ -41,7 +53,7 @@ def get_assigned_bride_detail(
     current_user: User = Depends(require_groom),
     db: Session = Depends(get_db),
 ):
-    """View full profile of a Bride who sent a request to this Groom. Rejects all other Brides."""
+    """View full profile of a Bride whose request was forwarded by Admin to this Groom."""
     groom_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
     if not groom_profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Groom profile not found")
@@ -51,6 +63,13 @@ def get_assigned_bride_detail(
         .filter(
             MatchRequest.bride_profile_id == bride_profile_id,
             MatchRequest.groom_profile_id == groom_profile.id,
+            (
+                MatchRequest.status.in_([MatchRequestStatus.PENDING, MatchRequestStatus.ACCEPTED])
+                | (
+                    (MatchRequest.status == MatchRequestStatus.REJECTED)
+                    & (MatchRequest.responded_by == current_user.id)
+                )
+            ),
         )
         .first()
     )

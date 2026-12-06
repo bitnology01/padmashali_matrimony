@@ -8,7 +8,7 @@ enum PaymentMode { cash, upi, bankTransfer, other }
 
 enum PaymentStatus { paid, unpaid, partial, refunded }
 
-enum MatchRequestStatus { pending, accepted, rejected, cancelled }
+enum MatchRequestStatus { adminPending, pending, accepted, rejected, cancelled }
 
 const List<String> kRashiOptions = [
   'Mesha (Aries)',

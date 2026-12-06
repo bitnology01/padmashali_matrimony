@@ -28,6 +28,11 @@ _PROFILE_EXTRA_COLUMNS = [
 def _ensure_profile_columns() -> None:
     inspector = inspect(engine)
     is_pg = engine.dialect.name == "postgresql"
+    if is_pg:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as ac_conn:
+            ac_conn.execute(
+                text("ALTER TYPE matchrequeststatus ADD VALUE IF NOT EXISTS 'ADMIN_PENDING'")
+            )
     with engine.begin() as conn:
         if "users" in inspector.get_table_names():
             user_cols = {col["name"] for col in inspector.get_columns("users")}

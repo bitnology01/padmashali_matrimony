@@ -134,6 +134,12 @@ class StatusBadge extends StatelessWidget {
 
   factory StatusBadge.request(MatchRequestStatus status) {
     switch (status) {
+      case MatchRequestStatus.adminPending:
+        return const StatusBadge(
+          label: 'Admin Review',
+          color: AppColors.primary,
+          backgroundColor: AppColors.primaryContainer,
+        );
       case MatchRequestStatus.pending:
         return const StatusBadge(
           label: 'Pending',

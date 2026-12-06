@@ -152,6 +152,8 @@ class BackendMapper {
 
   static MatchRequestStatus parseMatchStatus(dynamic value) {
     switch ((value ?? '').toString().toUpperCase()) {
+      case 'ADMIN_PENDING':
+        return MatchRequestStatus.adminPending;
       case 'ACCEPTED':
         return MatchRequestStatus.accepted;
       case 'REJECTED':

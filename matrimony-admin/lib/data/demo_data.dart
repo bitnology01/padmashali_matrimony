@@ -514,6 +514,22 @@ class DemoStore extends ChangeNotifier {
     await loadAllFromBackend();
   }
 
+  Future<void> processMatchRequestRemote(MatchRequest req) async {
+    if (req.id.trim().isEmpty) {
+      throw const ApiException('Missing backend request ID');
+    }
+    await _api.post('/api/admin/requests/${req.id}/process');
+    await loadAllFromBackend();
+  }
+
+  Future<void> rejectMatchRequestRemote(MatchRequest req) async {
+    if (req.id.trim().isEmpty) {
+      throw const ApiException('Missing backend request ID');
+    }
+    await _api.post('/api/admin/requests/${req.id}/reject');
+    await loadAllFromBackend();
+  }
+
   Future<void> recordPaymentRemote({
     required Profile profile,
     required double amount,

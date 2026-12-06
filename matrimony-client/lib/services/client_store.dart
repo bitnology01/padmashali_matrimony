@@ -311,7 +311,7 @@ class ClientStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<ProfileModel?> updateMyProfile(Map<String, dynamic> payload) async {
+  Future<ProfileModel?> patchMyProfile(Map<String, dynamic> payload) async {
     final resp =
         await _api.patch('/api/profiles/me', body: payload) as Map<String, dynamic>;
     currentUser = profileFromJson(resp);
@@ -369,6 +369,7 @@ class ClientStore extends ChangeNotifier {
   ) {
     final statusStr = (m['status'] ?? 'PENDING').toString().toUpperCase();
     final status = switch (statusStr) {
+      'ADMIN_PENDING' => RequestStatus.adminPending,
       'ACCEPTED' => RequestStatus.accepted,
       'REJECTED' => RequestStatus.rejected,
       _ => RequestStatus.pending,

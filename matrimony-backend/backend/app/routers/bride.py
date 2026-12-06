@@ -132,21 +132,14 @@ def send_match_request(
     req = MatchRequest(
         bride_profile_id=bride_profile.id,
         groom_profile_id=groom.id,
-        status=MatchRequestStatus.PENDING,
+        status=MatchRequestStatus.ADMIN_PENDING,
     )
     db.add(req)
-    create_notification(
-        db,
-        user_id=groom.user_id,
-        title="New Match Request",
-        message=f"You received a new match request from {bride_profile.full_name} ({bride_profile.profile_code}).",
-        notification_type="NEW_REQUEST",
-    )
     notify_admins(
         db,
-        title="New Match Request",
-        message=f"{bride_profile.full_name} ({bride_profile.profile_code}) sent a match request to {groom.full_name} ({groom.profile_code}).",
-        notification_type="NEW_REQUEST",
+        title="New Request for Admin Review",
+        message=f"{bride_profile.full_name} ({bride_profile.profile_code}) requested {groom.full_name} ({groom.profile_code}). Open Connections to process or reject.",
+        notification_type="ADMIN_REVIEW_REQUEST",
     )
     db.commit()
     db.refresh(req)
