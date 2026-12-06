@@ -3249,8 +3249,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () async {
-                      final phone =
-                          p.contactNumber.replaceAll(RegExp(r'\s+'), '');
+                      final phone = p.contactNumber
+                          .replaceAll(RegExp(r'\s+'), '')
+                          .replaceFirst(RegExp(r'^0+'), '');
                       final smsBody =
                           'Namaste ${p.fullName}! Welcome to Padmashali Matrimony.\n'
                           'Your profile has been created.\n\n'

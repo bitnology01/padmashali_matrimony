@@ -640,6 +640,12 @@ class PaymentDetailScreen extends StatelessWidget {
                           label: Text(tr('Edit Bill')),
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: () => _confirmDeletePayment(context, pay),
+                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        tooltip: tr('Delete Payment'),
+                      ),
                     ],
                   ),
                 ],
@@ -648,6 +654,56 @@ class PaymentDetailScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  void _confirmDeletePayment(BuildContext context, PaymentRecord pay) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(tr('Delete Payment')),
+        content: Text(
+          trArgs('Are you sure you want to delete payment {receipt}?', {
+            'receipt': pay.receiptNumber,
+          }),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.of(dialogCtx).pop();
+              final paymentId = int.tryParse(pay.id);
+              if (paymentId != null) {
+                try {
+                  await ApiClient.instance.deletePayment(paymentId);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString())),
+                    );
+                  }
+                  return;
+                }
+              }
+              DemoStore.instance.payments.removeWhere((p) => p.id == pay.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(tr('Payment deleted.'))),
+                );
+                Navigator.of(context).pop();
+              }
+            },
+            child: Text(tr('Delete')),
+          ),
+        ],
+      ),
     );
   }
 

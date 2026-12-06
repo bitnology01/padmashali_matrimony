@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/client_store.dart';
+
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../widgets/profile_grid_card.dart';
@@ -52,8 +54,11 @@ class DashboardScreen extends StatelessWidget {
         .where((r) => r.status == RequestStatus.accepted)
         .toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+    return RefreshIndicator(
+      onRefresh: () => ClientStore.instance.loadAll(role),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -121,6 +126,7 @@ class DashboardScreen extends StatelessWidget {
           },
         ),
       ],
+      ),
     );
   }
 }

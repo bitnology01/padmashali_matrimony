@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/user_role.dart';
 import '../services/api_client.dart';
@@ -72,16 +73,23 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      final lower = e.message.toLowerCase();
+      final isAuthError = e.statusCode == 401 ||
+          lower.contains('incorrect') ||
+          lower.contains('invalid') ||
+          lower.contains('password');
       setState(() {
         _isLoading = false;
-        _errorMessage = e.message;
+        _errorMessage = isAuthError
+            ? tr('Incorrect username or date of birth (password). Please check and try again.')
+            : e.message;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            'Unable to reach server. Check your network or server URL.';
+        _errorMessage = tr(
+            'Cannot connect to the server right now. Please check your internet connection and try again.');
       });
     }
   }
@@ -281,6 +289,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextField(
                                 controller: _passwordController,
                                 obscureText: _obscurePassword,
+                                inputFormatters: [_DobInputFormatter()],
                                 onSubmitted: (_) =>
                                     _isLoading ? null : _handleLogin(),
                                 decoration: InputDecoration(
@@ -459,6 +468,35 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DobInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    // Only auto-format as DD-MM-YYYY when the user is entering digits/dashes.
+    if (text.isEmpty || !RegExp(r'^[\d-]+$').hasMatch(text)) {
+      return newValue;
+    }
+
+    final digits = text.replaceAll('-', '');
+    final clamped = digits.length > 8 ? digits.substring(0, 8) : digits;
+    final buf = StringBuffer();
+    for (int i = 0; i < clamped.length; i++) {
+      if (i == 2 || i == 4) {
+        buf.write('-');
+      }
+      buf.write(clamped[i]);
+    }
+    final formatted = buf.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

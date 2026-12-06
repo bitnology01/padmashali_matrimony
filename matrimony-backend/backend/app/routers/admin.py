@@ -667,6 +667,36 @@ def generate_bill(
     return payment
 
 
+@router.delete("/payments/{payment_id}")
+def delete_payment(
+    payment_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete a payment record and its linked receipt."""
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+
+    db.query(Receipt).filter(Receipt.payment_id == payment_id).delete(
+        synchronize_session=False
+    )
+    log_admin_action(
+        db,
+        current_user.id,
+        "DELETE_PAYMENT",
+        f"payment:{payment_id}",
+        {
+            "payment_id": payment_id,
+            "user_id": payment.user_id,
+            "amount": str(payment.amount),
+        },
+    )
+    db.delete(payment)
+    db.commit()
+    return {"detail": "Payment deleted"}
+
+
 @router.get("/subscriptions", response_model=list[SubscriptionOut])
 def list_subscriptions(
     status_filter: SubscriptionStatus | None = None,

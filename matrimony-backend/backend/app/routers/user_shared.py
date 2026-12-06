@@ -145,11 +145,21 @@ async def upload_photo(
     folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}"
     public_id, url = upload_profile_image(file_bytes, folder)
 
+    has_primary = (
+        db.query(ProfileImage)
+        .filter(ProfileImage.profile_id == profile_id, ProfileImage.is_primary.is_(True))
+        .first()
+        is not None
+    )
+    # First uploaded image (Biodata) is never primary by default;
+    # the first personal/profile image (2nd upload) becomes primary.
+    make_primary = (existing_count >= 1) and not has_primary
+
     img = ProfileImage(
         profile_id=profile.id,
         cloudinary_public_id=public_id,
         image_url=url,
-        is_primary=(existing_count == 0),
+        is_primary=make_primary,
         display_order=existing_count + 1,
         uploaded_by=current_user.id,
     )

@@ -420,6 +420,10 @@ class ApiClient {
     return (res as Map).cast<String, dynamic>();
   }
 
+  Future<void> deletePayment(int paymentId) async {
+    await delete('/api/admin/payments/$paymentId');
+  }
+
   Future<Map<String, dynamic>> ocrBiodata(
       Uint8List bytes, String filename) async {
     final uri = Uri.parse('$baseUrl/api/admin/ocr-biodata');

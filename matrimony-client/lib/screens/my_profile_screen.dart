@@ -505,14 +505,15 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          InkWell(
-                                            onTap: () => _replacePhoto(index),
-                                            child: Icon(
-                                              Icons.edit_outlined,
-                                              size: 16,
-                                              color: colorScheme.primary,
+                                          if (index > 0)
+                                            InkWell(
+                                              onTap: () => _replacePhoto(index),
+                                              child: Icon(
+                                                Icons.edit_outlined,
+                                                size: 16,
+                                                color: colorScheme.primary,
+                                              ),
                                             ),
-                                          ),
                                           if (canDelete) ...[
                                             const SizedBox(width: 6),
                                             InkWell(
