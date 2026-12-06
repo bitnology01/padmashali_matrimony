@@ -1,0 +1,13 @@
+TRUNCATE TABLE
+  receipts,
+  payments,
+  subscriptions,
+  match_requests,
+  notifications,
+  profile_images,
+  profiles,
+  user_devices,
+  admin_activity_logs
+RESTART IDENTITY CASCADE;
+
+DELETE FROM users WHERE role != 'ADMIN';
