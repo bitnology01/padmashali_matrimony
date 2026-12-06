@@ -46,7 +46,7 @@ from app.schemas.schemas import (
     SubscriptionOut,
 )
 from app.services.audit_service import log_admin_action
-from app.services.cloudinary_service import delete_profile_image, get_signed_image_url
+from app.services.cloudinary_service import delete_profile_image, get_signed_image_url, upload_profile_image
 from app.services.notification_service import create_notification
 from app.services.ocr_service import parse_biodata_text
 
@@ -679,16 +679,16 @@ async def upload_company_signature(
     from app.core.config import get_settings
 
     settings = get_settings()
-    if settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY and settings.CLOUDINARY_API_SECRET:
-        import cloudinary.uploader
-
-        result = cloudinary.uploader.upload(
+    if (settings.IMAGEKIT_PRIVATE_KEY and settings.IMAGEKIT_URL_ENDPOINT) or (
+        settings.CLOUDINARY_CLOUD_NAME and settings.CLOUDINARY_API_KEY and settings.CLOUDINARY_API_SECRET
+    ):
+        _, sig_url = upload_profile_image(
             raw,
             folder="company/signature",
-            resource_type="image",
+            public_id="admin_signature",
             overwrite=True,
+            is_private=False,
         )
-        sig_url = result["secure_url"]
     else:
         content_type = (file.content_type or "image/png").lower()
         if not content_type.startswith("image/"):

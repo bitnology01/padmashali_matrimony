@@ -40,6 +40,39 @@ def _attach_signed_urls(profile: Profile) -> Profile:
     return profile
 
 
+async def _validate_and_read_image(file: UploadFile) -> bytes:
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG, PNG, or WEBP images are allowed")
+    file_bytes = await file.read()
+    if len(file_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit")
+    return file_bytes
+
+
+def _overwrite_profile_image(
+    db: Session,
+    profile: Profile,
+    img: ProfileImage,
+    file_bytes: bytes,
+    uploaded_by: int,
+) -> ProfileImage:
+    """Overwrite an existing ProfileImage asset in Cloudinary and update its DB record."""
+    folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}"
+    public_id, url = upload_profile_image(
+        file_bytes,
+        folder,
+        public_id=img.cloudinary_public_id,
+        overwrite=True,
+    )
+    img.cloudinary_public_id = public_id
+    img.image_url = url
+    img.uploaded_by = uploaded_by
+    db.commit()
+    db.refresh(img)
+    img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    return img
+
+
 @router.get("/api/profiles/me", response_model=ProfilePublicOut)
 def get_my_profile(
     current_user: User = Depends(require_bride_or_groom),
@@ -75,10 +108,11 @@ def update_my_profile(
 async def upload_photo(
     profile_id: int,
     file: UploadFile = File(...),
+    replace_image_id: int | None = None,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Upload a profile photo (max 3 per profile). Admin can upload to any; users only to own."""
+    """Upload a profile photo (max 3 per profile), or overwrite an existing photo if replace_image_id is given."""
     profile = db.get(Profile, profile_id)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
@@ -86,12 +120,17 @@ async def upload_photo(
     if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to upload to this profile")
 
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG, PNG, or WEBP images are allowed")
+    file_bytes = await _validate_and_read_image(file)
 
-    file_bytes = await file.read()
-    if len(file_bytes) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit")
+    if replace_image_id is not None:
+        existing_img = (
+            db.query(ProfileImage)
+            .filter(ProfileImage.id == replace_image_id, ProfileImage.profile_id == profile_id)
+            .first()
+        )
+        if not existing_img:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image to replace not found")
+        return _overwrite_profile_image(db, profile, existing_img, file_bytes, current_user.id)
 
     settings_row = db.query(AppSetting).first()
     max_photos = settings_row.max_photos_per_profile if settings_row else 3
@@ -116,6 +155,30 @@ async def upload_photo(
     db.refresh(img)
     img.image_url = get_signed_image_url(img.cloudinary_public_id)
     return img
+
+
+@router.put("/api/profiles/{profile_id}/images/{image_id}", response_model=ProfileImageOut)
+async def replace_photo(
+    profile_id: int,
+    image_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Overwrite an existing profile photo in place (including the primary/card photo)."""
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to update this photo")
+
+    img = db.query(ProfileImage).filter(ProfileImage.id == image_id, ProfileImage.profile_id == profile_id).first()
+    if not img:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+
+    file_bytes = await _validate_and_read_image(file)
+    return _overwrite_profile_image(db, profile, img, file_bytes, current_user.id)
 
 
 @router.delete("/api/profiles/{profile_id}/images/{image_id}")
@@ -203,7 +266,7 @@ async def upload_kundli_image(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Upload a Kundli image for a profile and store its URL in horoscope_details."""
+    """Upload or overwrite a Kundli image for a profile and store its URL in horoscope_details."""
     profile = db.get(Profile, profile_id)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
@@ -211,18 +274,17 @@ async def upload_kundli_image(
     if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG, PNG, or WEBP images are allowed")
-
-    file_bytes = await file.read()
-    if len(file_bytes) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit")
+    file_bytes = await _validate_and_read_image(file)
 
     folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}/kundli"
-    public_id, _ = upload_profile_image(file_bytes, folder)
+    public_id, _ = upload_profile_image(file_bytes, folder, public_id="kundli", overwrite=True)
     signed_url = get_signed_image_url(public_id)
 
     horoscope = dict(profile.horoscope_details or {})
+    old_public_id = horoscope.get("kundli_public_id")
+    if old_public_id and str(old_public_id) != public_id:
+        delete_profile_image(str(old_public_id))
+
     horoscope["kundli_image_url"] = signed_url
     horoscope["kundli_public_id"] = public_id
     profile.horoscope_details = horoscope
