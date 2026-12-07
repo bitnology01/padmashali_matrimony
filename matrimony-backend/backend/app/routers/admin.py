@@ -125,107 +125,119 @@ def create_account_and_profile(
     db: Session = Depends(get_db),
 ):
     """Atomically create User, Profile, Subscription, optional Payment + Receipt, and Audit Log."""
-    incoming_phone = (payload.mobile_number or payload.profile.contact_phone or "").strip()
-    incoming_key = _normalize_phone_key(incoming_phone)
-    if incoming_key:
-        existing_users = db.query(User.mobile_number).filter(User.mobile_number.isnot(None)).all()
-        existing_profiles = db.query(Profile.contact_phone).filter(Profile.contact_phone.isnot(None)).all()
-        for (num,) in existing_users + existing_profiles:
-            if _normalize_phone_key(num) == incoming_key:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="A user with this mobile number already exists.",
-                )
+    import logging
 
-    profile_code = _next_profile_code(db, payload.gender)
-    username = profile_code.lower()
-    temp_password = (
-        payload.profile.date_of_birth.strftime("%d-%m-%Y")
-        if payload.profile.date_of_birth
-        else _generate_temp_password()
-    )
-    role = UserRole.BRIDE if payload.gender == "BRIDE" else UserRole.GROOM
+    try:
+        incoming_phone = (payload.mobile_number or payload.profile.contact_phone or "").strip()
+        incoming_key = _normalize_phone_key(incoming_phone)
+        if incoming_key:
+            existing_users = db.query(User.mobile_number).filter(User.mobile_number.isnot(None)).all()
+            existing_profiles = db.query(Profile.contact_phone).filter(Profile.contact_phone.isnot(None)).all()
+            for (num,) in existing_users + existing_profiles:
+                if _normalize_phone_key(num) == incoming_key:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="A user with this mobile number already exists.",
+                    )
 
-    user = User(
-        username=username,
-        password_hash=hash_password(temp_password),
-        admin_encrypted_password=encrypt_admin_password(temp_password),
-        role=role,
-        mobile_number=payload.mobile_number,
-        is_active=True,
-        must_change_password=False,
-    )
-    db.add(user)
-    db.flush()
-
-    profile_data = payload.profile.model_dump()
-    profile = Profile(
-        user_id=user.id,
-        profile_code=profile_code,
-        gender=payload.gender,
-        admin_remarks=payload.admin_remarks,
-        created_by=current_user.id,
-        **profile_data,
-    )
-    db.add(profile)
-    db.flush()
-
-    app_settings = db.query(AppSetting).first()
-    sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
-    start_date = payload.payment_date or ist_today()
-    expiry_date = start_date + timedelta(days=sub_days)
-
-    initial_sub_status = (
-        SubscriptionStatus.CANCELLED
-        if payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED)
-        else SubscriptionStatus.ACTIVE
-    )
-    subscription = Subscription(
-        user_id=user.id,
-        start_date=start_date,
-        expiry_date=expiry_date,
-        subscription_status=initial_sub_status,
-    )
-    db.add(subscription)
-    db.flush()
-
-    receipt_number = None
-    if payload.amount is not None:
-        payment = Payment(
-            user_id=user.id,
-            subscription_id=subscription.id,
-            amount=payload.amount,
-            payment_date=start_date,
-            payment_mode=payload.payment_mode,
-            transaction_reference=payload.transaction_reference,
-            payment_status=payload.payment_status,
-            admin_remarks=payload.admin_remarks,
-            created_by=current_user.id,
+        profile_code = _next_profile_code(db, payload.gender)
+        username = profile_code.lower()
+        temp_password = (
+            payload.profile.date_of_birth.strftime("%d-%m-%Y")
+            if payload.profile.date_of_birth
+            else _generate_temp_password()
         )
-        db.add(payment)
+        role = UserRole.BRIDE if payload.gender == "BRIDE" else UserRole.GROOM
+
+        user = User(
+            username=username,
+            password_hash=hash_password(temp_password),
+            admin_encrypted_password=encrypt_admin_password(temp_password),
+            role=role,
+            mobile_number=payload.mobile_number,
+            is_active=True,
+            must_change_password=False,
+        )
+        db.add(user)
         db.flush()
 
-        receipt_number = f"RCPT-{start_date.strftime('%Y%m%d')}-{payment.id:05d}"
-        db.add(Receipt(payment_id=payment.id, receipt_number=receipt_number))
+        profile_data = payload.profile.model_dump()
+        profile = Profile(
+            user_id=user.id,
+            profile_code=profile_code,
+            gender=payload.gender,
+            admin_remarks=payload.admin_remarks,
+            created_by=current_user.id,
+            **profile_data,
+        )
+        db.add(profile)
+        db.flush()
 
-    log_admin_action(
-        db,
-        admin_user_id=current_user.id,
-        action="CREATE_ACCOUNT",
-        target=profile_code,
-        details={"user_id": user.id, "role": role.value},
-    )
+        app_settings = db.query(AppSetting).first()
+        sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
+        start_date = payload.payment_date or ist_today()
+        expiry_date = start_date + timedelta(days=sub_days)
 
-    db.commit()
-    return AdminCreateAccountResponse(
-        profile_id=profile.id,
-        profile_code=profile_code,
-        user_id=user.id,
-        username=username,
-        temporary_password=temp_password,
-        subscription_expiry=expiry_date,
-        receipt_number=receipt_number,
-    )
+        initial_sub_status = (
+            SubscriptionStatus.CANCELLED
+            if payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED)
+            else SubscriptionStatus.ACTIVE
+        )
+        subscription = Subscription(
+            user_id=user.id,
+            start_date=start_date,
+            expiry_date=expiry_date,
+            subscription_status=initial_sub_status,
+        )
+        db.add(subscription)
+        db.flush()
+
+        receipt_number = None
+        if payload.amount is not None:
+            payment = Payment(
+                user_id=user.id,
+                subscription_id=subscription.id,
+                amount=payload.amount,
+                payment_date=start_date,
+                payment_mode=payload.payment_mode,
+                transaction_reference=payload.transaction_reference,
+                payment_status=payload.payment_status,
+                admin_remarks=payload.admin_remarks,
+                created_by=current_user.id,
+            )
+            db.add(payment)
+            db.flush()
+
+            receipt_number = f"RCPT-{start_date.strftime('%Y%m%d')}-{payment.id:05d}"
+            db.add(Receipt(payment_id=payment.id, receipt_number=receipt_number))
+
+        log_admin_action(
+            db,
+            admin_user_id=current_user.id,
+            action="CREATE_ACCOUNT",
+            target=profile_code,
+            details={"user_id": user.id, "role": role.value},
+        )
+
+        db.commit()
+        return AdminCreateAccountResponse(
+            profile_id=profile.id,
+            profile_code=profile_code,
+            user_id=user.id,
+            username=username,
+            temporary_password=temp_password,
+            subscription_expiry=expiry_date,
+            receipt_number=receipt_number,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        db.rollback()
+        logging.getLogger(__name__).exception("Create account failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Create account error ({type(exc).__name__}): {exc}",
+        )
 
 
 @router.get("/profiles", response_model=list[AdminProfileOut])
