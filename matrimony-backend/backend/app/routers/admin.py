@@ -128,11 +128,11 @@ def create_account_and_profile(
     import logging
 
     try:
-        incoming_phone = (payload.mobile_number or payload.profile.contact_phone or "").strip()
+        incoming_phone = (payload.mobile_number or payload.profile.contact_number or "").strip()
         incoming_key = _normalize_phone_key(incoming_phone)
         if incoming_key:
             existing_users = db.query(User.mobile_number).filter(User.mobile_number.isnot(None)).all()
-            existing_profiles = db.query(Profile.contact_phone).filter(Profile.contact_phone.isnot(None)).all()
+            existing_profiles = db.query(Profile.contact_number).filter(Profile.contact_number.isnot(None)).all()
             for (num,) in existing_users + existing_profiles:
                 if _normalize_phone_key(num) == incoming_key:
                     raise HTTPException(
