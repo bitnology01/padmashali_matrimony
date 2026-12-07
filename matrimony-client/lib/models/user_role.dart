@@ -51,8 +51,6 @@ class ProfileModel {
     this.timeOfBirth = '',
     this.placeOfBirth = '',
     this.rashi = '',
-    this.nakshatra = '',
-    this.pada = '',
     this.manglik = '',
     this.grahaDetails = '',
     this.kundliImageUrl = '',
@@ -84,7 +82,6 @@ class ProfileModel {
     this.diet = '',
     this.smoking = '',
     this.drinking = '',
-    this.willingToRelocate = '',
     this.instagramUrl = '',
     this.facebookUrl = '',
     required this.partnerAgeRange,
@@ -116,8 +113,6 @@ class ProfileModel {
   final String timeOfBirth;
   final String placeOfBirth;
   final String rashi;
-  final String nakshatra;
-  final String pada;
   final String manglik;
   final String grahaDetails;
   final String kundliImageUrl;
@@ -134,7 +129,6 @@ class ProfileModel {
   final String diet;
   final String smoking;
   final String drinking;
-  final String willingToRelocate;
 
   final String education;
   final String institution;
@@ -212,8 +206,6 @@ class ProfileModel {
       timeOfBirth: timeOfBirth,
       placeOfBirth: placeOfBirth,
       rashi: rashi,
-      nakshatra: nakshatra,
-      pada: pada,
       manglik: manglik,
       grahaDetails: grahaDetails,
       kundliImageUrl: kundliImageUrl,
@@ -245,7 +237,6 @@ class ProfileModel {
       diet: diet,
       smoking: smoking,
       drinking: drinking,
-      willingToRelocate: willingToRelocate,
       partnerAgeRange: partnerAgeRange,
       partnerHeightRange: partnerHeightRange,
       partnerEducation: partnerEducation,

@@ -25,36 +25,6 @@ const List<String> kRashiOptions = [
   'Meena (Pisces)',
 ];
 
-const List<String> kNakshatraOptions = [
-  'Ashwini',
-  'Bharani',
-  'Krittika',
-  'Rohini',
-  'Mrigashira',
-  'Ardra',
-  'Punarvasu',
-  'Pushya',
-  'Ashlesha',
-  'Magha',
-  'Purva Phalguni',
-  'Uttara Phalguni',
-  'Hasta',
-  'Chitra',
-  'Swati',
-  'Vishakha',
-  'Anuradha',
-  'Jyeshtha',
-  'Mula',
-  'Purva Ashadha',
-  'Uttara Ashadha',
-  'Shravana',
-  'Dhanishta',
-  'Shatabhisha',
-  'Purva Bhadrapada',
-  'Uttara Bhadrapada',
-  'Revati',
-];
-
 class ProfilePhoto {
   final String id;
   final int? backendId;
@@ -125,8 +95,6 @@ class Profile {
   final String timeOfBirth;
   final String placeOfBirth;
   final String rashi;
-  final String nakshatra;
-  final String pada;
   final String manglik;
   final String grahaDetails;
   final String kundliImageUrl;
@@ -161,7 +129,6 @@ class Profile {
   final String city;
   final String state;
   final String country;
-  final String willingToRelocate;
   final String currentLocation;
 
   // 7. Contact & Address
@@ -213,8 +180,6 @@ class Profile {
     this.timeOfBirth = '',
     this.placeOfBirth = '',
     this.rashi = '',
-    this.nakshatra = '',
-    this.pada = '',
     this.manglik = '',
     this.grahaDetails = '',
     this.kundliImageUrl = '',
@@ -247,7 +212,6 @@ class Profile {
     this.city = '',
     this.state = '',
     this.country = 'India',
-    this.willingToRelocate = '',
     this.preferredAgeRange = '',
     this.preferredHeightRange = '',
     this.preferredEducation = '',
@@ -325,8 +289,6 @@ class Profile {
     String? timeOfBirth,
     String? placeOfBirth,
     String? rashi,
-    String? nakshatra,
-    String? pada,
     String? manglik,
     String? grahaDetails,
     String? kundliImageUrl,
@@ -359,7 +321,6 @@ class Profile {
     String? city,
     String? state,
     String? country,
-    String? willingToRelocate,
     String? preferredAgeRange,
     String? preferredHeightRange,
     String? preferredEducation,
@@ -401,8 +362,6 @@ class Profile {
       timeOfBirth: timeOfBirth ?? this.timeOfBirth,
       placeOfBirth: placeOfBirth ?? this.placeOfBirth,
       rashi: rashi ?? this.rashi,
-      nakshatra: nakshatra ?? this.nakshatra,
-      pada: pada ?? this.pada,
       manglik: manglik ?? this.manglik,
       grahaDetails: grahaDetails ?? this.grahaDetails,
       kundliImageUrl: kundliImageUrl ?? this.kundliImageUrl,
@@ -438,7 +397,6 @@ class Profile {
       city: city ?? this.city,
       state: state ?? this.state,
       country: country ?? this.country,
-      willingToRelocate: willingToRelocate ?? this.willingToRelocate,
       preferredAgeRange: preferredAgeRange ?? this.preferredAgeRange,
       preferredHeightRange: preferredHeightRange ?? this.preferredHeightRange,
       preferredEducation: preferredEducation ?? this.preferredEducation,

@@ -244,8 +244,6 @@ class BackendMapper {
       timeOfBirth: (horoscope['time_of_birth'] ?? '').toString(),
       placeOfBirth: (horoscope['place_of_birth'] ?? '').toString(),
       rashi: (horoscope['rashi'] ?? '').toString(),
-      nakshatra: (horoscope['nakshatra'] ?? '').toString(),
-      pada: (horoscope['pada'] ?? '').toString(),
       manglik: (horoscope['manglik'] ?? '').toString(),
       grahaDetails: (horoscope['graha_details'] ?? '').toString(),
       kundliImageUrl: (horoscope['kundli_image_url'] ?? '').toString(),
@@ -278,7 +276,6 @@ class BackendMapper {
       city: (lifestyle['city'] ?? address['city'] ?? '').toString(),
       state: (lifestyle['state'] ?? address['state'] ?? '').toString(),
       country: (lifestyle['country'] ?? address['country'] ?? 'India').toString(),
-      willingToRelocate: (lifestyle['willing_to_relocate'] ?? '').toString(),
       preferredAgeRange: (prefs['age_range'] ?? '').toString(),
       preferredHeightRange: (prefs['height_range'] ?? '').toString(),
       preferredEducation: (prefs['education'] ?? '').toString(),
@@ -351,8 +348,6 @@ class BackendMapper {
         'time_of_birth': p.timeOfBirth.trim(),
         'place_of_birth': p.placeOfBirth.trim(),
         'rashi': p.rashi.trim(),
-        'nakshatra': p.nakshatra.trim(),
-        'pada': p.pada.trim(),
         'manglik': p.manglik.trim(),
         'graha_details': p.grahaDetails.trim(),
         if (p.kundliImageUrl.trim().isNotEmpty)
@@ -377,7 +372,6 @@ class BackendMapper {
         'city': city,
         'state': state,
         'country': country,
-        'willing_to_relocate': p.willingToRelocate.trim(),
       },
       'partner_preferences': {
         'age_range': p.preferredAgeRange.trim(),

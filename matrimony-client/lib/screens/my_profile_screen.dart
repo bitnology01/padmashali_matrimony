@@ -645,8 +645,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Time of Birth', _val(p.timeOfBirth)),
             ('Place of Birth', _val(p.placeOfBirth)),
             ('Rashi', _val(p.rashi)),
-            ('Nakshatra', _val(p.nakshatra)),
-            ('Pada', _val(p.pada)),
             ('Manglik', _val(p.manglik)),
             ('Graha Details', _val(p.grahaDetails)),
           ],
@@ -682,7 +680,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('City', _val(p.city.isNotEmpty ? p.city : p.currentLocation)),
             ('State', _val(p.state)),
             ('Country', _val(p.country)),
-            ('Willing to Relocate', _val(p.willingToRelocate)),
           ],
         ),
         _ProfileInfoBlock(
@@ -916,7 +913,8 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
 
-  late final TextEditingController _heightCmCtrl;
+  int _heightFeet = 5;
+  int _heightInches = 5;
   late final TextEditingController _weightKgCtrl;
   late final TextEditingController _maritalStatusCtrl;
   late final TextEditingController _motherTongueCtrl;
@@ -928,8 +926,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _timeOfBirthCtrl;
   late final TextEditingController _placeOfBirthCtrl;
   late final TextEditingController _rashiCtrl;
-  late final TextEditingController _nakshatraCtrl;
-  late final TextEditingController _padaCtrl;
   late final TextEditingController _manglikCtrl;
   late final TextEditingController _grahaDetailsCtrl;
   late final TextEditingController _educationCtrl;
@@ -949,7 +945,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _dietCtrl;
   late final TextEditingController _smokingCtrl;
   late final TextEditingController _drinkingCtrl;
-  late final TextEditingController _willingToRelocateCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _stateCtrl;
   late final TextEditingController _countryCtrl;
@@ -962,7 +957,7 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   void initState() {
     super.initState();
     final p = widget.profile;
-    _heightCmCtrl = TextEditingController(text: _heightToCmText(p.height));
+    _initHeightFromText(p.height);
     _weightKgCtrl = TextEditingController(
       text: p.weight.replaceAll(RegExp(r'[^0-9]'), ''),
     );
@@ -981,8 +976,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _timeOfBirthCtrl = TextEditingController(text: p.timeOfBirth);
     _placeOfBirthCtrl = TextEditingController(text: p.placeOfBirth);
     _rashiCtrl = TextEditingController(text: p.rashi);
-    _nakshatraCtrl = TextEditingController(text: p.nakshatra);
-    _padaCtrl = TextEditingController(text: p.pada);
     _manglikCtrl = TextEditingController(text: p.manglik);
     _grahaDetailsCtrl = TextEditingController(text: p.grahaDetails);
     _educationCtrl = TextEditingController(text: p.education);
@@ -1002,7 +995,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _dietCtrl = TextEditingController(text: p.diet);
     _smokingCtrl = TextEditingController(text: p.smoking);
     _drinkingCtrl = TextEditingController(text: p.drinking);
-    _willingToRelocateCtrl = TextEditingController(text: p.willingToRelocate);
     _cityCtrl = TextEditingController(
       text: p.city.isNotEmpty ? p.city : p.currentLocation,
     );
@@ -1017,7 +1009,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   @override
   void dispose() {
     for (final c in [
-      _heightCmCtrl,
       _weightKgCtrl,
       _maritalStatusCtrl,
       _motherTongueCtrl,
@@ -1029,8 +1020,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _timeOfBirthCtrl,
       _placeOfBirthCtrl,
       _rashiCtrl,
-      _nakshatraCtrl,
-      _padaCtrl,
       _manglikCtrl,
       _grahaDetailsCtrl,
       _educationCtrl,
@@ -1050,7 +1039,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _dietCtrl,
       _smokingCtrl,
       _drinkingCtrl,
-      _willingToRelocateCtrl,
       _cityCtrl,
       _stateCtrl,
       _countryCtrl,
@@ -1062,6 +1050,23 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _initHeightFromText(String raw) {
+    final lower = raw.trim().toLowerCase();
+    final ftIn = RegExp(r'(\d+)\s*(?:ft|feet|\x27)\s*(\d+)?').firstMatch(lower);
+    if (ftIn != null) {
+      _heightFeet = (int.tryParse(ftIn.group(1) ?? '') ?? 5).clamp(3, 8);
+      _heightInches = (int.tryParse(ftIn.group(2) ?? '') ?? 5).clamp(0, 11);
+      return;
+    }
+    final cmStr = _heightToCmText(raw);
+    final cm = int.tryParse(cmStr);
+    if (cm != null && cm > 0) {
+      final totalIn = (cm / 2.54).round();
+      _heightFeet = (totalIn ~/ 12).clamp(3, 8);
+      _heightInches = (totalIn % 12).clamp(0, 11);
+    }
   }
 
   String _heightToCmText(String heightStr) {
@@ -1097,12 +1102,12 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     setState(() => _saving = true);
 
     try {
-      final heightCm = int.tryParse(_heightCmCtrl.text.trim());
+      final heightCm = ((_heightFeet * 12 + _heightInches) * 2.54).round();
       final weightKg = int.tryParse(_weightKgCtrl.text.trim());
       final income = double.tryParse(_incomeCtrl.text.trim());
 
       final payload = <String, dynamic>{
-        if (heightCm != null) 'height_cm': heightCm,
+        'height_cm': heightCm,
         if (weightKg != null) 'weight_kg': weightKg,
         'marital_status': _nonEmpty(_maritalStatusCtrl),
         'mother_tongue': _motherTongueCtrl.text.trim() == 'Other'
@@ -1124,8 +1129,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           'time_of_birth': _timeOfBirthCtrl.text.trim(),
           'place_of_birth': _placeOfBirthCtrl.text.trim(),
           'rashi': _rashiCtrl.text.trim(),
-          'nakshatra': _nakshatraCtrl.text.trim(),
-          'pada': _padaCtrl.text.trim(),
           'manglik': _manglikCtrl.text.trim(),
           'graha_details': _grahaDetailsCtrl.text.trim(),
           if (widget.profile.kundliImageUrl.isNotEmpty)
@@ -1149,7 +1152,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           'diet': _dietCtrl.text.trim(),
           'smoking': _smokingCtrl.text.trim(),
           'drinking': _drinkingCtrl.text.trim(),
-          'willing_to_relocate': _willingToRelocateCtrl.text.trim(),
           'instagram_url': _instagramCtrl.text.trim(),
           'facebook_url': _facebookCtrl.text.trim(),
         },
@@ -1200,36 +1202,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     'Makara (Capricorn)',
     'Kumbha (Aquarius)',
     'Meena (Pisces)',
-  ];
-
-  static const List<String> _nakshatraOptions = [
-    'Ashwini',
-    'Bharani',
-    'Krittika',
-    'Rohini',
-    'Mrigashira',
-    'Ardra',
-    'Punarvasu',
-    'Pushya',
-    'Ashlesha',
-    'Magha',
-    'Purva Phalguni',
-    'Uttara Phalguni',
-    'Hasta',
-    'Chitra',
-    'Swati',
-    'Vishakha',
-    'Anuradha',
-    'Jyeshtha',
-    'Mula',
-    'Purva Ashadha',
-    'Uttara Ashadha',
-    'Shravana',
-    'Dhanishta',
-    'Shatabhisha',
-    'Purva Bhadrapada',
-    'Uttara Bhadrapada',
-    'Revati',
   ];
 
   Widget _field(
@@ -1504,18 +1476,60 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _lockedField('WhatsApp Number', p.whatsappNumber),
             ]),
             _section('1. Basic Details', [
-              _field(
-                'Height (cm)',
-                _heightCmCtrl,
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return null;
-                  final n = int.tryParse(v.trim());
-                  if (n == null || n < 100 || n > 250) {
-                    return 'Enter height between 100 and 250 cm';
-                  }
-                  return null;
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: DropdownButtonFormField<int>(
+                        value: _heightFeet,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: tr('Height (Feet)'),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
+                        items: [3, 4, 5, 6, 7, 8]
+                            .map((f) => DropdownMenuItem<int>(
+                                  value: f,
+                                  child: Text('$f ft'),
+                                ))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _heightFeet = v);
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: DropdownButtonFormField<int>(
+                        value: _heightInches,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: tr('Height (Inches)'),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          isDense: true,
+                        ),
+                        items: List<int>.generate(12, (i) => i)
+                            .map((inch) => DropdownMenuItem<int>(
+                                  value: inch,
+                                  child: Text('$inch in'),
+                                ))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _heightInches = v);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
               _field(
                 'Weight (kg)',
@@ -1561,9 +1575,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _timePickerField('Time of Birth', _timeOfBirthCtrl),
               _field('Place of Birth', _placeOfBirthCtrl),
               _dropdownField('Rashi', _rashiCtrl, _rashiOptions),
-              _dropdownField('Nakshatra', _nakshatraCtrl, _nakshatraOptions),
-              _segmentedField(
-                  'Pada', _padaCtrl, const ['1', '2', '3', '4']),
               _segmentedField(
                   'Manglik', _manglikCtrl, const ['Yes', 'No', 'Not sure']),
               _field('Graha Details', _grahaDetailsCtrl, maxLines: 2),
@@ -1597,8 +1608,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
                   'Smoking', _smokingCtrl, const ['No', 'Sometimes', 'Yes']),
               _segmentedField(
                   'Drinking', _drinkingCtrl, const ['No', 'Sometimes', 'Yes']),
-              _segmentedField('Willing to Relocate', _willingToRelocateCtrl,
-                  const ['Yes', 'No', 'Maybe']),
               _field('City', _cityCtrl),
               _field('State', _stateCtrl),
               _field('Country', _countryCtrl),

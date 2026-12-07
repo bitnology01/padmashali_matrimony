@@ -390,8 +390,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('Time of Birth', _displayVal(p.timeOfBirth)),
               ('Place of Birth', _displayVal(p.placeOfBirth)),
               ('Rashi', _displayVal(p.rashi)),
-              ('Nakshatra', _displayVal(p.nakshatra)),
-              ('Pada', _displayVal(p.pada)),
               ('Manglik', _displayVal(p.manglik)),
               ('Graha Details', _displayVal(p.grahaDetails)),
             ],
@@ -431,7 +429,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('City', _displayVal(p.city.isNotEmpty ? p.city : p.currentLocation)),
               ('State', _displayVal(p.state)),
               ('Country', _displayVal(p.country)),
-              ('Willing to Relocate', _displayVal(p.willingToRelocate)),
             ],
           ),
           if (p.instagramUrl.trim().isNotEmpty ||

@@ -69,8 +69,26 @@ def _attach_admin_fields(profile: Profile) -> Profile:
 
 def _next_profile_code(db: Session, gender: str) -> str:
     prefix = "BRD" if gender == "BRIDE" else "GRM"
-    count = db.query(func.count(Profile.id)).filter(Profile.gender == gender).scalar() or 0
-    return f"{prefix}{1001 + count}"
+    existing_codes = [
+        code
+        for (code,) in db.query(Profile.profile_code)
+        .filter(Profile.profile_code.like(f"{prefix}%"))
+        .all()
+        if code
+    ]
+    max_num = 1000
+    for code in existing_codes:
+        suffix = code[len(prefix):]
+        if suffix.isdigit():
+            max_num = max(max_num, int(suffix))
+    candidate_num = max_num + 1
+    while True:
+        candidate = f"{prefix}{candidate_num}"
+        taken_profile = db.query(Profile.id).filter(Profile.profile_code == candidate).first()
+        taken_user = db.query(User.id).filter(User.username == candidate.lower()).first()
+        if not taken_profile and not taken_user:
+            return candidate
+        candidate_num += 1
 
 
 @router.get("/dashboard")
@@ -852,7 +870,7 @@ async def ocr_biodata(
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="OCR test error: GEMINI_API_KEY is not configured in backend environment.",
+            detail="Please proceed with manual entry, currently OCR extraction is not working.",
         )
 
     raw = await file.read()
@@ -882,13 +900,26 @@ async def ocr_biodata(
         '  "complexion": "",\n'
         '  "religion": "",\n'
         '  "caste": "",\n'
+        '  "gotra": "",\n'
+        '  "rashi": "",\n'
         '  "education": "",\n'
         '  "occupation": "",\n'
+        '  "annual_income": "",\n'
         '  "marital_status": "",\n'
         '  "father_name": "",\n'
         '  "father_occupation": "",\n'
+        '  "father_age": "",\n'
         '  "mother_name": "",\n'
-        '  "siblings": "",\n'
+        '  "mother_occupation": "",\n'
+        '  "mother_age": "",\n'
+        '  "brothers": "number of brothers as digits if mentioned, else empty string",\n'
+        '  "brother_details": "names/marital/occupation details of brothers if mentioned",\n'
+        '  "sisters": "number of sisters as digits if mentioned, else empty string",\n'
+        '  "sister_details": "names/marital/occupation details of sisters if mentioned",\n'
+        '  "siblings": "summary of brothers and sisters if unsplit",\n'
+        '  "native_place": "",\n'
+        '  "family_type_and_location": "",\n'
+        '  "family_notes": "maternal uncle (mama), grandfather, or other family details if mentioned",\n'
         '  "address_line": "",\n'
         '  "contact_phone": "primary 10-digit phone number if found",\n'
         '  "about_me": "",\n'
@@ -931,12 +962,12 @@ async def ocr_biodata(
         err_body = exc.read().decode("utf-8", errors="ignore")
         logging.getLogger(__name__).exception("OCR Gemini HTTP %s: %s", exc.code, err_body)
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Gemini HTTP {exc.code}: {err_body or exc.reason}",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Please proceed with manual entry, currently OCR extraction is not working.",
         )
     except Exception as exc:
         logging.getLogger(__name__).exception("OCR biodata extraction failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"OCR error ({type(exc).__name__}): {exc}",
+            detail="Please proceed with manual entry, currently OCR extraction is not working.",
         )

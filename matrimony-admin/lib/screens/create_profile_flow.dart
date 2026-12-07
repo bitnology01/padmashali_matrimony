@@ -50,9 +50,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   int _heightFeet = 5;
   int _heightInches = 5;
   final _height = TextEditingController(text: '5 ft 5 in');
-  final _heightFeetCtrl = TextEditingController(text: '5.42');
-  final _heightInchesCtrl = TextEditingController(text: '65');
-  bool _updatingHeight = false;
   final _weight = TextEditingController();
   String _maritalStatus = 'Never Married';
   final _motherTongue = TextEditingController(text: 'Telugu');
@@ -158,8 +155,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   String _birthAmPm = 'AM';
   final _placeOfBirth = TextEditingController();
   final _rashi = TextEditingController();
-  final _nakshatra = TextEditingController();
-  final _pada = TextEditingController();
   String _manglik = 'No';
   final _grahaDetails = TextEditingController();
   ({Uint8List bytes, String filename})? _kundliFile;
@@ -197,7 +192,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _city = TextEditingController();
   final _state = TextEditingController();
   final _country = TextEditingController(text: 'India');
-  String _willingToRelocate = 'Yes';
   final _currentLocation = TextEditingController();
 
   // 7. CONTACT & ADDRESS
@@ -276,8 +270,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     for (final c in [
       _fullName,
       _height,
-      _heightFeetCtrl,
-      _heightInchesCtrl,
       _weight,
       _religion,
       _caste,
@@ -290,8 +282,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _birthTimeOnly,
       _placeOfBirth,
       _rashi,
-      _nakshatra,
-      _pada,
       _grahaDetails,
       _currentLocation,
       _contactNumber,
@@ -341,6 +331,35 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _applyHeightFromText(String raw) {
+    final text = raw.trim().toLowerCase();
+    if (text.isEmpty) return;
+    final ftInMatch =
+        RegExp(r'(\d+)\s*(?:ft|feet|\x27)\s*(\d+)?').firstMatch(text);
+    if (ftInMatch != null) {
+      final ft = (int.tryParse(ftInMatch.group(1) ?? '') ?? _heightFeet)
+          .clamp(3, 8);
+      final inch =
+          (int.tryParse(ftInMatch.group(2) ?? '') ?? 0).clamp(0, 11);
+      _heightFeet = ft;
+      _heightInches = inch;
+      _height.text = '$_heightFeet ft $_heightInches in';
+      return;
+    }
+    final cmMatch = RegExp(r'(\d+)\s*cm').firstMatch(text);
+    if (cmMatch != null) {
+      final cm = int.tryParse(cmMatch.group(1) ?? '');
+      if (cm != null && cm > 0) {
+        final totalIn = (cm / 2.54).round();
+        _heightFeet = (totalIn ~/ 12).clamp(3, 8);
+        _heightInches = (totalIn % 12).clamp(0, 11);
+        _height.text = '$_heightFeet ft $_heightInches in';
+        return;
+      }
+    }
+    _height.text = raw.trim();
   }
 
   int get _calculatedAge {
@@ -397,18 +416,65 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         final parsed = DateTime.tryParse(dobStr);
         if (parsed != null) _dob = parsed;
       }
-      if (s('height').isNotEmpty) _height.text = s('height');
+      if (s('height').isNotEmpty) _applyHeightFromText(s('height'));
+      if (s('birth_time').isNotEmpty) {
+        _birthTimeOnly.text = s('birth_time');
+        _timeOfBirth.text = s('birth_time');
+      }
+      if (s('birth_place').isNotEmpty) _placeOfBirth.text = s('birth_place');
+      if (s('religion').isNotEmpty) _religion.text = s('religion');
+      if (s('caste').isNotEmpty) _caste.text = s('caste');
+      if (s('gotra').isNotEmpty) _gotra.text = s('gotra');
+      if (s('rashi').isNotEmpty) _rashi.text = s('rashi');
       if (s('education').isNotEmpty) _qualification.text = s('education');
       if (s('occupation').isNotEmpty) _occupation.text = s('occupation');
+      if (s('annual_income').isNotEmpty) _annualIncome.text = s('annual_income');
       if (s('marital_status').isNotEmpty) {
         _maritalStatus = s('marital_status');
       }
       if (s('father_name').isNotEmpty) {
+        _fatherName.text = s('father_name');
         final fOcc = s('father_occupation');
+        if (fOcc.isNotEmpty) _fatherOccupation.text = fOcc;
         _father.text =
             fOcc.isNotEmpty ? '${s('father_name')} ($fOcc)' : s('father_name');
+      } else if (s('father_occupation').isNotEmpty) {
+        _fatherOccupation.text = s('father_occupation');
       }
-      if (s('mother_name').isNotEmpty) _mother.text = s('mother_name');
+      if (s('father_age').isNotEmpty) _fatherAge.text = s('father_age');
+      if (s('mother_name').isNotEmpty) {
+        _motherName.text = s('mother_name');
+        final mOcc = s('mother_occupation');
+        if (mOcc.isNotEmpty) _motherOccupation.text = mOcc;
+        _mother.text =
+            mOcc.isNotEmpty ? '${s('mother_name')} ($mOcc)' : s('mother_name');
+      } else if (s('mother_occupation').isNotEmpty) {
+        _motherOccupation.text = s('mother_occupation');
+      }
+      if (s('mother_age').isNotEmpty) _motherAge.text = s('mother_age');
+      if (s('brothers').isNotEmpty) _brothers.text = s('brothers');
+      if (s('brother_details').isNotEmpty) {
+        _brotherDetails.text = s('brother_details');
+      }
+      if (s('sisters').isNotEmpty) _sisters.text = s('sisters');
+      if (s('sister_details').isNotEmpty) {
+        _sisterDetails.text = s('sister_details');
+      }
+      if (s('family_type_and_location').isNotEmpty) {
+        _familyTypeLocation.text = s('family_type_and_location');
+      } else if (s('native_place').isNotEmpty) {
+        _familyTypeLocation.text = s('native_place');
+      }
+      final notesParts = <String>[
+        if (s('family_notes').isNotEmpty) s('family_notes'),
+        if (s('siblings').isNotEmpty &&
+            s('brother_details').isEmpty &&
+            s('sister_details').isEmpty)
+          'Siblings: ${s('siblings')}',
+      ];
+      if (notesParts.isNotEmpty) {
+        _familyNotes.text = notesParts.join('\n');
+      }
       if (s('address_line').isNotEmpty) {
         _addressLine.text = s('address_line');
         _currentLocation.text = s('address_line');
@@ -425,21 +491,24 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             'Name: ${_fullName.text}\nDOB: ${formatDate(_dob)} | Height: ${_height.text}\n'
             'Education: ${_qualification.text}\n'
             'Occupation: ${_occupation.text}\n'
+            'Father: ${_father.text} | Mother: ${_mother.text}\n'
+            'Brothers: ${_brothers.text} | Sisters: ${_sisters.text}\n'
             'Contact: ${_contactNumber.text}';
       });
     } catch (e) {
-      final errMsg = '[${ApiClient.instance.baseUrl}] $e';
-      debugPrint('OCR biodata error: $errMsg');
+      debugPrint('OCR biodata error: [${ApiClient.instance.baseUrl}] $e');
       if (!mounted) return;
+      final friendlyMsg = tr(
+          'Please proceed with manual entry, currently OCR extraction is not working.');
       setState(() {
         _ocrScanning = false;
         _ocrFailed = true;
-        _ocrErrorMessage = errMsg;
+        _ocrErrorMessage = friendlyMsg;
         _ocrExtractedPreview = '';
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(errMsg),
+          content: Text(friendlyMsg),
         ),
       );
     }
@@ -531,8 +600,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           : _timeOfBirth.text.trim(),
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
-      nakshatra: _nakshatra.text.trim(),
-      pada: _pada.text.trim(),
       manglik: _manglik,
       grahaDetails: _grahaDetails.text.trim(),
       nativePlace: '',
@@ -580,7 +647,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       city: _city.text.trim(),
       state: _state.text.trim(),
       country: _country.text.trim(),
-      willingToRelocate: _willingToRelocate,
       preferredAgeRange: _prefAge.text.trim(),
       preferredHeightRange: _prefHeight.text.trim(),
       preferredEducation: _prefEdu.text.trim(),
@@ -1247,7 +1313,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (_birthTimeOnly.text.trim().isEmpty) missing.add('Time of birth');
       if (_placeOfBirth.text.trim().isEmpty) missing.add('Place of birth');
       if (_rashi.text.trim().isEmpty) missing.add('Rashi');
-      if (_nakshatra.text.trim().isEmpty) missing.add('Nakshatra');
     } else if (_formSubStep == 2) {
       if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
       if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
@@ -1404,24 +1469,23 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   Expanded(
                     child: LabeledField(
                       label: 'Height (Feet)',
-                      child: TextField(
-                        controller: _heightFeetCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        decoration: skyInputDecoration('e.g. 5.5'),
-                        onChanged: (val) {
-                          if (_updatingHeight) return;
-                          final feetVal = double.tryParse(val.trim());
-                          if (feetVal == null || feetVal <= 0) return;
-                          _updatingHeight = true;
-                          final totalInches = (feetVal * 12).round();
+                      child: DropdownButtonFormField<int>(
+                        value: _heightFeet,
+                        isExpanded: true,
+                        decoration: skyInputDecoration('Feet'),
+                        items: [3, 4, 5, 6, 7, 8]
+                            .map((f) => DropdownMenuItem<int>(
+                                  value: f,
+                                  child: Text('$f ft',
+                                      overflow: TextOverflow.ellipsis),
+                                ))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v == null) return;
                           setState(() {
-                            _heightInchesCtrl.text = totalInches.toString();
-                            _heightFeet = totalInches ~/ 12;
-                            _heightInches = totalInches % 12;
+                            _heightFeet = v;
                             _height.text = '$_heightFeet ft $_heightInches in';
                           });
-                          _updatingHeight = false;
                         },
                       ),
                     ),
@@ -1430,41 +1494,37 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   Expanded(
                     child: LabeledField(
                       label: 'Height (Inches)',
-                      child: TextField(
-                        controller: _heightInchesCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        decoration: skyInputDecoration('e.g. 65'),
-                        onChanged: (val) {
-                          if (_updatingHeight) return;
-                          final inchesVal = double.tryParse(val.trim());
-                          if (inchesVal == null || inchesVal <= 0) return;
-                          _updatingHeight = true;
-                          final feetVal = inchesVal / 12.0;
-                          final totalInches = inchesVal.round();
+                      child: DropdownButtonFormField<int>(
+                        value: _heightInches,
+                        isExpanded: true,
+                        decoration: skyInputDecoration('Inches (0-11)'),
+                        items: List<int>.generate(12, (i) => i)
+                            .map((inch) => DropdownMenuItem<int>(
+                                  value: inch,
+                                  child: Text('$inch in',
+                                      overflow: TextOverflow.ellipsis),
+                                ))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v == null) return;
                           setState(() {
-                            _heightFeetCtrl.text = feetVal.toStringAsFixed(2);
-                            _heightFeet = totalInches ~/ 12;
-                            _heightInches = totalInches % 12;
+                            _heightInches = v;
                             _height.text = '$_heightFeet ft $_heightInches in';
                           });
-                          _updatingHeight = false;
                         },
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Weight (kg)',
-                      child: TextField(
-                        controller: _weight,
-                        keyboardType: TextInputType.number,
-                        decoration: skyInputDecoration('e.g. 68'),
-                      ),
-                    ),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              LabeledField(
+                label: 'Weight (kg)',
+                child: TextField(
+                  controller: _weight,
+                  keyboardType: TextInputType.number,
+                  decoration: skyInputDecoration('e.g. 68'),
+                ),
               ),
               const SizedBox(height: 6),
               Align(
@@ -1759,45 +1819,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Nakshatra',
-                      isRequired: true,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: kNakshatraOptions.contains(_nakshatra.text)
-                            ? _nakshatra.text
-                            : null,
-                        isExpanded: true,
-                        decoration: skyInputDecoration('Select Nakshatra'),
-                        items: kNakshatraOptions
-                            .map((n) => DropdownMenuItem(
-                                value: n,
-                                child: Text(n, overflow: TextOverflow.ellipsis)))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _nakshatra.text = v);
-                        },
-                      ),
-                    ),
-                  ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Pada',
-                child: SkySegmentedToggle<String>(
-                  value: ['1', '2', '3', '4'].contains(_pada.text.trim())
-                      ? _pada.text.trim()
-                      : '1',
-                  options: const [
-                    (value: '1', label: '1'),
-                    (value: '2', label: '2'),
-                    (value: '3', label: '3'),
-                    (value: '4', label: '4'),
-                  ],
-                  onChanged: (v) => setState(() => _pada.text = v),
-                ),
               ),
               const SizedBox(height: 14),
               LabeledField(
@@ -2231,21 +2253,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     ],
                   );
                 },
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Willing to relocate',
-                child: SkySegmentedToggle<String>(
-                  value: ['Yes', 'No', 'Maybe'].contains(_willingToRelocate)
-                      ? _willingToRelocate
-                      : 'Yes',
-                  options: const [
-                    (value: 'Yes', label: 'Yes'),
-                    (value: 'No', label: 'No'),
-                    (value: 'Maybe', label: 'Maybe'),
-                  ],
-                  onChanged: (v) => setState(() => _willingToRelocate = v),
-                ),
               ),
             ],
           ),

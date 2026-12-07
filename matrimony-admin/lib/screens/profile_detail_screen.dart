@@ -748,8 +748,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ('Time of Birth', profile.timeOfBirth),
                           ('Place of Birth', profile.placeOfBirth),
                           ('Rashi', profile.rashi),
-                          ('Nakshatra', profile.nakshatra),
-                          ('Pada', profile.pada),
                           ('Manglik', profile.manglik),
                           ('Graha Details', profile.grahaDetails),
                         ]),
@@ -809,7 +807,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       ('City', profile.city),
                       ('State', profile.state),
                       ('Country', profile.country),
-                      ('Willing to Relocate', profile.willingToRelocate),
                     ]),
                   ),
                   const SizedBox(height: 12),
@@ -1596,6 +1593,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.fullName);
   late final TextEditingController _height =
       TextEditingController(text: widget.profile.height);
+  late int _heightFeet = _parseFeet(widget.profile.height);
+  late int _heightInches = _parseInches(widget.profile.height);
+
+  static int _parseFeet(String raw) {
+    final m = RegExp(r'(\d+)\s*(?:ft|feet|\x27)').firstMatch(raw.toLowerCase());
+    if (m != null) {
+      return (int.tryParse(m.group(1) ?? '') ?? 5).clamp(3, 8);
+    }
+    final cm = RegExp(r'(\d+)\s*cm').firstMatch(raw.toLowerCase());
+    if (cm != null) {
+      final v = int.tryParse(cm.group(1) ?? '');
+      if (v != null && v > 0) return ((v / 2.54).round() ~/ 12).clamp(3, 8);
+    }
+    return 5;
+  }
+
+  static int _parseInches(String raw) {
+    final m = RegExp(r'(\d+)\s*(?:ft|feet|\x27)\s*(\d+)').firstMatch(raw.toLowerCase());
+    if (m != null) {
+      return (int.tryParse(m.group(2) ?? '') ?? 5).clamp(0, 11);
+    }
+    final cm = RegExp(r'(\d+)\s*cm').firstMatch(raw.toLowerCase());
+    if (cm != null) {
+      final v = int.tryParse(cm.group(1) ?? '');
+      if (v != null && v > 0) return ((v / 2.54).round() % 12).clamp(0, 11);
+    }
+    return 5;
+  }
   late final TextEditingController _weight =
       TextEditingController(text: widget.profile.weight);
   late final TextEditingController _maritalStatus =
@@ -1620,10 +1645,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.placeOfBirth);
   late final TextEditingController _rashi =
       TextEditingController(text: widget.profile.rashi);
-  late final TextEditingController _nakshatra =
-      TextEditingController(text: widget.profile.nakshatra);
-  late final TextEditingController _pada =
-      TextEditingController(text: widget.profile.pada);
   late final TextEditingController _manglik =
       TextEditingController(text: widget.profile.manglik);
   late final TextEditingController _grahaDetails =
@@ -1676,8 +1697,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.state);
   late final TextEditingController _country =
       TextEditingController(text: widget.profile.country);
-  late final TextEditingController _willingToRelocate =
-      TextEditingController(text: widget.profile.willingToRelocate);
 
   // Contact & Address
   late final TextEditingController _contact =
@@ -1706,8 +1725,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _timeOfBirth,
       _placeOfBirth,
       _rashi,
-      _nakshatra,
-      _pada,
       _manglik,
       _grahaDetails,
       _qualification,
@@ -1731,7 +1748,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _city,
       _state,
       _country,
-      _willingToRelocate,
       _contact,
       _whatsapp,
       _email,
@@ -1768,8 +1784,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       timeOfBirth: _timeOfBirth.text.trim(),
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
-      nakshatra: _nakshatra.text.trim(),
-      pada: _pada.text.trim(),
       manglik: _manglik.text.trim(),
       grahaDetails: _grahaDetails.text.trim(),
       qualification: _qualification.text.trim(),
@@ -1793,7 +1807,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       city: _city.text.trim(),
       state: _state.text.trim(),
       country: _country.text.trim(),
-      willingToRelocate: _willingToRelocate.text.trim(),
       contactNumber: _contact.text.trim(),
       whatsappNumber: _whatsapp.text.trim(),
       email: _email.text.trim(),
@@ -1856,7 +1869,57 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Expanded(child: _editField(_height, 'Height')),
+                        Expanded(
+                          child: LabeledField(
+                            label: 'Height (Feet)',
+                            child: DropdownButtonFormField<int>(
+                              value: _heightFeet,
+                              isExpanded: true,
+                              decoration: skyInputDecoration('Feet'),
+                              items: [3, 4, 5, 6, 7, 8]
+                                  .map((f) => DropdownMenuItem<int>(
+                                        value: f,
+                                        child: Text('$f ft',
+                                            overflow: TextOverflow.ellipsis),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v == null) return;
+                                setState(() {
+                                  _heightFeet = v;
+                                  _height.text =
+                                      '$_heightFeet ft $_heightInches in';
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: LabeledField(
+                            label: 'Height (Inches)',
+                            child: DropdownButtonFormField<int>(
+                              value: _heightInches,
+                              isExpanded: true,
+                              decoration: skyInputDecoration('Inches (0-11)'),
+                              items: List<int>.generate(12, (i) => i)
+                                  .map((inch) => DropdownMenuItem<int>(
+                                        value: inch,
+                                        child: Text('$inch in',
+                                            overflow: TextOverflow.ellipsis),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v == null) return;
+                                setState(() {
+                                  _heightInches = v;
+                                  _height.text =
+                                      '$_heightFeet ft $_heightInches in';
+                                });
+                              },
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(child: _editField(_weight, 'Weight')),
                       ],
@@ -1929,34 +1992,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: LabeledField(
-                            label: 'Nakshatra',
-                            child: DropdownButtonFormField<String>(
-                              initialValue:
-                                  kNakshatraOptions.contains(_nakshatra.text)
-                                      ? _nakshatra.text
-                                      : null,
-                              isExpanded: true,
-                              decoration:
-                                  skyInputDecoration('Select Nakshatra'),
-                              items: kNakshatraOptions
-                                  .map((n) => DropdownMenuItem(
-                                      value: n,
-                                      child: Text(n,
-                                          overflow: TextOverflow.ellipsis)))
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setState(() => _nakshatra.text = v);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(child: _editField(_pada, 'Pada')),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -2072,8 +2107,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         Expanded(child: _editField(_country, 'Country')),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    _editField(_willingToRelocate, 'Willing to relocate'),
                   ],
                 ),
               ),
