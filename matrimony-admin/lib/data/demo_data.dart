@@ -269,14 +269,22 @@ class DemoStore extends ChangeNotifier {
       final sMap = (results[6] as Map).cast<String, dynamic>();
       final defaultDays =
           (sMap['default_subscription_days'] as num?)?.toInt() ?? 365;
+      final rawBitnologyUrl =
+          (sMap['bitnology_website_url'] ?? '').toString().trim();
+      final rawAppDownloadLink =
+          (sMap['app_download_link'] ?? '').toString().trim();
       _settings = _settings.copyWith(
         defaultSubscriptionDays: defaultDays,
         defaultSubscriptionMonths: (defaultDays / 30).round().clamp(1, 36),
-        reminderLeadDays:
-            (sMap['expiry_reminder_days'] as num?)?.toInt() ?? 7,
+        reminderLeadDays: 7,
         requireGroomSubscription: sMap['require_groom_subscription'] == true,
-        maxPhotosPerProfile:
-            (sMap['max_photos_per_profile'] as num?)?.toInt() ?? 3,
+        maxPhotosPerProfile: 4,
+        bitnologyWebsiteUrl: rawBitnologyUrl.isEmpty
+            ? 'https://bitnology.in'
+            : rawBitnologyUrl,
+        appDownloadLink: rawAppDownloadLink.isEmpty
+            ? 'https://padmashalimatrimony.in/app'
+            : rawAppDownloadLink,
       );
 
       // 8. Company Details
@@ -574,9 +582,15 @@ class DemoStore extends ChangeNotifier {
   Future<void> updateSettingsRemote(AppSettingsData next) async {
     await _api.put('/api/admin/settings', body: {
       'default_subscription_days': next.defaultSubscriptionDays,
-      'expiry_reminder_days': next.reminderLeadDays,
+      'expiry_reminder_days': 7,
       'require_groom_subscription': next.requireGroomSubscription,
       'max_photos_per_profile': next.maxPhotosPerProfile,
+      'bitnology_website_url': next.bitnologyWebsiteUrl.trim().isEmpty
+          ? 'https://bitnology.in'
+          : next.bitnologyWebsiteUrl.trim(),
+      'app_download_link': next.appDownloadLink.trim().isEmpty
+          ? 'https://padmashalimatrimony.in/app'
+          : next.appDownloadLink.trim(),
     });
     _settings = next;
     await loadAllFromBackend();
@@ -665,5 +679,17 @@ class DemoStore extends ChangeNotifier {
       status: status,
     );
     notifyListeners();
+  }
+
+  Future<void> deletePaymentRemote(String paymentId) async {
+    final numericId = int.tryParse(paymentId);
+    if (numericId != null) {
+      await _api.deletePayment(numericId);
+    }
+    _payments.removeWhere((p) => p.id == paymentId);
+    notifyListeners();
+    if (numericId != null) {
+      await loadAllFromBackend();
+    }
   }
 }

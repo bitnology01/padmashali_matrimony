@@ -252,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 controller: _usernameController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: tr('Username / Phone Number'),
+                                  hintText: tr('Phone Number'),
                                   hintStyle: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14.5,
@@ -293,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onSubmitted: (_) =>
                                     _isLoading ? null : _handleLogin(),
                                 decoration: InputDecoration(
-                                  hintText: tr('Date of Birth (DD-MM-YYYY)'),
+                                  hintText: tr('DD-MM-YYYY'),
                                   hintStyle: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14.5,

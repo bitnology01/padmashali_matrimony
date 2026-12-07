@@ -46,6 +46,20 @@ def _ensure_profile_columns() -> None:
                 conn.execute(text("ALTER TABLE company_details ADD COLUMN address VARCHAR(255)"))
             if "digital_signature_url" not in comp_cols:
                 conn.execute(text("ALTER TABLE company_details ADD COLUMN digital_signature_url TEXT"))
+        if "app_settings" in inspector.get_table_names():
+            setting_cols = {col["name"] for col in inspector.get_columns("app_settings")}
+            if "bitnology_website_url" not in setting_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE app_settings ADD COLUMN bitnology_website_url VARCHAR(255) NOT NULL DEFAULT 'https://bitnology.in'"
+                    )
+                )
+            if "app_download_link" not in setting_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE app_settings ADD COLUMN app_download_link VARCHAR(255) NOT NULL DEFAULT 'https://padmashalimatrimony.in/app'"
+                    )
+                )
         if "profiles" in inspector.get_table_names():
             existing = {col["name"] for col in inspector.get_columns("profiles")}
             for col_name, pg_type, sqlite_type in _PROFILE_EXTRA_COLUMNS:

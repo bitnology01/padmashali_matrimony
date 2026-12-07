@@ -619,32 +619,70 @@ class PaymentDetailScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => DigitalBillScreen(payment: pay),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.picture_as_pdf_outlined,
-                              size: 18),
-                          label: Text(tr('Digital Bill')),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _showEditBillDialog(context, pay),
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: Text(tr('Edit Bill')),
+                        child: SizedBox(
+                          height: 44,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      DigitalBillScreen(payment: pay),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.picture_as_pdf_outlined,
+                                size: 17),
+                            label: Text(
+                              tr('Digital Bill'),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: () => _confirmDeletePayment(context, pay),
-                        icon: const Icon(Icons.delete_outline, color: Colors.red),
-                        tooltip: tr('Delete Payment'),
+                      Expanded(
+                        child: SizedBox(
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: () => _showEditBillDialog(context, pay),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: Text(
+                              tr('Edit Bill'),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: IconButton(
+                          style: IconButton.styleFrom(
+                            shape: const CircleBorder(),
+                            side: BorderSide(
+                              color: Colors.red.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          onPressed: () => _confirmDeletePayment(context, pay),
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.red, size: 20),
+                          tooltip: tr('Delete Payment'),
+                        ),
                       ),
                     ],
                   ),
@@ -679,20 +717,16 @@ class PaymentDetailScreen extends StatelessWidget {
             ),
             onPressed: () async {
               Navigator.of(dialogCtx).pop();
-              final paymentId = int.tryParse(pay.id);
-              if (paymentId != null) {
-                try {
-                  await ApiClient.instance.deletePayment(paymentId);
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.toString())),
-                    );
-                  }
-                  return;
+              try {
+                await DemoStore.instance.deletePaymentRemote(pay.id);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString())),
+                  );
                 }
+                return;
               }
-              DemoStore.instance.payments.removeWhere((p) => p.id == pay.id);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(tr('Payment deleted.'))),

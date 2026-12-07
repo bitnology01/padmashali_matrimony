@@ -418,7 +418,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('Brother Details', _displayVal(p.brotherDetails)),
               ('Sisters', _displayVal(p.sisters)),
               ('Sister Details', _displayVal(p.sisterDetails)),
-              ('Native Place', _displayVal(p.nativePlace)),
             ],
           ),
           _SectionCard(

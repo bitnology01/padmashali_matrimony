@@ -272,6 +272,8 @@ class AppSettingsOut(BaseModel):
     expiry_reminder_days: int
     require_groom_subscription: bool
     max_photos_per_profile: int
+    bitnology_website_url: str = "https://bitnology.in"
+    app_download_link: str = "https://padmashalimatrimony.in/app"
 
 
 class AppSettingsUpdate(BaseModel):
@@ -279,6 +281,8 @@ class AppSettingsUpdate(BaseModel):
     expiry_reminder_days: int | None = Field(default=None, ge=1, le=90)
     require_groom_subscription: bool | None = None
     max_photos_per_profile: int | None = Field(default=None, ge=1, le=10)
+    bitnology_website_url: str | None = Field(default=None, max_length=255)
+    app_download_link: str | None = Field(default=None, max_length=255)
 
 
 class CompanyDetailOut(BaseModel):
@@ -292,3 +296,4 @@ class CompanyDetailOut(BaseModel):
     terms_and_conditions: str | None = None
     privacy_policy: str | None = None
     digital_signature_url: str | None = None
+    bitnology_website_url: str = "https://bitnology.in"

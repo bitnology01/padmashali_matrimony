@@ -7,7 +7,6 @@ TRUNCATE TABLE
   profile_images,
   profiles,
   user_devices,
-  admin_activity_logs
+  admin_activity_logs,
+  users
 RESTART IDENTITY CASCADE;
-
-DELETE FROM users WHERE role != 'ADMIN';

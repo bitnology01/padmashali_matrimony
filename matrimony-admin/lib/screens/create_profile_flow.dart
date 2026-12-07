@@ -55,6 +55,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _weight = TextEditingController();
   String _maritalStatus = 'Never Married';
   final _motherTongue = TextEditingController(text: 'Telugu');
+  final _customMotherTongue = TextEditingController();
   final _knownLanguages = TextEditingController();
   final List<String> _selectedKnownLanguages = [];
   String? _languageToAdd;
@@ -184,7 +185,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _brotherDetails = TextEditingController();
   final _sisters = TextEditingController(text: '0');
   final _sisterDetails = TextEditingController();
-  final _nativePlace = TextEditingController();
   final _familyTypeLocation = TextEditingController();
   final _familyNotes = TextEditingController();
 
@@ -216,9 +216,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _otherDetails = TextEditingController();
   final _adminRemarks = TextEditingController();
 
-  // Photos: Slot 0 = Biodata (compulsory), Slots 1..2 = Personal Images
-  final List<ProfilePhoto?> _slotPhotos = [null, null, null];
+  // Photos: Slot 0 = Biodata (compulsory), Slots 1..3 = Personal Images (Slot 1 compulsory, 2..3 optional)
+  final List<ProfilePhoto?> _slotPhotos = [null, null, null, null];
   final List<({Uint8List bytes, String filename})?> _slotFiles = [
+    null,
     null,
     null,
     null,
@@ -282,6 +283,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _gotra,
       _community,
       _motherTongue,
+      _customMotherTongue,
       _knownLanguages,
       _timeOfBirth,
       _birthTimeOnly,
@@ -290,7 +292,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _nakshatra,
       _pada,
       _grahaDetails,
-      _nativePlace,
       _currentLocation,
       _contactNumber,
       _whatsappNumber,
@@ -394,7 +395,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         final parsed = DateTime.tryParse(dobStr);
         if (parsed != null) _dob = parsed;
       }
-      if (s('birth_place').isNotEmpty) _nativePlace.text = s('birth_place');
       if (s('height').isNotEmpty) _height.text = s('height');
       if (s('education').isNotEmpty) _qualification.text = s('education');
       if (s('occupation').isNotEmpty) _occupation.text = s('occupation');
@@ -457,7 +457,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     );
     if (cropped == null || !mounted) return;
     final hasPersonalPrimary =
-        (_slotPhotos[1]?.isPrimary ?? false) || (_slotPhotos[2]?.isPrimary ?? false);
+        _slotPhotos.skip(1).any((p) => p?.isPrimary ?? false);
     setState(() {
       _slotFiles[slotIndex] = (bytes: cropped.bytes, filename: cropped.filename);
       _slotPhotos[slotIndex] = ProfilePhoto(
@@ -468,7 +468,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             ? false
             : (slotIndex == 1
                 ? !hasPersonalPrimary || (_slotPhotos[1]?.isPrimary ?? false)
-                : (_slotPhotos[2]?.isPrimary ?? false)),
+                : (_slotPhotos[slotIndex]?.isPrimary ?? false)),
       );
     });
   }
@@ -517,7 +517,11 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       caste: _caste.text.trim(),
       gotra: _gotra.text.trim(),
       communityDetails: _community.text.trim(),
-      motherTongue: _motherTongue.text.trim(),
+      motherTongue: _motherTongue.text.trim() == 'Other'
+          ? (_customMotherTongue.text.trim().isEmpty
+              ? 'Other'
+              : _customMotherTongue.text.trim())
+          : _motherTongue.text.trim(),
       knownLanguages: _knownLanguages.text.trim(),
       timeOfBirth: _birthTimeOnly.text.trim().isNotEmpty
           ? '${_birthTimeOnly.text.trim()} $_birthAmPm'
@@ -528,7 +532,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       pada: _pada.text.trim(),
       manglik: _manglik,
       grahaDetails: _grahaDetails.text.trim(),
-      nativePlace: _nativePlace.text.trim(),
+      nativePlace: '',
       currentLocation: [_city.text.trim(), _state.text.trim(), _country.text.trim()]
               .where((e) => e.isNotEmpty)
               .isNotEmpty
@@ -1243,7 +1247,24 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
       if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
     } else if (_formSubStep == 3) {
-      if (_contactNumber.text.trim().length < 8) missing.add('Mobile number');
+      if (_contactNumber.text.trim().length < 8) {
+        missing.add('Mobile number');
+      } else {
+        final incomingKey = _phoneKey(_contactNumber.text);
+        final duplicateExists = incomingKey.isNotEmpty &&
+            DemoStore.instance.profiles.any(
+              (p) => _phoneKey(p.contactNumber) == incomingKey,
+            );
+        if (duplicateExists) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: AppColors.danger,
+              content: Text('A user with this mobile number already exists.'),
+            ),
+          );
+          return false;
+        }
+      }
       if (_whatsappNumber.text.trim().length < 8) {
         missing.add('WhatsApp number');
       }
@@ -1470,21 +1491,35 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Mother tongue',
-                child: DropdownButtonFormField<String>(
-                  initialValue: _motherTongueOptions.contains(_motherTongue.text)
-                      ? _motherTongue.text
-                      : 'Telugu',
-                  isExpanded: true,
-                  decoration: skyInputDecoration('Select mother tongue'),
-                  items: _motherTongueOptions
-                      .map((lang) =>
-                          DropdownMenuItem(value: lang, child: Text(lang)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _motherTongue.text = v);
-                    }
-                  },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue:
+                          _motherTongueOptions.contains(_motherTongue.text)
+                              ? _motherTongue.text
+                              : 'Telugu',
+                      isExpanded: true,
+                      decoration: skyInputDecoration('Select mother tongue'),
+                      items: _motherTongueOptions
+                          .map((lang) =>
+                              DropdownMenuItem(value: lang, child: Text(lang)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() => _motherTongue.text = v);
+                        }
+                      },
+                    ),
+                    if (_motherTongue.text == 'Other') ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _customMotherTongue,
+                        decoration:
+                            skyInputDecoration('Enter mother tongue manually'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
@@ -2030,14 +2065,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   decoration: skyInputDecoration('Occupation, married or single'),
                 ),
               ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Native place',
-                child: TextField(
-                  controller: _nativePlace,
-                  decoration: skyInputDecoration('e.g. Solapur, Maharashtra'),
-                ),
-              ),
             ],
           ),
         ),
@@ -2330,7 +2357,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   }
 
   Widget _buildPhotoUploadStep() {
-    final maxPhotos = DemoStore.instance.settings.maxPhotosPerProfile;
+    const maxPhotos = 4;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -2380,7 +2407,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      tr('Biodata image and 1st personal photo (profile image) are compulsory. You can also add 1 more personal photo.'),
+                      tr('Biodata image and 1st personal photo (profile image) are compulsory. You can also add up to 2 more personal photos.'),
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 13,
@@ -2403,7 +2430,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         children: [
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: List.generate(3, (i) {
+                            children: List.generate(4, (i) {
                               final photo = _slotPhotos[i];
                               final fileData = _slotFiles[i];
                               final hasPhoto = photo != null;
@@ -2411,7 +2438,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                               final isCompulsory = i == 0 || i == 1;
                               return Expanded(
                                 child: Padding(
-                                  padding: EdgeInsets.only(right: i < 2 ? 10 : 0),
+                                  padding: EdgeInsets.only(right: i < 3 ? 8 : 0),
                                   child: Column(
                                     children: [
                                       InkWell(
@@ -2422,7 +2449,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                                 ? null
                                                 : () {
                                                     setState(() {
-                                                      for (int j = 1; j < 3; j++) {
+                                                      for (int j = 1; j < 4; j++) {
                                                         if (_slotPhotos[j] != null) {
                                                           _slotPhotos[j] =
                                                               _slotPhotos[j]!
@@ -2512,13 +2539,26 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                                             _slotFiles[i] =
                                                                 null;
                                                             final hasPersonalPrimary =
-                                                                (_slotPhotos[1]?.isPrimary ?? false) ||
-                                                                    (_slotPhotos[2]?.isPrimary ?? false);
+                                                                _slotPhotos
+                                                                    .skip(1)
+                                                                    .any((p) =>
+                                                                        p?.isPrimary ??
+                                                                        false);
                                                             if (!hasPersonalPrimary) {
-                                                              if (_slotPhotos[1] != null) {
-                                                                _slotPhotos[1] = _slotPhotos[1]!.copyWith(isPrimary: true);
-                                                              } else if (_slotPhotos[2] != null) {
-                                                                _slotPhotos[2] = _slotPhotos[2]!.copyWith(isPrimary: true);
+                                                              for (int j = 1;
+                                                                  j < 4;
+                                                                  j++) {
+                                                                if (_slotPhotos[
+                                                                        j] !=
+                                                                    null) {
+                                                                  _slotPhotos[
+                                                                          j] =
+                                                                      _slotPhotos[
+                                                                              j]!
+                                                                          .copyWith(
+                                                                              isPrimary: true);
+                                                                  break;
+                                                                }
                                                               }
                                                             }
                                                           });
@@ -3033,16 +3073,40 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     );
   }
 
+  String _phoneKey(String raw) {
+    var digits = raw.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
+    if (digits.length > 10 && digits.startsWith('91')) {
+      digits = digits.substring(digits.length - 10);
+    }
+    return digits;
+  }
+
+  String _normalizePhone(String raw, {bool includePlus = true}) {
+    final digitsOnly = raw.replaceAll(RegExp(r'\D'), '');
+    final trimmed = digitsOnly.replaceFirst(RegExp(r'^0+'), '');
+    if (trimmed.isEmpty) return '';
+    final withCountry = trimmed.length == 10 ? '91$trimmed' : trimmed;
+    return includePlus ? '+$withCountry' : withCountry;
+  }
+
   Widget _buildSuccessStep() {
     final p = _createdProfile!;
     final pay = _createdPayment;
     final displayUsername =
         p.contactNumber.isNotEmpty ? p.contactNumber : p.username;
-    final credentialsText = 'Welcome to Padmashali Matrimony!\n'
+    final appDownloadLink = DemoStore.instance.settings.appDownloadLink.trim().isEmpty
+        ? 'https://padmashalimatrimony.in/app'
+        : DemoStore.instance.settings.appDownloadLink.trim();
+    final credentialsMessage =
+        'Namaste ${p.fullName},\n'
+        'Welcome to Padmashali Matrimony! Your account has been created successfully.\n\n'
+        'Profile ID: ${p.id}\n'
         'Username: $displayUsername\n'
-        'Temporary Password: $_tempPassword\n'
-        'Subscription Expiry: ${formatDate(p.subscriptionExpiry)}\n'
-        'App Link: https://padmashalimatrimony.in/app';
+        'Password: $_tempPassword\n\n'
+        'You can download the application\n'
+        'Here is the application link $appDownloadLink\n\n'
+        'Warm regards,\n'
+        'Padmashali Matrimony';
 
     return Center(
       child: ConstrainedBox(
@@ -3193,16 +3257,15 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     const SizedBox(height: 4),
                     InkWell(
                       onTap: () {
-                        Clipboard.setData(const ClipboardData(
-                            text: 'https://padmashalimatrimony.in/app'));
+                        Clipboard.setData(ClipboardData(text: appDownloadLink));
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(tr('App download link copied.'))),
                         );
                       },
-                      child: const Text(
-                        'https://padmashalimatrimony.in/app',
-                        style: TextStyle(
+                      child: Text(
+                        appDownloadLink,
+                        style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w600,
                           fontSize: 13.5,
@@ -3221,18 +3284,48 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       shape: const StadiumBorder(),
                       elevation: 0,
                     ),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: credentialsText));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                              'Login details copied. You can now paste and share them.'),
-                        ),
+                    onPressed: () async {
+                      final rawWhatsapp = p.whatsappNumber.trim().isNotEmpty
+                          ? p.whatsappNumber
+                          : p.contactNumber;
+                      final waPhone =
+                          _normalizePhone(rawWhatsapp, includePlus: false);
+                      if (waPhone.isEmpty) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('No WhatsApp number available.'),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+                      final waUri = Uri.https(
+                        'wa.me',
+                        '/$waPhone',
+                        {'text': credentialsMessage},
                       );
+                      final launched = await launchUrl(
+                        waUri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                      if (!launched && context.mounted) {
+                        await Clipboard.setData(
+                            ClipboardData(text: credentialsMessage));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'WhatsApp unavailable on this device. Message copied for +$waPhone.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
                     },
-                    icon: const Icon(Icons.share_rounded, size: 18),
+                    icon: const Icon(Icons.chat_rounded, size: 18),
                     label: const Text(
-                      'Share Credentials',
+                      'Send to WhatsApp',
                       style: TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w700),
                     ),
@@ -3249,28 +3342,30 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () async {
-                      final phone = p.contactNumber
-                          .replaceAll(RegExp(r'\s+'), '')
-                          .replaceFirst(RegExp(r'^0+'), '');
-                      final smsBody =
-                          'Namaste ${p.fullName}! Welcome to Padmashali Matrimony.\n'
-                          'Your profile has been created.\n\n'
-                          'Profile ID: ${p.id}\n'
-                          'Username: $displayUsername\n'
-                          'Temporary Password: $_tempPassword\n\n'
-                          'Login here: https://padmashalimatrimony.in/app\n'
-                          '(Please change your password after first login.)';
+                      final phone =
+                          _normalizePhone(p.contactNumber, includePlus: true);
+                      if (phone.isEmpty) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('No mobile number available.'),
+                            ),
+                          );
+                        }
+                        return;
+                      }
                       final smsUri = Uri(
                         scheme: 'sms',
                         path: phone,
-                        queryParameters: {'body': smsBody},
+                        queryParameters: {'body': credentialsMessage},
                       );
                       final launched = await launchUrl(
                         smsUri,
                         mode: LaunchMode.externalApplication,
                       );
                       if (!launched && context.mounted) {
-                        await Clipboard.setData(ClipboardData(text: smsBody));
+                        await Clipboard.setData(
+                            ClipboardData(text: credentialsMessage));
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -3284,7 +3379,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     },
                     icon: const Icon(Icons.sms_outlined, size: 18),
                     label: const Text(
-                      'Send SMS',
+                      'Send to SMS',
                       style: TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w600),
                     ),

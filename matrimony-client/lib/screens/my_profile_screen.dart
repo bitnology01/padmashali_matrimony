@@ -26,10 +26,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   Future<void> _uploadPhoto() async {
     if (_isPhotoBusy) return;
-    if (widget.profile.photos.length >= 3) {
+    if (widget.profile.photos.length >= 4) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Maximum 3 photos allowed per profile.'),
+          content: Text('Maximum 4 photos allowed per profile.'),
         ),
       );
       return;
@@ -343,7 +343,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                   firstPart.toLowerCase() != 'india') {
                                 return firstPart;
                               }
-                              return p.nativePlace;
+                              return '';
                             }()),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -364,12 +364,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         ),
         const SizedBox(height: 16),
 
-        // My Photo Gallery (Max 3 photos per PRD 9)
+        // My Photo Gallery (Max 4 photos: 1 Biodata, 1 Profile Image, 2 Personal Images)
         Row(
           children: [
             Expanded(
               child: Text(
-                'My Photo Gallery (${p.photos.length}/3)',
+                'My Photo Gallery (${p.photos.length}/4)',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -378,7 +378,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               ),
             ),
             TextButton.icon(
-              onPressed: p.photos.length < 3 && !_isPhotoBusy
+              onPressed: p.photos.length < 4 && !_isPhotoBusy
                   ? _uploadPhoto
                   : null,
               icon: _isPhotoBusy
@@ -394,7 +394,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         ),
         const SizedBox(height: 8),
         Row(
-          children: List.generate(3, (index) {
+          children: List.generate(4, (index) {
             final hasPhoto = index < p.photos.length;
             final isPrimary = hasPhoto && index == p.primaryPhotoIndex;
             final slotName = _slotLabel(index);
@@ -402,7 +402,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
             return Expanded(
               child: Padding(
-                padding: EdgeInsets.only(right: index < 2 ? 10 : 0),
+                padding: EdgeInsets.only(right: index < 3 ? 8 : 0),
                 child: Column(
                   children: [
                     Container(
@@ -465,7 +465,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
-                                      if (isPrimary)
+                                      if (index > 0 && isPrimary)
                                         Flexible(
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
@@ -487,7 +487,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                             ),
                                           ),
                                         )
-                                      else
+                                      else if (index > 0)
                                         Flexible(
                                           child: InkWell(
                                             onTap: () => _setPrimaryPhoto(index),
@@ -501,7 +501,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                               ),
                                             ),
                                           ),
-                                        ),
+                                        )
+                                      else
+                                        const SizedBox.shrink(),
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -669,7 +671,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Brother Details', _val(p.brotherDetails)),
             ('Sisters', _val(p.sisters)),
             ('Sister Details', _val(p.sisterDetails)),
-            ('Native Place', _val(p.nativePlace)),
           ],
         ),
         _ProfileInfoBlock(
@@ -720,48 +721,82 @@ class _ProfileInfoBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final borderColor = colorScheme.primary.withValues(alpha: 0.22);
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        border: Border.all(color: borderColor),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr(title),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+              border: Border(bottom: BorderSide(color: borderColor)),
+            ),
+            child: Text(
+              tr(title).toUpperCase(),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: colorScheme.onSurface,
                   ),
             ),
-            const Divider(height: 18),
-            ...items.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 120,
-                      child: Text(
-                        tr(item.$1),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                      ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              children: [
+                for (int i = 0; i < items.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: colorScheme.primary.withValues(alpha: 0.10),
                     ),
-                    Expanded(child: Text(tr(item.$2))),
-                  ],
-                ),
-              ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            tr(items[i].$1),
+                            style:
+                                Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontSize: 13.5,
+                                    ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            tr(items[i].$2),
+                            style:
+                                Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                      color: colorScheme.onSurface,
+                                    ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -885,6 +920,7 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _weightKgCtrl;
   late final TextEditingController _maritalStatusCtrl;
   late final TextEditingController _motherTongueCtrl;
+  late final TextEditingController _customMotherTongueCtrl;
   late final TextEditingController _knownLanguagesCtrl;
   late final TextEditingController _religionCtrl;
   late final TextEditingController _casteCtrl;
@@ -910,7 +946,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _brotherDetailsCtrl;
   late final TextEditingController _sistersCtrl;
   late final TextEditingController _sisterDetailsCtrl;
-  late final TextEditingController _nativePlaceCtrl;
   late final TextEditingController _dietCtrl;
   late final TextEditingController _smokingCtrl;
   late final TextEditingController _drinkingCtrl;
@@ -932,7 +967,13 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       text: p.weight.replaceAll(RegExp(r'[^0-9]'), ''),
     );
     _maritalStatusCtrl = TextEditingController(text: p.maritalStatus);
-    _motherTongueCtrl = TextEditingController(text: p.motherTongue);
+    final rawMt = p.motherTongue.trim();
+    final isKnownMt =
+        rawMt.isEmpty || (_motherTongueOptions.contains(rawMt) && rawMt != 'Other');
+    _motherTongueCtrl =
+        TextEditingController(text: isKnownMt ? (rawMt.isEmpty ? 'Telugu' : rawMt) : 'Other');
+    _customMotherTongueCtrl =
+        TextEditingController(text: isKnownMt ? '' : rawMt);
     _knownLanguagesCtrl = TextEditingController(text: p.knownLanguages);
     _religionCtrl = TextEditingController(text: p.religion);
     _casteCtrl = TextEditingController(text: p.caste);
@@ -958,7 +999,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _brotherDetailsCtrl = TextEditingController(text: p.brotherDetails);
     _sistersCtrl = TextEditingController(text: p.sisters);
     _sisterDetailsCtrl = TextEditingController(text: p.sisterDetails);
-    _nativePlaceCtrl = TextEditingController(text: p.nativePlace);
     _dietCtrl = TextEditingController(text: p.diet);
     _smokingCtrl = TextEditingController(text: p.smoking);
     _drinkingCtrl = TextEditingController(text: p.drinking);
@@ -981,6 +1021,7 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _weightKgCtrl,
       _maritalStatusCtrl,
       _motherTongueCtrl,
+      _customMotherTongueCtrl,
       _knownLanguagesCtrl,
       _religionCtrl,
       _casteCtrl,
@@ -1006,7 +1047,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _brotherDetailsCtrl,
       _sistersCtrl,
       _sisterDetailsCtrl,
-      _nativePlaceCtrl,
       _dietCtrl,
       _smokingCtrl,
       _drinkingCtrl,
@@ -1065,12 +1105,13 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
         if (heightCm != null) 'height_cm': heightCm,
         if (weightKg != null) 'weight_kg': weightKg,
         'marital_status': _nonEmpty(_maritalStatusCtrl),
-        'mother_tongue': _nonEmpty(_motherTongueCtrl),
+        'mother_tongue': _motherTongueCtrl.text.trim() == 'Other'
+            ? _nonEmpty(_customMotherTongueCtrl)
+            : _nonEmpty(_motherTongueCtrl),
         'known_languages': _nonEmpty(_knownLanguagesCtrl),
         'religion': _nonEmpty(_religionCtrl),
         'caste': _nonEmpty(_casteCtrl),
         'gotra': _nonEmpty(_gotraCtrl),
-        'native_place': _nonEmpty(_nativePlaceCtrl),
         'current_location': _nonEmpty(_cityCtrl),
         'email': _nonEmpty(_emailCtrl),
         'education': _nonEmpty(_educationCtrl),
@@ -1136,6 +1177,61 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     }
   }
 
+  static const List<String> _motherTongueOptions = [
+    'Telugu',
+    'Marathi',
+    'Hindi',
+    'English',
+    'Kannada',
+    'Tamil',
+    'Other',
+  ];
+
+  static const List<String> _rashiOptions = [
+    'Mesha (Aries)',
+    'Vrishabha (Taurus)',
+    'Mithuna (Gemini)',
+    'Karka (Cancer)',
+    'Simha (Leo)',
+    'Kanya (Virgo)',
+    'Tula (Libra)',
+    'Vrishchika (Scorpio)',
+    'Dhanu (Sagittarius)',
+    'Makara (Capricorn)',
+    'Kumbha (Aquarius)',
+    'Meena (Pisces)',
+  ];
+
+  static const List<String> _nakshatraOptions = [
+    'Ashwini',
+    'Bharani',
+    'Krittika',
+    'Rohini',
+    'Mrigashira',
+    'Ardra',
+    'Punarvasu',
+    'Pushya',
+    'Ashlesha',
+    'Magha',
+    'Purva Phalguni',
+    'Uttara Phalguni',
+    'Hasta',
+    'Chitra',
+    'Swati',
+    'Vishakha',
+    'Anuradha',
+    'Jyeshtha',
+    'Mula',
+    'Purva Ashadha',
+    'Uttara Ashadha',
+    'Shravana',
+    'Dhanishta',
+    'Shatabhisha',
+    'Purva Bhadrapada',
+    'Uttara Bhadrapada',
+    'Revati',
+  ];
+
   Widget _field(
     String label,
     TextEditingController controller, {
@@ -1155,6 +1251,180 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           isDense: true,
         ),
+      ),
+    );
+  }
+
+  Widget _timePickerField(String label, TextEditingController controller) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          final picked = await showTimePicker(
+            context: context,
+            initialTime: TimeOfDay.now(),
+          );
+          if (picked != null) {
+            final h12 = picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod;
+            final mm = picked.minute.toString().padLeft(2, '0');
+            final period = picked.period == DayPeriod.am ? 'AM' : 'PM';
+            setState(() {
+              controller.text = '${h12.toString().padLeft(2, '0')}:$mm $period';
+            });
+          }
+        },
+        child: IgnorePointer(
+          child: TextFormField(
+            controller: controller,
+            readOnly: true,
+            decoration: InputDecoration(
+              labelText: tr(label),
+              hintText: 'Tap to pick time',
+              suffixIcon: const Icon(Icons.access_time_rounded),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              isDense: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dropdownField(
+    String label,
+    TextEditingController controller,
+    List<String> options,
+  ) {
+    final current = controller.text.trim();
+    final items = options.contains(current) || current.isEmpty
+        ? options
+        : [current, ...options];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<String>(
+        initialValue: current.isEmpty ? null : current,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: tr(label),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          isDense: true,
+        ),
+        items: items
+            .map((opt) => DropdownMenuItem(
+                  value: opt,
+                  child: Text(tr(opt), overflow: TextOverflow.ellipsis),
+                ))
+            .toList(),
+        onChanged: (v) {
+          if (v != null) setState(() => controller.text = v);
+        },
+      ),
+    );
+  }
+
+  Widget _choiceChipsField(
+    String label,
+    TextEditingController controller,
+    List<String> options,
+  ) {
+    final current = controller.text.trim();
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(label),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: options.map((opt) {
+              final selected = current == opt;
+              return ChoiceChip(
+                label: Text(tr(opt)),
+                selected: selected,
+                onSelected: (_) => setState(() => controller.text = opt),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _segmentedField(
+    String label,
+    TextEditingController controller,
+    List<String> options,
+  ) {
+    final current = controller.text.trim();
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(label),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colorScheme.outlineVariant),
+            ),
+            child: Row(
+              children: options.map((opt) {
+                final selected = current == opt;
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => controller.text = opt),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        color:
+                            selected ? colorScheme.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(
+                        tr(opt),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected
+                              ? Colors.white
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1228,6 +1498,8 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           children: [
             _section('Locked Details', [
               _lockedField('Name', p.fullName),
+              _lockedField('Date of Birth',
+                  p.dob.isNotEmpty ? '${p.dob} (${p.age} yrs)' : '${p.age} yrs'),
               _lockedField('Mobile Number', p.phone),
               _lockedField('WhatsApp Number', p.whatsappNumber),
             ]),
@@ -1258,8 +1530,26 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
                   return null;
                 },
               ),
-              _field('Marital Status', _maritalStatusCtrl),
-              _field('Mother Tongue', _motherTongueCtrl),
+              _choiceChipsField('Marital Status', _maritalStatusCtrl, const [
+                'Never Married',
+                'Divorced',
+                'Widowed',
+                'Awaiting divorce',
+              ]),
+              _dropdownField(
+                  'Mother Tongue', _motherTongueCtrl, _motherTongueOptions),
+              if (_motherTongueCtrl.text.trim() == 'Other')
+                _field(
+                  'Enter Mother Tongue',
+                  _customMotherTongueCtrl,
+                  validator: (v) {
+                    if (_motherTongueCtrl.text.trim() == 'Other' &&
+                        (v == null || v.trim().isEmpty)) {
+                      return 'Please enter your mother tongue';
+                    }
+                    return null;
+                  },
+                ),
               _field('Known Languages', _knownLanguagesCtrl),
             ]),
             _section('2. Community', [
@@ -1268,12 +1558,14 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _field('Gotra', _gotraCtrl),
             ]),
             _section('3. Horoscope', [
-              _field('Time of Birth', _timeOfBirthCtrl),
+              _timePickerField('Time of Birth', _timeOfBirthCtrl),
               _field('Place of Birth', _placeOfBirthCtrl),
-              _field('Rashi', _rashiCtrl),
-              _field('Nakshatra', _nakshatraCtrl),
-              _field('Pada', _padaCtrl),
-              _field('Manglik', _manglikCtrl),
+              _dropdownField('Rashi', _rashiCtrl, _rashiOptions),
+              _dropdownField('Nakshatra', _nakshatraCtrl, _nakshatraOptions),
+              _segmentedField(
+                  'Pada', _padaCtrl, const ['1', '2', '3', '4']),
+              _segmentedField(
+                  'Manglik', _manglikCtrl, const ['Yes', 'No', 'Not sure']),
               _field('Graha Details', _grahaDetailsCtrl, maxLines: 2),
             ]),
             _section('4. Education & Career', [
@@ -1297,13 +1589,16 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _field('Brother Details', _brotherDetailsCtrl, maxLines: 2),
               _field('Sisters', _sistersCtrl),
               _field('Sister Details', _sisterDetailsCtrl, maxLines: 2),
-              _field('Native Place', _nativePlaceCtrl),
             ]),
             _section('6. Lifestyle & Location', [
-              _field('Diet', _dietCtrl),
-              _field('Smoking', _smokingCtrl),
-              _field('Drinking', _drinkingCtrl),
-              _field('Willing to Relocate', _willingToRelocateCtrl),
+              _segmentedField('Diet', _dietCtrl,
+                  const ['Vegetarian', 'Eggetarian', 'Non-veg']),
+              _segmentedField(
+                  'Smoking', _smokingCtrl, const ['No', 'Sometimes', 'Yes']),
+              _segmentedField(
+                  'Drinking', _drinkingCtrl, const ['No', 'Sometimes', 'Yes']),
+              _segmentedField('Willing to Relocate', _willingToRelocateCtrl,
+                  const ['Yes', 'No', 'Maybe']),
               _field('City', _cityCtrl),
               _field('State', _stateCtrl),
               _field('Country', _countryCtrl),

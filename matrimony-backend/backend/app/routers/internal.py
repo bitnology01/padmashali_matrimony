@@ -14,8 +14,7 @@ router = APIRouter(prefix="/api/internal", tags=["Internal / Cron"])
 def run_daily_subscription_job(db: Session = Depends(get_db)):
     """Mark expired subscriptions (IST date) and send idempotent expiry-reminder notifications."""
     today = ist_today()
-    settings_row = db.query(AppSetting).first()
-    reminder_days = settings_row.expiry_reminder_days if settings_row else 7
+    reminder_days = 7
     reminder_cutoff = today + timedelta(days=reminder_days)
 
     expired_subs = (

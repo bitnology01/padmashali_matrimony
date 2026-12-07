@@ -34,6 +34,7 @@ class ClientStore extends ChangeNotifier {
   String companyEmail = '';
   String companyAbout = '';
   String companySignatureUrl = '';
+  String bitnologyWebsiteUrl = 'https://bitnology.in';
   String companyTerms =
       'Accounts are created and verified by Padmashali Matrimony Admin. '
       'Subscriptions grant matchmaking access for the agreed period. '
@@ -171,6 +172,10 @@ class ClientStore extends ChangeNotifier {
       companyAddress = rawAddress.isEmpty ? 'Solapur' : rawAddress;
       companyAbout = (comp['about_text'] ?? '').toString();
       companySignatureUrl = (comp['digital_signature_url'] ?? '').toString();
+      final rawBitnologyUrl =
+          (comp['bitnology_website_url'] ?? '').toString().trim();
+      bitnologyWebsiteUrl =
+          rawBitnologyUrl.isEmpty ? 'https://bitnology.in' : rawBitnologyUrl;
       if (rawTerms.isNotEmpty) {
         companyTerms = rawTerms;
       }

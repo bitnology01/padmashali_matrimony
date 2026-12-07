@@ -144,16 +144,16 @@ class _SplashScreenState extends State<SplashScreen>
             // Center 3D Ring + Rotating 3D Diamond
             Center(
               child: Transform.translate(
-                offset: const Offset(0, -24),
+                offset: const Offset(0, -36),
                 child: SizedBox(
                   width: 170,
-                  height: 196,
+                  height: 198,
                   child: Stack(
                     alignment: Alignment.topCenter,
                     children: [
                       // Upright 3D metallic ring band
                       Positioned(
-                        top: 32,
+                        top: 34,
                         child: CustomPaint(
                           size: const Size(152, 152),
                           painter: _RingPainter(),

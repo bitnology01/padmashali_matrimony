@@ -608,14 +608,18 @@ class AppSettingsData {
   final int maxPhotosPerProfile;
   final bool requireGroomSubscription;
   final bool marathiOcrEnabled;
+  final String bitnologyWebsiteUrl;
+  final String appDownloadLink;
 
   const AppSettingsData({
     this.defaultSubscriptionDays = 365,
     this.defaultSubscriptionMonths = 12,
     this.reminderLeadDays = 7,
-    this.maxPhotosPerProfile = 3,
+    this.maxPhotosPerProfile = 4,
     this.requireGroomSubscription = false,
     this.marathiOcrEnabled = true,
+    this.bitnologyWebsiteUrl = 'https://bitnology.in',
+    this.appDownloadLink = 'https://padmashalimatrimony.in/app',
   });
 
   AppSettingsData copyWith({
@@ -625,6 +629,8 @@ class AppSettingsData {
     int? maxPhotosPerProfile,
     bool? requireGroomSubscription,
     bool? marathiOcrEnabled,
+    String? bitnologyWebsiteUrl,
+    String? appDownloadLink,
   }) {
     final nextMonths = defaultSubscriptionMonths ??
         (defaultSubscriptionDays != null
@@ -642,6 +648,8 @@ class AppSettingsData {
       requireGroomSubscription:
           requireGroomSubscription ?? this.requireGroomSubscription,
       marathiOcrEnabled: marathiOcrEnabled ?? this.marathiOcrEnabled,
+      bitnologyWebsiteUrl: bitnologyWebsiteUrl ?? this.bitnologyWebsiteUrl,
+      appDownloadLink: appDownloadLink ?? this.appDownloadLink,
     );
   }
 }

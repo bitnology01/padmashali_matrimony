@@ -101,6 +101,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
 
   Widget _buildList(DemoStore store, SubscriptionStatus? statusFilter) {
     final items = store.profiles.where((p) {
+      if (store.paymentsForProfile(p.id).isEmpty) {
+        return false;
+      }
       if (statusFilter != null &&
           p.effectiveSubscriptionStatus != statusFilter) {
         return false;
@@ -313,22 +316,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return !d.isBefore(start) && !d.isAfter(end);
   }
 
+  String _reportTimestamp() {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
+  }
+
   Future<void> _exportProfilesExcel(
     BuildContext context,
     DemoStore store,
     String filter,
   ) async {
+    final stamp = _reportTimestamp();
     final List<Profile> list;
     final String fileName;
     if (filter == 'Bride') {
       list = store.brides;
-      fileName = 'bride_profiles_report.xlsx';
+      fileName = 'bride_profiles_report_$stamp.xlsx';
     } else if (filter == 'Groom') {
       list = store.grooms;
-      fileName = 'groom_profiles_report.xlsx';
+      fileName = 'groom_profiles_report_$stamp.xlsx';
     } else {
       list = store.profiles;
-      fileName = 'all_profiles_report.xlsx';
+      fileName = 'all_profiles_report_$stamp.xlsx';
     }
 
     if (list.isEmpty) {
@@ -531,7 +541,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     final encoded = excel.encode();
     if (encoded == null) return;
-    const fileName = 'payment_report.xlsx';
+    final fileName = 'payment_report_${_reportTimestamp()}.xlsx';
     final savedPath = await FilePicker.saveFile(
       dialogTitle: tr('Save Payment Excel Report'),
       fileName: fileName,
@@ -550,6 +560,143 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _saveExcelFile(
+    BuildContext context, {
+    required Excel excel,
+    required String dialogTitle,
+    required String fileName,
+    required String fallbackMessage,
+  }) async {
+    final encoded = excel.encode();
+    if (encoded == null) return;
+    final savedPath = await FilePicker.saveFile(
+      dialogTitle: dialogTitle,
+      fileName: fileName,
+      bytes: Uint8List.fromList(encoded),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            savedPath != null
+                ? trArgs('Saved {file} to {path}',
+                    {'file': fileName, 'path': '$savedPath'})
+                : fallbackMessage,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _exportSubscriptionsExcel(
+    BuildContext context,
+    DemoStore store,
+  ) async {
+    final profiles = store.profiles;
+    if (profiles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('No subscription records available to export.'))),
+      );
+      return;
+    }
+
+    final excel = Excel.createExcel();
+    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
+    final sheet = excel[sheetName];
+    final now = DateTime.now();
+
+    sheet.appendRow([
+      TextCellValue('Profile ID'),
+      TextCellValue('Full Name'),
+      TextCellValue('Gender'),
+      TextCellValue('Contact Number'),
+      TextCellValue('Account Status'),
+      TextCellValue('Subscription Status'),
+      TextCellValue('Subscription Start'),
+      TextCellValue('Subscription Expiry'),
+      TextCellValue('Days Remaining'),
+    ]);
+
+    for (final p in profiles) {
+      final daysRemaining = p.subscriptionExpiry.difference(now).inDays;
+      sheet.appendRow([
+        TextCellValue(p.id),
+        TextCellValue(p.fullName),
+        TextCellValue(p.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+        TextCellValue(p.contactNumber),
+        TextCellValue(p.accountStatus.name.toUpperCase()),
+        TextCellValue(p.subscriptionStatus.name.toUpperCase()),
+        TextCellValue(formatDate(p.subscriptionStart)),
+        TextCellValue(formatDate(p.subscriptionExpiry)),
+        IntCellValue(daysRemaining < 0 ? 0 : daysRemaining),
+      ]);
+    }
+
+    final fileName = 'subscription_status_report_${_reportTimestamp()}.xlsx';
+    await _saveExcelFile(
+      context,
+      excel: excel,
+      dialogTitle: tr('Save Subscription Status Excel Report'),
+      fileName: fileName,
+      fallbackMessage: trArgs('Exported {count} subscription(s) to {file}.',
+          {'count': '${profiles.length}', 'file': fileName}),
+    );
+  }
+
+  Future<void> _exportConnectionsExcel(
+    BuildContext context,
+    DemoStore store,
+  ) async {
+    final requests = store.requests;
+    if (requests.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('No connection records available to export.'))),
+      );
+      return;
+    }
+
+    final excel = Excel.createExcel();
+    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
+    final sheet = excel[sheetName];
+
+    sheet.appendRow([
+      TextCellValue('Request ID'),
+      TextCellValue('Bride ID'),
+      TextCellValue('Bride Name'),
+      TextCellValue('Groom ID'),
+      TextCellValue('Groom Name'),
+      TextCellValue('Status'),
+      TextCellValue('Request Date'),
+      TextCellValue('Response Date'),
+      TextCellValue('Flagged Unusual'),
+    ]);
+
+    for (final r in requests) {
+      sheet.appendRow([
+        TextCellValue(r.id),
+        TextCellValue(r.brideId),
+        TextCellValue(r.brideName),
+        TextCellValue(r.groomId),
+        TextCellValue(r.groomName),
+        TextCellValue(r.status.name.toUpperCase()),
+        TextCellValue(formatDateTime(r.requestDate)),
+        TextCellValue(
+            r.responseDate != null ? formatDateTime(r.responseDate!) : '—'),
+        TextCellValue(r.flaggedUnusual ? 'Yes' : 'No'),
+      ]);
+    }
+
+    final fileName = 'connection_report_${_reportTimestamp()}.xlsx';
+    await _saveExcelFile(
+      context,
+      excel: excel,
+      dialogTitle: tr('Save Connection Excel Report'),
+      fileName: fileName,
+      fallbackMessage: trArgs('Exported {count} connection(s) to {file}.',
+          {'count': '${requests.length}', 'file': fileName}),
+    );
   }
 
   @override
@@ -728,126 +875,280 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 const SizedBox(height: 16),
 
                 // 1. Export Excel Reports
-                _reportSectionCard(
-                  title: tr('Download Excel Reports'),
-                  badge: '.xlsx',
-                  children: [
-                    Text(
-                      tr('Export Profiles Table'),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer.withValues(alpha: 0.45),
+                          border: const Border(
+                            bottom: BorderSide(color: AppColors.border),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr('Download Excel Reports'),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tr('Export data as spreadsheets'),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: const Text(
+                                '.xlsx',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _profileFilter,
-                      isExpanded: true,
-                      decoration:
-                          skyInputDecoration(tr('Select profile filter')),
-                      items: [
-                        DropdownMenuItem(
-                            value: 'All', child: Text(tr('All Profiles'))),
-                        DropdownMenuItem(
-                            value: 'Bride', child: Text(tr('Bride Profiles'))),
-                        DropdownMenuItem(
-                            value: 'Groom', child: Text(tr('Groom Profiles'))),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => _profileFilter = v);
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 44,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _exportProfilesExcel(
-                            context, store, _profileFilter),
-                        icon: const Icon(Icons.table_view_rounded, size: 18),
-                        label: Text(tr('Download Profiles (.xlsx)')),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              tr('PROFILES TABLE'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              initialValue: _profileFilter,
+                              isExpanded: true,
+                              decoration: skyInputDecoration(
+                                  tr('Select profile filter')),
+                              items: [
+                                DropdownMenuItem(
+                                    value: 'All',
+                                    child: Text(tr('All Profiles'))),
+                                DropdownMenuItem(
+                                    value: 'Bride',
+                                    child: Text(tr('Bride Profiles'))),
+                                DropdownMenuItem(
+                                    value: 'Groom',
+                                    child: Text(tr('Groom Profiles'))),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _profileFilter = v);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 46,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () => _exportProfilesExcel(
+                                    context, store, _profileFilter),
+                                icon: const Icon(Icons.download_rounded,
+                                    size: 18),
+                                label: Text(
+                                  tr('Download Profiles'),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 28, color: AppColors.border),
+                            Text(
+                              tr('OTHER REPORTS'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            _reportDownloadTile(
+                              icon: Icons.receipt_long_outlined,
+                              title: tr('Payment report'),
+                              subtitle: tr('All payments and receipts'),
+                              onTap: () => _exportPaymentsExcel(context, store),
+                            ),
+                            const SizedBox(height: 10),
+                            _reportDownloadTile(
+                              icon: Icons.desktop_windows_outlined,
+                              title: tr('Subscription status report'),
+                              subtitle:
+                                  tr('Active, expired and pending plans'),
+                              onTap: () =>
+                                  _exportSubscriptionsExcel(context, store),
+                            ),
+                            const SizedBox(height: 10),
+                            _reportDownloadTile(
+                              icon: Icons.share_outlined,
+                              title: tr('Connection report'),
+                              subtitle: tr('Connections between profiles'),
+                              onTap: () =>
+                                  _exportConnectionsExcel(context, store),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const Divider(height: 24, color: AppColors.border),
-                    Text(
-                      tr('Export Payment Report'),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 44,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _exportPaymentsExcel(context, store),
-                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                        label: Text(tr('Download Payment Report (.xlsx)')),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
 
                 // 2. Registrations Summary
-                _reportSectionCard(
+                _summarySectionShell(
                   title: tr('Registrations Summary'),
                   badge: _rangeLabel,
-                  children: [
-                    _barRow(tr('Total Profiles'), totalProfiles,
-                        totalProfiles == 0 ? 1 : totalProfiles, AppColors.primary),
-                    _barRow(tr('Brides Registered'), store.brides.length,
-                        totalProfiles == 0 ? 1 : totalProfiles,
-                        const Color(0xFF0284C7)),
-                    _barRow(tr('Grooms Registered'), store.grooms.length,
-                        totalProfiles == 0 ? 1 : totalProfiles,
-                        const Color(0xFF0369A1)),
-                  ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _heroMetricBox(
+                        label: tr('Total Profiles'),
+                        value: '$totalProfiles',
+                        icon: Icons.groups_outlined,
+                        backgroundColor: AppColors.primaryContainer.withValues(alpha: 0.28),
+                        borderColor: AppColors.border,
+                        valueColor: AppColors.textPrimary,
+                        iconBgColor: AppColors.primaryContainer.withValues(alpha: 0.75),
+                        iconColor: AppColors.primary,
+                      ),
+                      const SizedBox(height: 12),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _miniMetricCard(
+                                dotColor: const Color(0xFFB83B77),
+                                label: tr('Brides Registered'),
+                                value: '${store.brides.length}',
+                                progress: totalProfiles == 0
+                                    ? 0
+                                    : store.brides.length / totalProfiles,
+                                caption: totalProfiles == 0
+                                    ? '0% of profiles'
+                                    : '${((store.brides.length / totalProfiles) * 100).round()}% of profiles',
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _miniMetricCard(
+                                dotColor: const Color(0xFF3F46B5),
+                                label: tr('Grooms Registered'),
+                                value: '${store.grooms.length}',
+                                progress: totalProfiles == 0
+                                    ? 0
+                                    : store.grooms.length / totalProfiles,
+                                caption: totalProfiles == 0
+                                    ? '0% of profiles'
+                                    : '${((store.grooms.length / totalProfiles) * 100).round()}% of profiles',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
 
                 // 3. Payments & Revenue
-                _reportSectionCard(
+                _summarySectionShell(
                   title: tr('Payments & Revenue'),
                   badge: _rangeLabel,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: AppColors.successBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: AppColors.success.withValues(alpha: 0.3)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _heroMetricBox(
+                        label: tr('Net Collected Revenue'),
+                        value: '₹${totalRevenue.toStringAsFixed(0)}',
+                        icon: Icons.currency_rupee_rounded,
+                        backgroundColor: AppColors.successBg,
+                        borderColor: AppColors.success.withValues(alpha: 0.25),
+                        valueColor: AppColors.success,
+                        iconBgColor: AppColors.success.withValues(alpha: 0.16),
+                        iconColor: AppColors.success,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            tr('Net Collected Revenue'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                      const SizedBox(height: 12),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _miniMetricCard(
+                                dotColor: AppColors.success,
+                                label: tr('Paid Receipts'),
+                                value: '$paidCount',
+                                progress: totalPayments == 0
+                                    ? 0
+                                    : paidCount / totalPayments,
+                                caption: totalPayments > 0 &&
+                                        paidCount == totalPayments
+                                    ? tr('All transactions paid')
+                                    : totalPayments == 0
+                                        ? '0% paid'
+                                        : '${((paidCount / totalPayments) * 100).round()}% paid',
+                              ),
                             ),
-                          ),
-                          Text(
-                            '₹${totalRevenue.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.success,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _miniMetricCard(
+                                dotColor: AppColors.info,
+                                label: tr('Total Transactions'),
+                                value: '$totalPayments',
+                                progress: totalPayments == 0 ? 0 : 1,
+                                caption: _rangeLabel == 'All Dates'
+                                    ? tr('Across all dates')
+                                    : _rangeLabel,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _barRow(tr('Paid Receipts'), paidCount,
-                        totalPayments == 0 ? 1 : totalPayments, AppColors.success),
-                    _barRow(tr('Total Transactions'), totalPayments,
-                        totalPayments == 0 ? 1 : totalPayments, AppColors.info),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
 
@@ -872,6 +1173,273 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _summarySectionShell({
+    required String title,
+    required String badge,
+    required Widget child,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer.withValues(alpha: 0.45),
+              border: const Border(
+                bottom: BorderSide(color: AppColors.border),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    badge,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroMetricBox({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color valueColor,
+    required Color iconBgColor,
+    required Color iconColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: valueColor,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: iconBgColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 22, color: iconColor),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniMetricCard({
+    required Color dotColor,
+    required String label,
+    required String value,
+    required double progress,
+    required String caption,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 5,
+              backgroundColor: dotColor.withValues(alpha: 0.16),
+              valueColor: AlwaysStoppedAnimation<Color>(dotColor),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            caption,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reportDownloadTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: AppColors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.download_rounded,
+                size: 20,
+                color: AppColors.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

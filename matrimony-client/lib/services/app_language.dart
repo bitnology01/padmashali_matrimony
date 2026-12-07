@@ -75,6 +75,7 @@ class AppLanguage extends ChangeNotifier {
 
     // Login & Change Password
     'Username': 'युजरनेम',
+    'Phone Number': 'फोन नंबर',
     'Password': 'पासवर्ड',
     'Continue': 'पुढे जा',
     'Need access? Contact support.': 'मदतीसाठी संपर्क साधा.',
@@ -104,7 +105,7 @@ class AppLanguage extends ChangeNotifier {
         'तुम्हाला खरोखर तुमच्या खात्यातून लॉगआउट करायचे आहे का?',
 
     // Dashboard & Requests
-    "Admin suggested Bride's": 'अॅडमिनने सुचवलेल्या वधू',
+    "Admin suggested Bride's": 'ऍडमिनने सुचवलेल्या वधू',
     'Your connected with': 'तुमचे जोडलेले संबंध',
     'No pending bride requests.': 'कोणत्याही प्रलंबित वधू विनंत्या नाहीत.',
     'No groom profiles added yet.': 'अजून कोणतीही वर प्रोफाइल जोडलेली नाही.',

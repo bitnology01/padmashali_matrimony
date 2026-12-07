@@ -1,16 +1,19 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:excel/excel.dart' hide Border;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
+import '../models/admin_models.dart';
 import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/image_crop_dialog.dart';
-import 'login_screen.dart';
+import 'logged_in_users_screen.dart';
 
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({super.key});
@@ -176,10 +179,19 @@ class AboutUsScreen extends StatelessWidget {
                         const SizedBox(width: 8),
                         IconButton(
                           tooltip: 'Visit Website',
-                          onPressed: () => launchUrl(
-                            Uri.parse('https://bitnology.in'),
-                            mode: LaunchMode.externalApplication,
-                          ),
+                          onPressed: () {
+                            final raw = store.settings.bitnologyWebsiteUrl.trim();
+                            final normalized = raw.isEmpty
+                                ? 'https://bitnology.in'
+                                : (raw.startsWith('http://') ||
+                                        raw.startsWith('https://'))
+                                    ? raw
+                                    : 'https://$raw';
+                            launchUrl(
+                              Uri.parse(normalized),
+                              mode: LaunchMode.externalApplication,
+                            );
+                          },
                           icon: const Icon(Icons.language_rounded,
                               color: AppColors.primary),
                         ),
@@ -510,51 +522,9 @@ class SettingsScreen extends StatelessWidget {
                 _sectionCard(
                   title: tr('App Configuration'),
                   children: [
-                    _settingRow(
-                      title: tr('Expiry Reminder'),
-                      subtitle: tr('Days before expiry to highlight accounts'),
-                      trailing: _pillDropdown<int>(
-                        value: [3, 7, 10, 14].contains(s.reminderLeadDays)
-                            ? s.reminderLeadDays
-                            : 7,
-                        items: [
-                          DropdownMenuItem(value: 3, child: Text('3 ${tr('Days')}')),
-                          DropdownMenuItem(value: 7, child: Text('7 ${tr('Days')}')),
-                          DropdownMenuItem(value: 10, child: Text('10 ${tr('Days')}')),
-                          DropdownMenuItem(value: 14, child: Text('14 ${tr('Days')}')),
-                        ],
-                        onChanged: (v) async {
-                          if (v != null) {
-                            await _saveSettings(
-                              context,
-                              s.copyWith(reminderLeadDays: v),
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                    const Divider(height: 24, color: AppColors.border),
-                    _settingRow(
-                      title: tr('Max Photos Per Profile'),
-                      subtitle: tr('Limit across Admin and member uploads'),
-                      trailing: _pillDropdown<int>(
-                        value: s.maxPhotosPerProfile.clamp(1, 10),
-                        items: List.generate(
-                          10,
-                          (i) => DropdownMenuItem(
-                            value: i + 1,
-                            child: Text('${i + 1} ${tr('photos')}'),
-                          ),
-                        ),
-                        onChanged: (v) async {
-                          if (v != null) {
-                            await _saveSettings(
-                              context,
-                              s.copyWith(maxPhotosPerProfile: v),
-                            );
-                          }
-                        },
-                      ),
+                    _AppLinksEditor(
+                      settings: s,
+                      onSave: (next) => _saveSettings(context, next),
                     ),
                   ],
                 ),
@@ -733,69 +703,32 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // 3. Security & Session
+                // 3. Recent Activity
                 _sectionCard(
-                  title: tr('Security & Session'),
+                  title: tr('Recent Activity'),
+                  badge: '${store.activityLogs.length}',
                   children: [
-                    _settingRow(
-                      title: tr('Admin Password'),
-                      subtitle: tr('Change your Admin Portal password'),
-                      trailing: OutlinedButton(
-                        onPressed: () => _showChangePasswordDialog(context),
-                        child: Text(tr('Change')),
+                    Text(
+                      tr('View all admin actions and export the activity log to Excel.'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                    const Divider(height: 24, color: AppColors.border),
+                    const SizedBox(height: 12),
                     SizedBox(
                       height: 46,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFEF2F2),
-                          foregroundColor: AppColors.danger,
-                          side: BorderSide(
-                            color: AppColors.danger.withValues(alpha: 0.4),
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () async {
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(tr('Confirm Sign Out')),
-                              content: Text(
-                                tr('Are you sure you want to sign out from the Admin portal?'),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: Text(tr('Cancel')),
-                                ),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.danger,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: Text(tr('Sign Out')),
-                                ),
-                              ],
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const _ActivityLogsDetailScreen(),
                             ),
                           );
-                          if (confirmed != true || !context.mounted) return;
-                          await ApiClient.instance.logout();
-                          DemoStore.instance.clearAll();
-                          if (!context.mounted) return;
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                                builder: (_) => const LoginScreen()),
-                            (_) => false,
-                          );
                         },
-                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        icon: const Icon(Icons.history_rounded, size: 18),
                         label: Text(
-                          tr('Sign Out'),
+                          tr('See Recent Activity Log'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -804,68 +737,38 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // 4. Recent Activity
+                // 4. Logged-In Users
                 _sectionCard(
-                  title: tr('Recent Activity'),
-                  badge: '${store.activityLogs.length}',
-                  children: store.activityLogs.isEmpty
-                      ? [
-                          Text(
-                            tr('No recent admin activity recorded.'),
-                            style: const TextStyle(color: AppColors.textSecondary),
-                          ),
-                        ]
-                      : store.activityLogs
-                          .take(8)
-                          .map(
-                            (log) => Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          log.action,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 13,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          log.target,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    formatDateTime(log.timestamp),
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color: AppColors.textSecondary,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                  title: tr('Logged-In Users'),
+                  badge:
+                      '${store.profiles.where((p) => p.isLoggedIn && p.userId != null).length}',
+                  children: [
+                    Text(
+                      tr('View currently logged-in members and force log out active sessions.'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 46,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LoggedInUsersScreen(),
                             ),
-                          )
-                          .toList(),
+                          );
+                        },
+                        icon: const Icon(Icons.people_alt_outlined, size: 18),
+                        label: Text(
+                          tr('See Logged-In Users'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -931,102 +834,6 @@ class SettingsScreen extends StatelessWidget {
         );
       }
     }
-  }
-
-  void _showChangePasswordDialog(BuildContext context) {
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    String? error;
-    bool saving = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(tr('Change Admin Password')),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: currentCtrl,
-                  obscureText: true,
-                  decoration:
-                      InputDecoration(labelText: tr('Current Password')),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: newCtrl,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: tr('New Password')),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: confirmCtrl,
-                  obscureText: true,
-                  decoration:
-                      InputDecoration(labelText: tr('Confirm New Password')),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(error!,
-                      style: const TextStyle(
-                          color: AppColors.danger, fontSize: 12.5)),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(ctx),
-              child: Text(tr('Cancel')),
-            ),
-            ElevatedButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (newCtrl.text.length < 8) {
-                        setDialogState(() => error =
-                            tr('New password must be at least 8 characters.'));
-                        return;
-                      }
-                      if (newCtrl.text != confirmCtrl.text) {
-                        setDialogState(
-                            () => error = tr('New passwords do not match.'));
-                        return;
-                      }
-                      setDialogState(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        await ApiClient.instance.changePassword(
-                          currentPassword: currentCtrl.text,
-                          newPassword: newCtrl.text,
-                        );
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content:
-                                    Text(tr('Password updated successfully.'))),
-                          );
-                        }
-                      } catch (e) {
-                        setDialogState(() {
-                          saving = false;
-                          error = e.toString();
-                        });
-                      }
-                    },
-              child: Text(tr('Update')),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _settingRow({
@@ -1098,6 +905,336 @@ class SettingsScreen extends StatelessWidget {
           onChanged: onChanged,
         ),
       ),
+    );
+  }
+}
+
+class _AppLinksEditor extends StatefulWidget {
+  final AppSettingsData settings;
+  final Future<void> Function(AppSettingsData next) onSave;
+
+  const _AppLinksEditor({
+    required this.settings,
+    required this.onSave,
+  });
+
+  @override
+  State<_AppLinksEditor> createState() => _AppLinksEditorState();
+}
+
+class _AppLinksEditorState extends State<_AppLinksEditor> {
+  late final TextEditingController _bitnologyCtrl;
+  late final TextEditingController _appLinkCtrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _bitnologyCtrl =
+        TextEditingController(text: widget.settings.bitnologyWebsiteUrl);
+    _appLinkCtrl =
+        TextEditingController(text: widget.settings.appDownloadLink);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AppLinksEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.bitnologyWebsiteUrl !=
+            widget.settings.bitnologyWebsiteUrl &&
+        _bitnologyCtrl.text.trim() == oldWidget.settings.bitnologyWebsiteUrl) {
+      _bitnologyCtrl.text = widget.settings.bitnologyWebsiteUrl;
+    }
+    if (oldWidget.settings.appDownloadLink != widget.settings.appDownloadLink &&
+        _appLinkCtrl.text.trim() == oldWidget.settings.appDownloadLink) {
+      _appLinkCtrl.text = widget.settings.appDownloadLink;
+    }
+  }
+
+  @override
+  void dispose() {
+    _bitnologyCtrl.dispose();
+    _appLinkCtrl.dispose();
+    super.dispose();
+  }
+
+  bool get _hasChanges =>
+      _bitnologyCtrl.text.trim() != widget.settings.bitnologyWebsiteUrl ||
+      _appLinkCtrl.text.trim() != widget.settings.appDownloadLink;
+
+  String _normalizeUrl(String raw, String fallback) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return fallback;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return 'https://$trimmed';
+  }
+
+  Future<void> _confirmAndSave() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Save Link Changes?')),
+        content: Text(
+          tr('Are you sure you want to update these links in the database?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Save')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      final nextBitnology =
+          _normalizeUrl(_bitnologyCtrl.text, 'https://bitnology.in');
+      final nextAppLink = _normalizeUrl(
+          _appLinkCtrl.text, 'https://padmashalimatrimony.in/app');
+      _bitnologyCtrl.text = nextBitnology;
+      _appLinkCtrl.text = nextAppLink;
+      await widget.onSave(
+        widget.settings.copyWith(
+          bitnologyWebsiteUrl: nextBitnology,
+          appDownloadLink: nextAppLink,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          tr('Bitnology Solution Website Link'),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _bitnologyCtrl,
+          keyboardType: TextInputType.url,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'https://bitnology.in',
+            prefixIcon: Icon(Icons.language_rounded, size: 18),
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          tr('Application Download Link'),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _appLinkCtrl,
+          keyboardType: TextInputType.url,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'https://padmashalimatrimony.in/app',
+            prefixIcon: Icon(Icons.link_rounded, size: 18),
+            isDense: true,
+          ),
+        ),
+        if (_hasChanges) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 44,
+            child: ElevatedButton.icon(
+              onPressed: _saving ? null : _confirmAndSave,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.save_rounded, size: 18),
+              label: Text(
+                tr('Save Changes'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ActivityLogsDetailScreen extends StatelessWidget {
+  const _ActivityLogsDetailScreen();
+
+  Future<void> _exportLogsExcel(
+    BuildContext context,
+    List<ActivityLogEntry> logs,
+  ) async {
+    if (logs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('No recent admin activity recorded.'))),
+      );
+      return;
+    }
+
+    final excel = Excel.createExcel();
+    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
+    final sheet = excel[sheetName];
+
+    sheet.appendRow([
+      TextCellValue('ID'),
+      TextCellValue('Admin User'),
+      TextCellValue('Action'),
+      TextCellValue('Target'),
+      TextCellValue('Timestamp'),
+    ]);
+
+    for (final log in logs) {
+      sheet.appendRow([
+        TextCellValue(log.id),
+        TextCellValue(log.adminUser),
+        TextCellValue(log.action),
+        TextCellValue(log.target),
+        TextCellValue(formatDateTime(log.timestamp)),
+      ]);
+    }
+
+    final encoded = excel.encode();
+    if (encoded == null) return;
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
+    final fileName = 'admin_activity_logs_$stamp.xlsx';
+    final savedPath = await FilePicker.saveFile(
+      dialogTitle: tr('Save Activity Logs Excel Report'),
+      fileName: fileName,
+      bytes: Uint8List.fromList(encoded),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            savedPath != null
+                ? trArgs('Saved {file} to {path}',
+                    {'file': fileName, 'path': '$savedPath'})
+                : trArgs('Exported {count} activity log(s) to {file}.',
+                    {'count': '${logs.length}', 'file': fileName}),
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DemoStore.instance;
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) {
+        final logs = store.activityLogs;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(tr('Recent Activity Log')),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: TextButton.icon(
+                  onPressed: () => _exportLogsExcel(context, logs),
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: Text(tr('Export Excel')),
+                ),
+              ),
+            ],
+          ),
+          body: logs.isEmpty
+              ? Center(
+                  child: Text(
+                    tr('No recent admin activity recorded.'),
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: logs.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final log = logs[index];
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  log.action,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                formatDateTime(log.timestamp),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${tr('Target')}: ${log.target}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          if (log.adminUser.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '${tr('Admin')}: ${log.adminUser}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
     );
   }
 }

@@ -105,6 +105,14 @@ def extract_ocr_fields(
     return OcrExtractResponse(extracted_fields=extracted, warnings=warnings)
 
 
+def _normalize_phone_key(raw: str | None) -> str:
+    digits = "".join(ch for ch in (raw or "") if ch.isdigit())
+    digits = digits.lstrip("0")
+    if len(digits) > 10 and digits.startswith("91"):
+        digits = digits[-10:]
+    return digits
+
+
 @router.post("/profiles", response_model=AdminCreateAccountResponse, status_code=status.HTTP_201_CREATED)
 def create_account_and_profile(
     payload: AdminCreateAccountRequest,
@@ -112,6 +120,18 @@ def create_account_and_profile(
     db: Session = Depends(get_db),
 ):
     """Atomically create User, Profile, Subscription, optional Payment + Receipt, and Audit Log."""
+    incoming_phone = (payload.mobile_number or payload.profile.contact_phone or "").strip()
+    incoming_key = _normalize_phone_key(incoming_phone)
+    if incoming_key:
+        existing_users = db.query(User.mobile_number).filter(User.mobile_number.isnot(None)).all()
+        existing_profiles = db.query(Profile.contact_phone).filter(Profile.contact_phone.isnot(None)).all()
+        for (num,) in existing_users + existing_profiles:
+            if _normalize_phone_key(num) == incoming_key:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A user with this mobile number already exists.",
+                )
+
     profile_code = _next_profile_code(db, payload.gender)
     username = profile_code.lower()
     temp_password = (
@@ -673,11 +693,12 @@ def delete_payment(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Permanently delete a payment record and its linked receipt."""
+    """Permanently delete a payment record, its receipt, and its unreferenced subscription."""
     payment = db.get(Payment, payment_id)
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
 
+    sub_id = payment.subscription_id
     db.query(Receipt).filter(Receipt.payment_id == payment_id).delete(
         synchronize_session=False
     )
@@ -689,10 +710,24 @@ def delete_payment(
         {
             "payment_id": payment_id,
             "user_id": payment.user_id,
+            "subscription_id": sub_id,
             "amount": str(payment.amount),
         },
     )
     db.delete(payment)
+    db.flush()
+
+    if sub_id is not None:
+        remaining = (
+            db.query(Payment)
+            .filter(Payment.subscription_id == sub_id)
+            .count()
+        )
+        if remaining == 0:
+            sub = db.get(Subscription, sub_id)
+            if sub:
+                db.delete(sub)
+
     db.commit()
     return {"detail": "Payment deleted"}
 
@@ -762,7 +797,7 @@ def update_company_details(
     if not row:
         row = CompanyDetail()
         db.add(row)
-    for field, value in payload.model_dump().items():
+    for field, value in payload.model_dump(exclude={"bitnology_website_url"}).items():
         setattr(row, field, value)
     log_admin_action(db, current_user.id, "UPDATE_COMPANY_DETAILS", "company_details")
     db.commit()

@@ -15,7 +15,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import CompanyDetail, User, UserDevice, UserRole
+from app.models import AppSetting, CompanyDetail, User, UserDevice, UserRole
 from app.schemas.schemas import (
     ChangePasswordRequest,
     CompanyDetailOut,
@@ -138,7 +138,26 @@ def get_company_details(
     db: Session = Depends(get_db),
 ):
     """Return About Us, contact info, terms, and privacy policy."""
+    app_settings = db.query(AppSetting).first()
+    bitnology_url = (
+        app_settings.bitnology_website_url.strip()
+        if app_settings and app_settings.bitnology_website_url
+        else "https://bitnology.in"
+    )
     details = db.query(CompanyDetail).first()
     if not details:
-        return CompanyDetailOut(company_name="Padmashali Matrimony")
-    return details
+        return CompanyDetailOut(
+            company_name="Padmashali Matrimony",
+            bitnology_website_url=bitnology_url,
+        )
+    return CompanyDetailOut(
+        company_name=details.company_name,
+        contact_email=details.contact_email,
+        contact_phone=details.contact_phone,
+        address=details.address,
+        about_text=details.about_text,
+        terms_and_conditions=details.terms_and_conditions,
+        privacy_policy=details.privacy_policy,
+        digital_signature_url=details.digital_signature_url,
+        bitnology_website_url=bitnology_url,
+    )

@@ -96,7 +96,7 @@ def update_my_profile(
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
 
-    protected_fields = {"full_name", "contact_number", "whatsapp_number"}
+    protected_fields = {"full_name", "date_of_birth", "contact_number", "whatsapp_number"}
     for field, value in payload.model_dump(exclude_unset=True).items():
         if field in protected_fields:
             continue
@@ -135,8 +135,7 @@ async def upload_photo(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image to replace not found")
         return _overwrite_profile_image(db, profile, existing_img, file_bytes, current_user.id)
 
-    settings_row = db.query(AppSetting).first()
-    max_photos = settings_row.max_photos_per_profile if settings_row else 3
+    max_photos = 4
 
     existing_count = db.query(ProfileImage).filter(ProfileImage.profile_id == profile_id).count()
     if existing_count >= max_photos:

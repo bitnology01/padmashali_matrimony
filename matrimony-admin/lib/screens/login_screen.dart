@@ -263,7 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {},
+                    onTap: _configureServerUrl,
                     child: Tooltip(
                       message: 'Server URL: $_serverUrl',
                       child: const SizedBox(

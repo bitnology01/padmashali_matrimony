@@ -228,10 +228,20 @@ class InfoScreen extends StatelessWidget {
                       ),
                       child: IconButton(
                         tooltip: 'Visit Website',
-                        onPressed: () => launchUrl(
-                          Uri.parse('https://bitnology.in'),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                        onPressed: () {
+                          final raw =
+                              ClientStore.instance.bitnologyWebsiteUrl.trim();
+                          final normalized = raw.isEmpty
+                              ? 'https://bitnology.in'
+                              : (raw.startsWith('http://') ||
+                                      raw.startsWith('https://'))
+                                  ? raw
+                                  : 'https://$raw';
+                          launchUrl(
+                            Uri.parse(normalized),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        },
                         icon: const Icon(
                           Icons.language_rounded,
                           color: Color(0xFF0284C7),

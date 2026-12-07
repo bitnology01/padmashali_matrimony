@@ -259,7 +259,9 @@ class AppSetting(Base):
     default_subscription_days: Mapped[int] = mapped_column(Integer, default=365, nullable=False)
     expiry_reminder_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
     require_groom_subscription: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    max_photos_per_profile: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    max_photos_per_profile: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
+    bitnology_website_url: Mapped[str] = mapped_column(String(255), default="https://bitnology.in", nullable=False)
+    app_download_link: Mapped[str] = mapped_column(String(255), default="https://padmashalimatrimony.in/app", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 

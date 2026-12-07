@@ -51,7 +51,7 @@ class AppLanguage extends ChangeNotifier {
   static const Map<String, String> _mr = {
     // App & Navigation
     'Padmashali Matrimony': 'पद्मशाली मॅट्रिमोनी',
-    'Padmashali Admin': 'पद्मशाली अॅडमिन',
+    'Padmashali Admin': 'पद्मशाली ऍडमिन',
     'Dashboard': 'डॅशबोर्ड',
     'Connections': 'संबंध',
     'Subscriptions': 'सदस्यता',
@@ -69,9 +69,9 @@ class AppLanguage extends ChangeNotifier {
     'Confirm Logout': 'लॉगआउटची पुष्टी करा',
     'Confirm Sign Out': 'साइन आउटची पुष्टी करा',
     'Are you sure you want to logout from the Admin portal?':
-        'तुम्हाला खरोखर अॅडमिन पोर्टलवरून लॉगआउट करायचे आहे का?',
+        'तुम्हाला खरोखर ऍडमिन पोर्टलवरून लॉगआउट करायचे आहे का?',
     'Are you sure you want to sign out from the Admin portal?':
-        'तुम्हाला खरोखर अॅडमिन पोर्टलवरून साइन आउट करायचे आहे का?',
+        'तुम्हाला खरोखर ऍडमिन पोर्टलवरून साइन आउट करायचे आहे का?',
     'Cancel': 'रद्द करा',
     'Save': 'जतन करा',
     'Save Changes': 'बदल जतन करा',
@@ -96,14 +96,14 @@ class AppLanguage extends ChangeNotifier {
         'तुम्हाला खरोखर अॅपची भाषा यावर बदलायची आहे का:',
     'Confirm': 'पुष्टी करा',
     'Choose between English and Marathi for the Admin portal':
-        'अॅडमिन पोर्टलसाठी इंग्रजी किंवा मराठी भाषा निवडा',
+        'ऍडमिन पोर्टलसाठी इंग्रजी किंवा मराठी भाषा निवडा',
     'App Configuration': 'अॅप सेटिंग्ज',
     'Expiry Reminder': 'मुदत संपण्याची सूचना',
     'Days before expiry to highlight accounts':
         'खाती हायलाइट करण्यासाठी मुदतीपूर्वीचे दिवस',
     'Max Photos Per Profile': 'प्रति प्रोफाइल कमाल फोटो',
     'Limit across Admin and member uploads':
-        'अॅडमिन आणि सदस्य अपलोडसाठी मर्यादा',
+        'ऍडमिन आणि सदस्य अपलोडसाठी मर्यादा',
     'Default Subscription': 'डिफॉल्ट सदस्यता',
     'Validity duration for new paid entries':
         'नवीन पेड नोंदींसाठी वैधता कालावधी',
@@ -115,8 +115,8 @@ class AppLanguage extends ChangeNotifier {
     'Added': 'जोडलेली',
     'Change Signature': 'स्वाक्षरी बदला',
     'Security & Session': 'सुरक्षा आणि सत्र',
-    'Admin Password': 'अॅडमिन पासवर्ड',
-    'Change your Admin Portal password': 'तुमचा अॅडमिन पोर्टल पासवर्ड बदला',
+    'Admin Password': 'ऍडमिन पासवर्ड',
+    'Change your Admin Portal password': 'तुमचा ऍडमिन पोर्टल पासवर्ड बदला',
     'Change': 'बदला',
     'Organization contact details & developer info.':
         'संस्थेचा संपर्क तपशील आणि डेव्हलपर माहिती.',
@@ -163,7 +163,7 @@ class AppLanguage extends ChangeNotifier {
         'फक्त सक्रिय पेड सदस्यता असलेले वरच विनंत्यांना प्रतिसाद देऊ शकतात',
     'Subscription Expiry Alert (Days)': 'सदस्यता समाप्ती सूचना (दिवस)',
     'Default Subscription Period (Days)': 'डिफॉल्ट सदस्यता कालावधी (दिवस)',
-    'Change Admin Password': 'अॅडमिन पासवर्ड बदला',
+    'Change Admin Password': 'ऍडमिन पासवर्ड बदला',
     'No activity logs yet.': 'अजून कोणत्याही नोंदी नाहीत.',
 
     // About Us
@@ -258,7 +258,7 @@ class AppLanguage extends ChangeNotifier {
     'Mobile Number': 'मोबाईल नंबर',
     'WhatsApp Number': 'व्हॉट्सअॅप नंबर',
     'Email': 'ईमेल',
-    'Private Admin Remarks': 'अॅडमिन खाजगी टीप',
+    'Private Admin Remarks': 'ऍडमिन खाजगी टीप',
     'Account Actions': 'खाते क्रिया',
     'Edit Account': 'खाते संपादन',
     'Reset Password': 'पासवर्ड रीसेट',
@@ -287,7 +287,7 @@ class AppLanguage extends ChangeNotifier {
     'Download Excel': 'एक्सेल डाउनलोड करा',
 
     // Common & Navigation
-    'Admin Portal': 'अॅडमिन पोर्टल',
+    'Admin Portal': 'ऍडमिन पोर्टल',
     'Retry': 'पुन्हा प्रयत्न करा',
     'Back': 'मागे',
     'yrs': 'वर्षे',
@@ -305,7 +305,7 @@ class AppLanguage extends ChangeNotifier {
     'API Base URL': 'API बेस URL',
     'Change Temporary Password': 'तात्पुरता पासवर्ड बदला',
     'You must set a new password (at least 8 characters) before accessing the Admin Portal.':
-        'अॅडमिन पोर्टल वापरण्यापूर्वी नवीन पासवर्ड (किमान ८ अक्षरे) सेट करणे आवश्यक आहे.',
+        'ऍडमिन पोर्टल वापरण्यापूर्वी नवीन पासवर्ड (किमान ८ अक्षरे) सेट करणे आवश्यक आहे.',
     'New Password': 'नवीन पासवर्ड',
     'Confirm Password': 'पासवर्डची पुष्टी करा',
     'Password must be at least 8 characters.':
@@ -354,7 +354,7 @@ class AppLanguage extends ChangeNotifier {
         'डिजिटल स्वाक्षरी यशस्वीरित्या अपलोड झाली.',
     'Signature upload failed': 'स्वाक्षरी अपलोड अयशस्वी',
     'No recent admin activity recorded.':
-        'अलीकडील कोणतीही अॅडमिन नोंद नाही.',
+        'अलीकडील कोणतीही ऍडमिन नोंद नाही.',
     'Settings saved to server.': 'सेटिंग्ज सर्व्हरवर जतन केल्या.',
     'Failed to update settings': 'सेटिंग्ज अपडेट करण्यात अयशस्वी',
 
@@ -395,7 +395,7 @@ class AppLanguage extends ChangeNotifier {
     'Bill updated.': 'बिल अपडेट केले.',
     'Digital Signature Required': 'डिजिटल स्वाक्षरी आवश्यक',
     'Please upload your digital signature image before generating or downloading a digital bill:\n\n1. Open Settings from the Admin navigation.\n2. Under App Configuration, find Digital Signature.\n3. Click Upload and select your signature image.\n4. Return here to generate or download the digital bill.':
-        'डिजिटल बिल तयार किंवा डाउनलोड करण्यापूर्वी कृपया तुमची डिजिटल स्वाक्षरी अपलोड करा:\n\n१. अॅडमिन नेव्हिगेशनमधून सेटिंग्ज उघडा.\n२. डिजिटल बिल आणि स्वाक्षरी अंतर्गत स्वाक्षरी शोधा.\n३. अपलोड वर क्लिक करून स्वाक्षरीची प्रतिमा निवडा.\n४. डिजिटल बिल तयार किंवा डाउनलोड करण्यासाठी येथे परत या.',
+        'डिजिटल बिल तयार किंवा डाउनलोड करण्यापूर्वी कृपया तुमची डिजिटल स्वाक्षरी अपलोड करा:\n\n१. ऍडमिन नेव्हिगेशनमधून सेटिंग्ज उघडा.\n२. डिजिटल बिल आणि स्वाक्षरी अंतर्गत स्वाक्षरी शोधा.\n३. अपलोड वर क्लिक करून स्वाक्षरीची प्रतिमा निवडा.\n४. डिजिटल बिल तयार किंवा डाउनलोड करण्यासाठी येथे परत या.',
     'OK, Got It': 'ठीक आहे, समजले',
     'Change payment status for {receipt} ({name}) to {status}?':
         '{receipt} ({name}) साठी पेमेंट स्थिती "{status}" वर बदलायची का?',
@@ -410,7 +410,7 @@ class AppLanguage extends ChangeNotifier {
     'Partial Amount (₹)': 'अंशतः भरलेली रक्कम (₹)',
     'Pending Amount (₹)': 'शिल्लक रक्कम (₹)',
     'Transaction Reference (Optional)': 'व्यवहार संदर्भ (ऐच्छिक)',
-    'Admin Remarks (Optional)': 'अॅडमिन टीप (ऐच्छिक)',
+    'Admin Remarks (Optional)': 'ऍडमिन टीप (ऐच्छिक)',
     'Confirm Payment': 'पेमेंटची पुष्टी करा',
     'Save payment of ₹{amount} ({status}) for {name}?':
         '{name} साठी ₹{amount} ({status}) चे पेमेंट जतन करायचे का?',
@@ -499,7 +499,7 @@ class AppLanguage extends ChangeNotifier {
     'We couldn\'t read the biodata clearly. Please take a sharper photo in good light, or enter the details manually.':
         'बायोडाटा स्पष्ट वाचता आला नाही. कृपया चांगल्या प्रकाशात स्पष्ट फोटो घ्या किंवा माहिती मॅन्युअली भरा.',
     'Mapped Preview (Admin confirmation required before saving)':
-        'तयार पूर्वावलोकन (जतन करण्यापूर्वी अॅडमिनची पुष्टी आवश्यक आहे)',
+        'तयार पूर्वावलोकन (जतन करण्यापूर्वी ऍडमिनची पुष्टी आवश्यक आहे)',
     'Profile Photos': 'प्रोफाइल फोटो',
     'Biodata image is compulsory. You can also upload up to 2 personal photos.':
         'बायोडाटा प्रतिमा अनिवार्य आहे. तुम्ही २ वैयक्तिक फोटो देखील अपलोड करू शकता.',
@@ -525,5 +525,60 @@ class AppLanguage extends ChangeNotifier {
     'Upload Profile Photo': 'प्रोफाइल फोटो अपलोड करा',
     'Please upload the 1st personal photo (compulsory profile image) before continuing.':
         'पुढे जाण्यापूर्वी कृपया १ला वैयक्तिक फोटो (अनिवार्य प्रोफाइल फोटो) अपलोड करा.',
+    'Biodata image and 1st personal photo (profile image) are compulsory. You can also add up to 2 more personal photos.':
+        'बायोडाटा प्रतिमा आणि १ला वैयक्तिक फोटो (प्रोफाइल फोटो) अनिवार्य आहेत. तुम्ही आणखी २ वैयक्तिक फोटो जोडू शकता.',
+    'Send to WhatsApp': 'व्हॉट्सअॅपवर पाठवा',
+    'Send to SMS': 'SMS वर पाठवा',
+
+    // Reports & Exports
+    'Export data as spreadsheets': 'स्प्रेडशीट म्हणून डेटा निर्यात करा',
+    'PROFILES TABLE': 'प्रोफाइल्स तक्ता',
+    'Download Profiles': 'प्रोफाइल्स डाउनलोड करा',
+    'OTHER REPORTS': 'इतर अहवाल',
+    'Payment report': 'पेमेंट अहवाल',
+    'All payments and receipts': 'सर्व पेमेंट्स आणि पावत्या',
+    'Subscription status report': 'सदस्यता स्थिती अहवाल',
+    'Active, expired and pending plans': 'सक्रिय, संपलेले आणि प्रलंबित प्लॅन्स',
+    'Connection report': 'संबंध अहवाल',
+    'Connections between profiles': 'प्रोफाइल्समधील संबंध',
+    'Save Subscription Status Excel Report':
+        'सदस्यता स्थिती एक्सेल अहवाल जतन करा',
+    'No subscription records available to export.':
+        'निर्यात करण्यासाठी कोणतेही सदस्यता रेकॉर्ड उपलब्ध नाहीत.',
+    'Exported {count} subscription(s) to {file}.':
+        '{count} सदस्यता नोंदी {file} मध्ये निर्यात केल्या.',
+    'Save Connection Excel Report': 'संबंध एक्सेल अहवाल जतन करा',
+    'No connection records available to export.':
+        'निर्यात करण्यासाठी कोणतेही संबंध रेकॉर्ड उपलब्ध नाहीत.',
+    'Exported {count} connection(s) to {file}.':
+        '{count} संबंध नोंदी {file} मध्ये निर्यात केल्या.',
+    'All transactions paid': 'सर्व व्यवहार पूर्ण झाले',
+    'Across all dates': 'सर्व तारखांमधील',
+
+    // Settings, Activity Log & Logged-In Users
+    'View all admin actions and export the activity log to Excel.':
+        'सर्व ऍडमिन कृती पहा आणि क्रियाकलाप लॉग एक्सेलमध्ये निर्यात करा.',
+    'See Recent Activity Log': 'अलीकडील क्रियाकलाप लॉग पहा',
+    'Recent Activity Log': 'अलीकडील क्रियाकलाप लॉग',
+    'Export Excel': 'एक्सेल निर्यात करा',
+    'Save Activity Logs Excel Report': 'क्रियाकलाप लॉग एक्सेल अहवाल जतन करा',
+    'Exported {count} activity log(s) to {file}.':
+        '{count} क्रियाकलाप नोंदी {file} मध्ये निर्यात केल्या.',
+    'Target': 'लक्ष्य',
+    'Admin': 'ऍडमिन',
+    'Bitnology Solution Website Link': 'बिटनॉलॉजी सोल्युशन वेबसाइट लिंक',
+    'Application Download Link': 'अॅप्लिकेशन डाउनलोड लिंक',
+    'Save Link Changes?': 'लिंकमधील बदल जतन करायचे का?',
+    'Are you sure you want to update these links in the database?':
+        'तुम्हाला खरोखर हे लिंक्स डेटाबेसमध्ये अपडेट करायचे आहेत का?',
+    'Logged-In Users': 'लॉग-इन केलेले वापरकर्ते',
+    'View currently logged-in members and force log out active sessions.':
+        'सध्या लॉग-इन असलेले सदस्य पहा आणि सक्रिय सत्रे लॉगआउट करा.',
+    'See Logged-In Users': 'लॉग-इन वापरकर्ते पहा',
+    'Search logged-in users...': 'लॉग-इन वापरकर्ते शोधा...',
+    'Online': 'ऑनलाइन',
+    'No users are currently logged in.': 'सध्या कोणतेही वापरकर्ते लॉग-इन नाहीत.',
+    'No logged-in users match your search.':
+        'तुमच्या शोधाशी जुळणारे कोणतेही लॉग-इन वापरकर्ते नाहीत.',
   };
 }

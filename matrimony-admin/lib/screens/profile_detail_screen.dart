@@ -328,10 +328,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   // Photos
                   SectionCard(
                     title:
-                        'Photos (${profile.photos.length + _pendingPhotos.length} / ${store.settings.maxPhotosPerProfile})',
+                        'Photos (${profile.photos.length + _pendingPhotos.length} / 4)',
                     trailing: TextButton.icon(
                       onPressed: (profile.photos.length + _pendingPhotos.length) >=
-                              store.settings.maxPhotosPerProfile
+                              4
                           ? null
                           : () => _pickAndUploadPhoto(context, store, profile),
                       icon: const Icon(Icons.add_a_photo_outlined, size: 18),
@@ -346,13 +346,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         else if (profile.photos.isNotEmpty)
                           Row(
                             children: List.generate(
-                                store.settings.maxPhotosPerProfile.clamp(1, 3),
+                                4,
                                 (idx) {
                               if (idx >= profile.photos.length) {
                                 return Expanded(
                                   child: Padding(
                                     padding: EdgeInsets.only(
-                                        right: idx < 2 ? 8 : 0),
+                                        right: idx < 3 ? 8 : 0),
                                     child: Container(
                                       height: 118,
                                       decoration: BoxDecoration(
@@ -376,7 +376,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                               return Expanded(
                                 child: Padding(
                                   padding:
-                                      EdgeInsets.only(right: idx < 2 ? 8 : 0),
+                                      EdgeInsets.only(right: idx < 3 ? 8 : 0),
                                   child: Container(
                                     height: 118,
                                     padding: const EdgeInsets.all(6),
@@ -796,7 +796,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       ('Brother Details', profile.brotherDetails),
                       ('Sisters', profile.sisters),
                       ('Sister Details', profile.sisterDetails),
-                      ('Native Place', profile.nativePlace),
                     ]),
                   ),
                   const SizedBox(height: 12),
@@ -1108,90 +1107,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 48),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: (profile.userId != null &&
-                                        profile.isLoggedIn)
-                                    ? () async {
-                                        final confirmed =
-                                            await showDialog<bool>(
-                                          context: context,
-                                          builder: (ctx) => AlertDialog(
-                                            title: Text(
-                                                tr('Force Logout Account?')),
-                                            content: Text(
-                                              trArgs(
-                                                  'Are you sure you want to log out {name} from their active session?',
-                                                  {'name': profile.fullName}),
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx, false),
-                                                child: Text(tr('Cancel')),
-                                              ),
-                                              ElevatedButton(
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      AppColors.primary,
-                                                  foregroundColor: Colors.white,
-                                                ),
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx, true),
-                                                child: Text(tr('Logout')),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (confirmed != true ||
-                                            !context.mounted) {
-                                          return;
-                                        }
-                                        try {
-                                          await store.forceLogoutUserRemote(
-                                              profile.userId!);
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(trArgs(
-                                                    '{name} logged out.',
-                                                    {'name': profile.fullName})),
-                                              ),
-                                            );
-                                          }
-                                        } catch (e) {
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                    '${tr('Logout failed')}: $e'),
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      }
-                                    : null,
-                                icon:
-                                    const Icon(Icons.logout_rounded, size: 17),
-                                label: Text(
-                                  tr('Logout Account'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12.5),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
                             Expanded(
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
@@ -1745,8 +1660,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.sisters);
   late final TextEditingController _sisterDetails =
       TextEditingController(text: widget.profile.sisterDetails);
-  late final TextEditingController _nativePlace =
-      TextEditingController(text: widget.profile.nativePlace);
 
   // Lifestyle & Location
   late final TextEditingController _diet =
@@ -1811,7 +1724,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _brotherDetails,
       _sisters,
       _sisterDetails,
-      _nativePlace,
       _diet,
       _smoking,
       _drinking,
@@ -1874,7 +1786,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       brotherDetails: _brotherDetails.text.trim(),
       sisters: _sisters.text.trim(),
       sisterDetails: _sisterDetails.text.trim(),
-      nativePlace: _nativePlace.text.trim(),
       diet: _diet.text.trim(),
       smoking: _smoking.text.trim(),
       drinking: _drinking.text.trim(),
@@ -2131,8 +2042,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 _editField(_sisterDetails, 'Sister details')),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    _editField(_nativePlace, 'Native place'),
                   ],
                 ),
               ),
