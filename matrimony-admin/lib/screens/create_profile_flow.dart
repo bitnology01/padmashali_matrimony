@@ -425,7 +425,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             'Occupation: ${_occupation.text}\n'
             'Contact: ${_contactNumber.text}';
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('OCR biodata error: $e');
       if (!mounted) return;
       setState(() {
         _ocrScanning = false;
