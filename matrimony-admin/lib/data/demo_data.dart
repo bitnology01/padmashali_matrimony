@@ -408,12 +408,7 @@ class DemoStore extends ChangeNotifier {
       debugPrint('Refresh after account creation failed: $e');
     }
 
-    final createdProfile = getProfileByBackendId(createdProfileId) ??
-        profile.copyWith(
-          backendId: createdProfileId,
-          id: (resp['profile_code'] ?? profile.id).toString(),
-          username: (resp['username'] ?? profile.username).toString(),
-        );
+    final createdProfile = getProfileByBackendId(createdProfileId) ?? profile;
     return (
       profile: createdProfile,
       payment: payment,
