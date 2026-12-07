@@ -41,6 +41,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   // OCR state
   bool _ocrScanning = false;
   bool _ocrFailed = false;
+  String _ocrErrorMessage = '';
   String _ocrExtractedPreview = '';
 
   // 1. BASIC
@@ -373,6 +374,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     setState(() {
       _ocrScanning = true;
       _ocrFailed = false;
+      _ocrErrorMessage = '';
       _ocrExtractedPreview = '';
     });
 
@@ -426,18 +428,18 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             'Contact: ${_contactNumber.text}';
       });
     } catch (e) {
-      debugPrint('OCR biodata error: $e');
+      final errMsg = '[${ApiClient.instance.baseUrl}] $e';
+      debugPrint('OCR biodata error: $errMsg');
       if (!mounted) return;
       setState(() {
         _ocrScanning = false;
         _ocrFailed = true;
+        _ocrErrorMessage = errMsg;
         _ocrExtractedPreview = '';
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            tr('Please proceed with manual entry, currently OCR extraction is not working.'),
-          ),
+          content: Text(errMsg),
         ),
       );
     }
@@ -1179,8 +1181,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                 color: AppColors.danger),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                tr('Please proceed with manual entry, currently OCR extraction is not working.'),
+                              child: SelectableText(
+                                _ocrErrorMessage.isNotEmpty
+                                    ? _ocrErrorMessage
+                                    : tr('Please proceed with manual entry, currently OCR extraction is not working.'),
                                 style: const TextStyle(color: AppColors.danger),
                               ),
                             ),

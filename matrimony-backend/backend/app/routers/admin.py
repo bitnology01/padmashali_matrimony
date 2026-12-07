@@ -842,6 +842,8 @@ async def ocr_biodata(
 ):
     """Extract structured biodata fields from a card image using Gemini API."""
     import json
+    import logging
+    import urllib.error
     import urllib.request
     from app.core.config import get_settings
 
@@ -850,7 +852,7 @@ async def ocr_biodata(
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Please proceed with manual entry, currently OCR extraction is not working.",
+            detail="OCR test error: GEMINI_API_KEY is not configured in backend environment.",
         )
 
     raw = await file.read()
@@ -925,11 +927,16 @@ async def ocr_biodata(
         if not isinstance(parsed, dict):
             raise ValueError("Invalid JSON structure")
         return parsed
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        logging.getLogger(__name__).exception("OCR Gemini HTTP %s: %s", exc.code, err_body)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Gemini HTTP {exc.code}: {err_body or exc.reason}",
+        )
     except Exception as exc:
-        import logging
-
         logging.getLogger(__name__).exception("OCR biodata extraction failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Please proceed with manual entry, currently OCR extraction is not working.",
+            detail=f"OCR error ({type(exc).__name__}): {exc}",
         )
