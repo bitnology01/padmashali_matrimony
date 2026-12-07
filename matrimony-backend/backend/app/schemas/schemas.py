@@ -20,6 +20,7 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     role: UserRole
     must_change_password: bool
+    requires_consent: bool = False
     user_id: int
     profile_id: int | None = None
 
@@ -166,18 +167,6 @@ class AdminCreateAccountResponse(BaseModel):
     temporary_password: str  # Shown once at creation
     subscription_expiry: date
     receipt_number: str | None = None
-
-
-# ---------------------------------------------------------------------------
-# OCR
-# ---------------------------------------------------------------------------
-class OcrExtractRequest(BaseModel):
-    raw_text: str = Field(..., min_length=5, max_length=20000)
-
-
-class OcrExtractResponse(BaseModel):
-    extracted_fields: dict[str, Any]
-    warnings: list[str] = []
 
 
 # ---------------------------------------------------------------------------

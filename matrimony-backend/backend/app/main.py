@@ -40,6 +40,9 @@ def _ensure_profile_columns() -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN admin_encrypted_password TEXT"))
             if "is_logged_in" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN is_logged_in BOOLEAN NOT NULL DEFAULT FALSE"))
+            if "terms_accepted_at" not in user_cols:
+                ts_type = "TIMESTAMPTZ" if is_pg else "DATETIME"
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN terms_accepted_at {ts_type}"))
         if "company_details" in inspector.get_table_names():
             comp_cols = {col["name"] for col in inspector.get_columns("company_details")}
             if "address" not in comp_cols:

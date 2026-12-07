@@ -24,6 +24,7 @@ class InfoScreen extends StatelessWidget {
     final contactAddress =
         store.companyAddress.isNotEmpty ? store.companyAddress : 'Solapur';
     final termsText = store.companyTerms;
+    final privacyText = store.companyPrivacyPolicy;
 
     return Center(
       child: ConstrainedBox(
@@ -169,6 +170,66 @@ class InfoScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(18),
                     child: Text(
                       termsText,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.6,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Styled Privacy Policy Card
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 13),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE0F2FE),
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(17)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.privacy_tip_outlined,
+                          size: 19,
+                          color: Color(0xFF0284C7),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          tr('Privacy Policy'),
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(
+                      privacyText,
                       style: const TextStyle(
                         fontSize: 13.5,
                         height: 1.6,

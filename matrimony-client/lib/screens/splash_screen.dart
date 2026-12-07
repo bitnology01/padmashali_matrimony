@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/user_role.dart';
 import '../services/api_client.dart';
 import '../services/client_store.dart';
+import 'consent_screen.dart';
 import 'login_screen.dart';
 import 'main_shell_screen.dart';
 
@@ -71,12 +72,20 @@ class _SplashScreenState extends State<SplashScreen>
     final role = await _sessionCheck;
     if (!mounted) return;
     if (role != null) {
-      ClientStore.instance.loadAll(role);
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => MainShellScreen(role: role),
-        ),
-      );
+      if (ClientApiClient.instance.requiresConsent) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ConsentScreen(role: role),
+          ),
+        );
+      } else {
+        ClientStore.instance.loadAll(role);
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => MainShellScreen(role: role),
+          ),
+        );
+      }
     } else {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(

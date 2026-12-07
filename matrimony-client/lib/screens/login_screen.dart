@@ -5,6 +5,7 @@ import '../models/user_role.dart';
 import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import 'consent_screen.dart';
 import 'main_shell_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -65,12 +66,20 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() => _isLoading = false);
 
-      ClientStore.instance.loadAll(role);
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => MainShellScreen(role: role),
-        ),
-      );
+      if (ClientApiClient.instance.requiresConsent) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ConsentScreen(role: role),
+          ),
+        );
+      } else {
+        ClientStore.instance.loadAll(role);
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => MainShellScreen(role: role),
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       final lower = e.message.toLowerCase();

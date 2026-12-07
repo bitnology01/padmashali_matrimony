@@ -494,8 +494,8 @@ class AppLanguage extends ChangeNotifier {
         'गॅलरीमधून बायोडाटा प्रतिमा अपलोड करा किंवा कॅमेऱ्याने फोटो काढा',
     'Upload from Gallery': 'गॅलरीमधून अपलोड करा',
     'Capture by Camera': 'कॅमेऱ्याने फोटो काढा',
-    'Current OCR service is not available. Please try manual entry or try again after some time.':
-        'सध्या OCR सेवा उपलब्ध नाही. कृपया मॅन्युअल नोंदणी करा किंवा थोड्या वेळाने पुन्हा प्रयत्न करा.',
+    'Please proceed with manual entry, currently OCR extraction is not working.':
+        'कृपया मॅन्युअल नोंदणी करा, सध्या OCR द्वारे माहिती काढणे सुरू नाही.',
     'We couldn\'t read the biodata clearly. Please take a sharper photo in good light, or enter the details manually.':
         'बायोडाटा स्पष्ट वाचता आला नाही. कृपया चांगल्या प्रकाशात स्पष्ट फोटो घ्या किंवा माहिती मॅन्युअली भरा.',
     'Mapped Preview (Admin confirmation required before saving)':

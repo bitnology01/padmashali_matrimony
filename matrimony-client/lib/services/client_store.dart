@@ -39,6 +39,10 @@ class ClientStore extends ChangeNotifier {
       'Accounts are created and verified by Padmashali Matrimony Admin. '
       'Subscriptions grant matchmaking access for the agreed period. '
       'Profile photos and family details are strictly confidential.';
+  String companyPrivacyPolicy =
+      'Padmashali Matrimony collects profile, family, contact, and photo details solely for community matchmaking. '
+      'When an administrator scans a biodata card using OCR/AI extraction, the image is processed only to fill profile fields and is reviewed before saving. '
+      'We never sell your personal data. Contact support to update or delete your account.';
 
   void clearAll() {
     role = null;
@@ -164,6 +168,7 @@ class ClientStore extends ChangeNotifier {
       final rawPhone = (comp['contact_phone'] ?? '').toString().trim();
       final rawAddress = (comp['address'] ?? '').toString().trim();
       final rawTerms = (comp['terms_and_conditions'] ?? '').toString().trim();
+      final rawPrivacy = (comp['privacy_policy'] ?? '').toString().trim();
       companyName = rawName.isEmpty || rawName == 'Padmashali Matrimony'
           ? 'Venkatesh Narayan Donta'
           : rawName;
@@ -178,6 +183,9 @@ class ClientStore extends ChangeNotifier {
           rawBitnologyUrl.isEmpty ? 'https://bitnology.in' : rawBitnologyUrl;
       if (rawTerms.isNotEmpty) {
         companyTerms = rawTerms;
+      }
+      if (rawPrivacy.isNotEmpty) {
+        companyPrivacyPolicy = rawPrivacy;
       }
 
       // Role-specific data

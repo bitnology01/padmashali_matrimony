@@ -435,7 +435,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Current OCR service is not available. Please try manual entry or try again after some time.'),
+            tr('Please proceed with manual entry, currently OCR extraction is not working.'),
           ),
         ),
       );
@@ -1179,7 +1179,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                tr('We couldn\'t read the biodata clearly. Please take a sharper photo in good light, or enter the details manually.'),
+                                tr('Please proceed with manual entry, currently OCR extraction is not working.'),
                                 style: const TextStyle(color: AppColors.danger),
                               ),
                             ),

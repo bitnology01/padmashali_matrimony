@@ -37,8 +37,6 @@ from app.schemas.schemas import (
     AppSettingsUpdate,
     CompanyDetailOut,
     MatchRequestOut,
-    OcrExtractRequest,
-    OcrExtractResponse,
     PaymentCreate,
     PaymentOut,
     PaymentStatusUpdate,
@@ -48,7 +46,6 @@ from app.schemas.schemas import (
 from app.services.audit_service import log_admin_action
 from app.services.cloudinary_service import delete_profile_image, get_signed_image_url, upload_profile_image
 from app.services.notification_service import create_notification
-from app.services.ocr_service import parse_biodata_text
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
@@ -93,16 +90,6 @@ def get_dashboard(
         "accepted_requests": db.query(MatchRequest).filter(MatchRequest.status == MatchRequestStatus.ACCEPTED).count(),
         "rejected_requests": db.query(MatchRequest).filter(MatchRequest.status == MatchRequestStatus.REJECTED).count(),
     }
-
-
-@router.post("/ocr/extract", response_model=OcrExtractResponse)
-def extract_ocr_fields(
-    payload: OcrExtractRequest,
-    current_user: User = Depends(require_admin),
-):
-    """Map on-device OCR text to structured profile fields for Admin review."""
-    extracted, warnings = parse_biodata_text(payload.raw_text)
-    return OcrExtractResponse(extracted_fields=extracted, warnings=warnings)
 
 
 def _normalize_phone_key(raw: str | None) -> str:
@@ -863,7 +850,7 @@ async def ocr_biodata(
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Current OCR service is not available. Please try manual entry or try again after some time.",
+            detail="Please proceed with manual entry, currently OCR extraction is not working.",
         )
 
     raw = await file.read()
@@ -938,5 +925,5 @@ async def ocr_biodata(
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Current OCR service is not available. Please try manual entry or try again after some time.",
+            detail="Please proceed with manual entry, currently OCR extraction is not working.",
         )

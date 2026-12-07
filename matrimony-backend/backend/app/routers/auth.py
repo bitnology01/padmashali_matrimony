@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import HTMLResponse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy import or_
@@ -23,6 +24,7 @@ from app.schemas.schemas import (
     RefreshRequest,
     TokenResponse,
 )
+from app.services.legal_service import render_legal_html, resolve_legal_texts
 
 router = APIRouter(tags=["Auth & Public"])
 limiter = Limiter(key_func=get_remote_address)
@@ -58,6 +60,7 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
         refresh_token=refresh_token,
         role=user.role,
         must_change_password=user.must_change_password if user.role == UserRole.ADMIN else False,
+        requires_consent=(user.role != UserRole.ADMIN and user.terms_accepted_at is None),
         user_id=user.id,
         profile_id=user.profile.id if user.profile else None,
     )
@@ -83,6 +86,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
         refresh_token=create_refresh_token(str(user.id), user.role.value),
         role=user.role,
         must_change_password=user.must_change_password if user.role == UserRole.ADMIN else False,
+        requires_consent=(user.role != UserRole.ADMIN and user.terms_accepted_at is None),
         user_id=user.id,
         profile_id=user.profile.id if user.profile else None,
     )
@@ -132,6 +136,19 @@ def logout(current_user: User = Depends(get_current_user), db: Session = Depends
     return {"message": "Logged out successfully"}
 
 
+@router.post("/api/auth/accept-terms")
+def accept_terms(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Record first-login Privacy Policy and Terms & Conditions acceptance."""
+    if current_user.terms_accepted_at is None:
+        current_user.terms_accepted_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(current_user)
+    return {
+        "accepted": True,
+        "terms_accepted_at": current_user.terms_accepted_at.isoformat(),
+    }
+
+
 @router.get("/api/company-details", response_model=CompanyDetailOut)
 def get_company_details(
     current_user: User = Depends(get_current_user),
@@ -145,9 +162,15 @@ def get_company_details(
         else "https://bitnology.in"
     )
     details = db.query(CompanyDetail).first()
+    legal = resolve_legal_texts(details)
     if not details:
         return CompanyDetailOut(
-            company_name="Padmashali Matrimony",
+            company_name=legal["company_name"],
+            contact_email=legal["contact_email"],
+            contact_phone=legal["contact_phone"],
+            address=legal["address"],
+            terms_and_conditions=legal["terms_and_conditions"],
+            privacy_policy=legal["privacy_policy"],
             bitnology_website_url=bitnology_url,
         )
     return CompanyDetailOut(
@@ -156,8 +179,45 @@ def get_company_details(
         contact_phone=details.contact_phone,
         address=details.address,
         about_text=details.about_text,
-        terms_and_conditions=details.terms_and_conditions,
-        privacy_policy=details.privacy_policy,
+        terms_and_conditions=legal["terms_and_conditions"],
+        privacy_policy=legal["privacy_policy"],
         digital_signature_url=details.digital_signature_url,
         bitnology_website_url=bitnology_url,
     )
+
+
+@router.get("/api/public/legal")
+def get_public_legal(db: Session = Depends(get_db)):
+    """Public endpoint returning Privacy Policy and Terms & Conditions without auth."""
+    details = db.query(CompanyDetail).first()
+    return resolve_legal_texts(details)
+
+
+@router.get("/privacy-policy", response_class=HTMLResponse)
+def public_privacy_policy_page(db: Session = Depends(get_db)):
+    """Public HTML Privacy Policy page for Indus Appstore and web viewing."""
+    details = db.query(CompanyDetail).first()
+    legal = resolve_legal_texts(details)
+    html = render_legal_html(
+        title="Privacy Policy",
+        company_name=legal["company_name"],
+        body_text=legal["privacy_policy"],
+        other_link_label="Terms & Conditions",
+        other_link_href="/terms",
+    )
+    return HTMLResponse(content=html)
+
+
+@router.get("/terms", response_class=HTMLResponse)
+def public_terms_page(db: Session = Depends(get_db)):
+    """Public HTML Terms & Conditions page for Indus Appstore and web viewing."""
+    details = db.query(CompanyDetail).first()
+    legal = resolve_legal_texts(details)
+    html = render_legal_html(
+        title="Terms & Conditions",
+        company_name=legal["company_name"],
+        body_text=legal["terms_and_conditions"],
+        other_link_label="Privacy Policy",
+        other_link_href="/privacy-policy",
+    )
+    return HTMLResponse(content=html)

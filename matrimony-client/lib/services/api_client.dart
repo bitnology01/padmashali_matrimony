@@ -36,6 +36,7 @@ class ClientApiClient {
   String? _username;
   UserRole? _role;
   int? _userId;
+  bool _requiresConsent = false;
   bool _initialized = false;
   void Function(String message)? onSessionExpired;
 
@@ -54,6 +55,7 @@ class ClientApiClient {
   String? get username => _username;
   UserRole? get role => _role;
   int? get userId => _userId;
+  bool get requiresConsent => _requiresConsent;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -121,6 +123,7 @@ class ClientApiClient {
     _username = null;
     _role = null;
     _userId = null;
+    _requiresConsent = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyAccessToken);
     await prefs.remove(_keyRefreshToken);
@@ -172,6 +175,7 @@ class ClientApiClient {
       );
     }
     final role = roleStr == 'BRIDE' ? UserRole.bride : UserRole.groom;
+    _requiresConsent = map['requires_consent'] == true;
     await _saveTokens(
       accessToken: map['access_token'] as String,
       refreshToken: map['refresh_token'] as String,
@@ -201,6 +205,7 @@ class ClientApiClient {
           return null;
         }
         final role = roleStr == 'BRIDE' ? UserRole.bride : UserRole.groom;
+        _requiresConsent = map['requires_consent'] == true;
         await _saveTokens(
           accessToken: map['access_token'] as String,
           refreshToken: map['refresh_token'] as String,
@@ -215,6 +220,23 @@ class ClientApiClient {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> acceptTerms() async {
+    await post('/api/auth/accept-terms');
+    _requiresConsent = false;
+  }
+
+  Future<Map<String, dynamic>> getPublicLegal() async {
+    await init();
+    final data = await _sendJson(
+      'GET',
+      '/api/public/legal',
+      withAuth: false,
+      retryOn401: false,
+      notifyOn401: false,
+    );
+    return (data as Map).cast<String, dynamic>();
   }
 
   Future<void> logout() async {
