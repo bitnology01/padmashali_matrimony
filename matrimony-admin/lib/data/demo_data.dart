@@ -380,23 +380,40 @@ class DemoStore extends ChangeNotifier {
 
     final createdProfileId = (resp['profile_id'] as num).toInt();
     for (final file in photoFiles) {
-      await _api.uploadProfilePhoto(
-        profileId: createdProfileId,
-        bytes: file.bytes,
-        filename: file.filename,
-      );
+      try {
+        await _api.uploadProfilePhoto(
+          profileId: createdProfileId,
+          bytes: file.bytes,
+          filename: file.filename,
+        );
+      } catch (e) {
+        debugPrint('Photo upload after account creation failed: $e');
+      }
     }
     if (kundliFile != null) {
-      await _api.uploadKundliImage(
-        profileId: createdProfileId,
-        bytes: kundliFile.bytes,
-        filename: kundliFile.filename,
-      );
+      try {
+        await _api.uploadKundliImage(
+          profileId: createdProfileId,
+          bytes: kundliFile.bytes,
+          filename: kundliFile.filename,
+        );
+      } catch (e) {
+        debugPrint('Kundli upload after account creation failed: $e');
+      }
     }
 
-    await loadAllFromBackend();
+    try {
+      await loadAllFromBackend();
+    } catch (e) {
+      debugPrint('Refresh after account creation failed: $e');
+    }
 
-    final createdProfile = getProfileByBackendId(createdProfileId) ?? profile;
+    final createdProfile = getProfileByBackendId(createdProfileId) ??
+        profile.copyWith(
+          backendId: createdProfileId,
+          id: (resp['profile_code'] ?? profile.id).toString(),
+          username: (resp['username'] ?? profile.username).toString(),
+        );
     return (
       profile: createdProfile,
       payment: payment,
