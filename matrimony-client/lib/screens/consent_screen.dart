@@ -23,7 +23,6 @@ class _ConsentScreenState extends State<ConsentScreen> {
   int _selectedTab = 0; // 0 = Privacy Policy, 1 = Terms & Conditions
   String? _error;
 
-  String _companyName = 'Padmashali Matrimony';
   String _privacyText = ClientStore.instance.companyPrivacyPolicy;
   String _termsText = ClientStore.instance.companyTerms;
 
@@ -37,11 +36,9 @@ class _ConsentScreenState extends State<ConsentScreen> {
     try {
       final data = await ClientApiClient.instance.getPublicLegal();
       if (!mounted) return;
-      final name = (data['company_name'] ?? '').toString().trim();
       final privacy = (data['privacy_policy'] ?? '').toString().trim();
       final terms = (data['terms_and_conditions'] ?? '').toString().trim();
       setState(() {
-        if (name.isNotEmpty) _companyName = name;
         if (privacy.isNotEmpty) _privacyText = privacy;
         if (terms.isNotEmpty) _termsText = terms;
         _loadingLegal = false;
@@ -95,224 +92,192 @@ class _ConsentScreenState extends State<ConsentScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          backgroundColor: const Color(0xFFE0F2FE),
-          foregroundColor: const Color(0xFF0C4A6E),
-          elevation: 0,
-          title: Text(tr('Privacy Policy & Terms')),
-        ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE0F2FE),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFBAE6FD)),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.verified_user_outlined,
-                              color: Color(0xFF0284C7),
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Welcome to $_companyName',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0C4A6E),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    'Please review our Privacy Policy (including OCR biodata processing) and Terms & Conditions before continuing.',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1.4,
-                                      color: Color(0xFF0369A1),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _TabPill(
-                              label: tr('Privacy Policy'),
-                              icon: Icons.privacy_tip_outlined,
-                              selected: _selectedTab == 0,
-                              onTap: () => setState(() => _selectedTab = 0),
-                            ),
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('Privacy & Terms'),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                            letterSpacing: -0.3,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _TabPill(
-                              label: tr('Terms & Conditions'),
-                              icon: Icons.gavel_rounded,
-                              selected: _selectedTab == 1,
-                              onTap: () => setState(() => _selectedTab = 1),
-                            ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Please review before continuing. This includes how we process biodata using OCR.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.45,
+                            color: Color(0xFF475569),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: _loadingLegal
-                          ? const Center(child: CircularProgressIndicator())
-                          : SingleChildScrollView(
-                              padding: const EdgeInsets.all(18),
-                              child: SelectableText(
-                                activeText,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  height: 1.65,
-                                  color: Color(0xFF334155),
+                        ),
+                        const SizedBox(height: 18),
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _SegmentedTab(
+                                  label: tr('Privacy Policy'),
+                                  selected: _selectedTab == 0,
+                                  onTap: () => setState(() => _selectedTab = 0),
                                 ),
                               ),
-                            ),
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    border: Border(
-                      top: BorderSide(color: Color(0xFFE2E8F0)),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_error != null) ...[
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              _error!,
-                              style: const TextStyle(
-                                color: Color(0xFFDC2626),
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                        InkWell(
-                          onTap: _submitting
-                              ? null
-                              : () => setState(() => _accepted = !_accepted),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Checkbox(
-                                value: _accepted,
-                                activeColor: const Color(0xFF0284C7),
-                                onChanged: _submitting
-                                    ? null
-                                    : (v) =>
-                                        setState(() => _accepted = v ?? false),
-                              ),
-                              const Expanded(
-                                child: Text(
-                                  'I confirm I am 18+ years old and agree to the Privacy Policy and Terms & Conditions.',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF0F172A),
-                                  ),
+                              Expanded(
+                                child: _SegmentedTab(
+                                  label: tr('Terms & Conditions'),
+                                  selected: _selectedTab == 1,
+                                  onTap: () => setState(() => _selectedTab = 1),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: _submitting ? null : _onDecline,
-                                style: OutlinedButton.styleFrom(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
-                                  side: const BorderSide(
-                                      color: Color(0xFFCBD5E1)),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: Text(tr('Decline & Logout')),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              flex: 2,
-                              child: FilledButton(
-                                onPressed: (_accepted && !_submitting)
-                                    ? _onAccept
-                                    : null,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0284C7),
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: _submitting
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : Text(tr('Accept & Continue')),
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: _loadingLegal
+                        ? const Center(child: CircularProgressIndicator())
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                            child: _FormattedLegalDocument(text: activeText),
+                          ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(
+                        top: BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_error != null) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: Color(0xFFDC2626),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                          InkWell(
+                            onTap: _submitting
+                                ? null
+                                : () => setState(() => _accepted = !_accepted),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: Checkbox(
+                                      value: _accepted,
+                                      activeColor: const Color(0xFF02699E),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      onChanged: _submitting
+                                          ? null
+                                          : (v) => setState(
+                                                () => _accepted = v ?? false,
+                                              ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Expanded(
+                                    child: Text(
+                                      'I confirm I am 18+ years old and agree to the Privacy Policy and Terms & Conditions.',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        height: 1.35,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: (_accepted && !_submitting)
+                                ? _onAccept
+                                : null,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF02699E),
+                              disabledBackgroundColor: const Color(0xFFCBD5E1),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: _submitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(tr('Accept & Continue')),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: _submitting ? null : _onDecline,
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF475569),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              textStyle: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            child: Text(tr('Decline & Logout')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -321,57 +286,164 @@ class _ConsentScreenState extends State<ConsentScreen> {
   }
 }
 
-class _TabPill extends StatelessWidget {
-  const _TabPill({
+class _SegmentedTab extends StatelessWidget {
+  const _SegmentedTab({
     required this.label,
-    required this.icon,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0284C7) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
+          color: selected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: selected
+              ? const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color:
-                selected ? const Color(0xFF0284C7) : const Color(0xFFE2E8F0),
+                selected ? const Color(0xFF02699E) : const Color(0xFF475569),
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 17,
-              color: selected ? Colors.white : const Color(0xFF475569),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : const Color(0xFF334155),
-                ),
+      ),
+    );
+  }
+}
+
+class _FormattedLegalDocument extends StatelessWidget {
+  const _FormattedLegalDocument({required this.text});
+
+  final String text;
+
+  static final RegExp _sectionHeadingPattern = RegExp(r'^\d+\.\s+.+$');
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = text.split('\n');
+    final widgets = <Widget>[];
+    var seenTitle = false;
+
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.isEmpty) {
+        widgets.add(const SizedBox(height: 10));
+        continue;
+      }
+
+      if (!seenTitle) {
+        seenTitle = true;
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              line,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+                color: Color(0xFF0F172A),
               ),
             ),
-          ],
+          ),
+        );
+        continue;
+      }
+
+      if (_sectionHeadingPattern.hasMatch(line)) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(
+              line,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                height: 1.4,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ),
+        );
+        continue;
+      }
+
+      if (line.startsWith('- ')) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '•  ',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    height: 1.55,
+                    color: Color(0xFF334155),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    line.substring(2).trimLeft(),
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      height: 1.55,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            line,
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.55,
+              color: Color(0xFF334155),
+            ),
+          ),
         ),
+      );
+    }
+
+    return SelectionArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: widgets,
       ),
     );
   }
