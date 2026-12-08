@@ -53,7 +53,6 @@ class ProfileModel {
     this.rashi = '',
     this.manglik = '',
     this.grahaDetails = '',
-    this.kundliImageUrl = '',
     required this.nativePlace,
     required this.currentLocation,
     required this.phone,
@@ -115,7 +114,6 @@ class ProfileModel {
   final String rashi;
   final String manglik;
   final String grahaDetails;
-  final String kundliImageUrl;
   final String weight;
   final String nativePlace;
   final String currentLocation;
@@ -210,7 +208,6 @@ class ProfileModel {
       rashi: rashi,
       manglik: manglik,
       grahaDetails: grahaDetails,
-      kundliImageUrl: kundliImageUrl,
       nativePlace: nativePlace,
       currentLocation: currentLocation ?? this.currentLocation,
       phone: phone,

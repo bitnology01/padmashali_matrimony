@@ -364,17 +364,6 @@ class ApiClient {
         filename: filename,
       );
 
-  Future<Map<String, dynamic>> uploadKundliImage({
-    required int profileId,
-    required Uint8List bytes,
-    required String filename,
-  }) =>
-      _uploadImage(
-        path: '/api/profiles/$profileId/kundli',
-        bytes: bytes,
-        filename: filename,
-      );
-
   Future<Map<String, dynamic>> uploadCompanySignature({
     required Uint8List bytes,
     required String filename,

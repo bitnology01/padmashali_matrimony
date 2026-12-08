@@ -109,24 +109,6 @@ def get_signed_url_from_path(file_path: str, expires_in_seconds: int = 900) -> s
 
 
 def attach_signed_urls_to_profile(profile) -> None:
-    """Refresh signed URLs for all profile images and Kundli image on a profile."""
+    """Refresh signed URLs for all profile images on a profile."""
     for img in getattr(profile, "images", []) or []:
         img.image_url = get_signed_image_url(img.cloudinary_public_id)
-
-    horoscope = getattr(profile, "horoscope_details", None)
-    if isinstance(horoscope, dict):
-        kundli_pub_id = (horoscope.get("kundli_public_id") or "").strip()
-        kundli_url = (horoscope.get("kundli_image_url") or "").strip()
-        fresh_kundli_url = ""
-        if kundli_pub_id:
-            fresh_kundli_url = get_signed_image_url(kundli_pub_id)
-        elif kundli_url and settings.IMAGEKIT_URL_ENDPOINT and kundli_url.startswith(settings.IMAGEKIT_URL_ENDPOINT):
-            # Fallback if kundli_public_id wasn't stored: strip query params and re-sign path
-            path_part = kundli_url[len(settings.IMAGEKIT_URL_ENDPOINT):].split("?", 1)[0]
-            if path_part:
-                fresh_kundli_url = get_signed_url_from_path(path_part)
-        if fresh_kundli_url:
-            profile.horoscope_details = {
-                **horoscope,
-                "kundli_image_url": fresh_kundli_url,
-            }

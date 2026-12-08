@@ -96,7 +96,6 @@ class Profile {
   final String rashi;
   final String manglik;
   final String grahaDetails;
-  final String kundliImageUrl;
 
   // 4. Education & Career
   final String qualification;
@@ -180,7 +179,6 @@ class Profile {
     this.rashi = '',
     this.manglik = '',
     this.grahaDetails = '',
-    this.kundliImageUrl = '',
     required this.nativePlace,
     this.currentLocation = '',
     required this.contactNumber,
@@ -288,7 +286,6 @@ class Profile {
     String? rashi,
     String? manglik,
     String? grahaDetails,
-    String? kundliImageUrl,
     String? nativePlace,
     String? currentLocation,
     String? contactNumber,
@@ -360,7 +357,6 @@ class Profile {
       rashi: rashi ?? this.rashi,
       manglik: manglik ?? this.manglik,
       grahaDetails: grahaDetails ?? this.grahaDetails,
-      kundliImageUrl: kundliImageUrl ?? this.kundliImageUrl,
       nativePlace: nativePlace ?? this.nativePlace,
       currentLocation: currentLocation ?? this.currentLocation,
       contactNumber: contactNumber ?? this.contactNumber,

@@ -4,6 +4,8 @@ import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
 import '../utils/url_helper.dart';
+import '../widgets/dashed_divider.dart';
+import '../widgets/full_screen_photo_page.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
   const ProfileDetailScreen({
@@ -39,7 +41,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _currentPhotoIndex = widget.profile.primaryPhotoIndex;
+    _currentPhotoIndex = widget.profile.primaryPhotoIndex > 0
+        ? widget.profile.primaryPhotoIndex - 1
+        : 0;
     _status = widget.requestStatus;
     _requestDate = widget.requestDate;
     _responseDate = widget.responseDate;
@@ -149,6 +153,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final p = widget.profile;
+    final biodataPhoto = p.photos.isNotEmpty ? p.photos[0] : null;
+    final galleryPhotos =
+        p.photos.length > 1 ? p.photos.sublist(1) : const <String>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -157,9 +164,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Photo Gallery Card (Max 3 photos per PRD)
+          // Photo Gallery Card (Profile & Personal photos only; Biodata is separate below)
           InkWell(
-            onTap: p.photos.isEmpty
+            onTap: galleryPhotos.isEmpty
                 ? null
                 : () {
                     Navigator.of(context).push(
@@ -167,7 +174,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         builder: (_) => _ProfileFullViewPhotoPage(
                           profile: p,
                           initialIndex:
-                              _currentPhotoIndex % p.photos.length,
+                              _currentPhotoIndex % galleryPhotos.length,
                         ),
                       ),
                     );
@@ -185,13 +192,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (p.photos.isNotEmpty &&
-                        (p.photos[_currentPhotoIndex % p.photos.length]
+                    if (galleryPhotos.isNotEmpty &&
+                        (galleryPhotos[_currentPhotoIndex % galleryPhotos.length]
                                 .startsWith('http://') ||
-                            p.photos[_currentPhotoIndex % p.photos.length]
+                            galleryPhotos[_currentPhotoIndex % galleryPhotos.length]
                                 .startsWith('https://')))
                       Image.network(
-                        p.photos[_currentPhotoIndex % p.photos.length],
+                        galleryPhotos[_currentPhotoIndex % galleryPhotos.length],
                         fit: BoxFit.contain,
                         alignment: Alignment.center,
                         loadingBuilder: (context, child, progress) {
@@ -223,11 +230,11 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ),
                         ),
                       )
-                    else if (p.photos.isNotEmpty &&
-                        p.photos[_currentPhotoIndex % p.photos.length]
+                    else if (galleryPhotos.isNotEmpty &&
+                        galleryPhotos[_currentPhotoIndex % galleryPhotos.length]
                             .startsWith('assets/'))
                       Image.asset(
-                        p.photos[_currentPhotoIndex % p.photos.length],
+                        galleryPhotos[_currentPhotoIndex % galleryPhotos.length],
                         fit: BoxFit.contain,
                         alignment: Alignment.center,
                       )
@@ -250,9 +257,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              p.photos.isNotEmpty
-                                  ? p.photos[
-                                      _currentPhotoIndex % p.photos.length]
+                              galleryPhotos.isNotEmpty
+                                  ? galleryPhotos[
+                                      _currentPhotoIndex % galleryPhotos.length]
                                   : 'No Photo',
                               style: const TextStyle(
                                 color: Color(0xFF475569),
@@ -262,7 +269,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ],
                         ),
                       ),
-                    if (p.photos.isNotEmpty)
+                    if (galleryPhotos.isNotEmpty)
                       const Positioned(
                         top: 12,
                         right: 12,
@@ -276,14 +283,14 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ),
                         ),
                       ),
-                    if (p.photos.length > 1)
+                    if (galleryPhotos.length > 1)
                       Positioned(
                         bottom: 12,
                         left: 0,
                         right: 0,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(p.photos.length, (i) {
+                          children: List.generate(galleryPhotos.length, (i) {
                             final active = i == _currentPhotoIndex;
                             return GestureDetector(
                               onTap: () =>
@@ -351,22 +358,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         ),
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0F2FE),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        p.profileCode,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0284C7),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -409,6 +400,143 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               responseDate: _responseDate,
             ),
             const SizedBox(height: 12),
+          ],
+
+          if (biodataPhoto != null && biodataPhoto.isNotEmpty) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.22),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
+                          .withValues(alpha: 0.45),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.22),
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.description_outlined,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          tr('Biodata').toUpperCase(),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => FullScreenPhotoPage(
+                            photo: biodataPhoto,
+                            title: tr('Biodata'),
+                            initials: p.initials,
+                            color: p.avatarColor,
+                            photoIndex: 1,
+                            totalPhotos: 1,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 68,
+                            height: 84,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(10),
+                              border:
+                                  Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(9),
+                              child: (biodataPhoto.startsWith('http://') ||
+                                      biodataPhoto.startsWith('https://'))
+                                  ? Image.network(
+                                      biodataPhoto,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => const Icon(
+                                        Icons.description_outlined,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.description_outlined,
+                                      color: Color(0xFF64748B),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr('Biodata Document'),
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  tr('Tap preview to view full screen'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.fullscreen_rounded,
+                            color: Color(0xFF0284C7),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
 
           _SectionCard(
@@ -482,12 +610,20 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('Country', _displayVal(p.country)),
             ],
           ),
-          if (p.instagramUrl.trim().isNotEmpty ||
-              p.facebookUrl.trim().isNotEmpty)
-            _SocialLinksDetailCard(
-              instagramUrl: p.instagramUrl,
-              facebookUrl: p.facebookUrl,
-            ),
+          _SectionCard(
+            title: '7. Contact & Address',
+            icon: Icons.contact_phone_outlined,
+            rows: [
+              ('Mobile Number', _displayVal(p.phone)),
+              ('WhatsApp Number', _displayVal(p.whatsappNumber)),
+              ('Email', _displayVal(p.email)),
+              ('Address', _displayVal(p.addressLine)),
+            ],
+          ),
+          _SocialLinksDetailCard(
+            instagramUrl: p.instagramUrl,
+            facebookUrl: p.facebookUrl,
+          ),
           const SizedBox(height: 24),
         ],
       ),
@@ -636,9 +772,21 @@ class _ConnectionStatusCard extends StatelessWidget {
                 ? warningColor
                 : borderColor;
 
-    final Color adminColor = isAdminPending ? warningColor : successColor;
-    final String adminLabel =
-        isAdminPending ? 'Admin Review' : 'Admin Processed';
+    final Color adminColor = isAdminPending
+        ? warningColor
+        : (isRejected && responseDate != null && responseDate!.trim().isNotEmpty
+            ? dangerColor
+            : successColor);
+    final String adminLabel = isAdminPending
+        ? 'Admin Review'
+        : (isPending || isAccepted)
+            ? 'Admin Accepted'
+            : 'Admin Processed';
+    final String adminSub = isAdminPending
+        ? 'Waiting for approval'
+        : (responseDate != null && responseDate!.trim().isNotEmpty
+            ? responseDate!
+            : (isPending || isAccepted ? 'Approved' : 'Processed'));
 
     final Color stage3Color = isAccepted
         ? successColor
@@ -780,10 +928,10 @@ class _ConnectionStatusCard extends StatelessWidget {
                           color: adminColor,
                         ),
                       ),
-                      const Text(
-                        'Mediator',
+                      Text(
+                        adminSub,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 10.5,
                           color: mutedColor,
                         ),
@@ -838,81 +986,84 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final borderColor = colorScheme.primary.withValues(alpha: 0.22);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFE0F2FE),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+              border: Border(bottom: BorderSide(color: borderColor)),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 19, color: const Color(0xFF0284C7)),
+                Icon(icon, size: 18, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  tr(title),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
+                  tr(title).toUpperCase(),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: colorScheme.onSurface,
+                      ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Column(
-              children: rows
-                  .map(
-                    (row) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 125,
-                            child: Text(
-                              tr(row.$1),
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+              children: [
+                for (int i = 0; i < rows.length; i++) ...[
+                  if (i > 0) const DashedDivider(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            tr(rows[i].$1),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontSize: 13.5,
+                                ),
                           ),
-                          Expanded(
-                            child: Text(
-                              tr(row.$2),
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            tr(rows[i].$2),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: colorScheme.onSurface,
+                                ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  )
-                  .toList(),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -980,7 +1131,9 @@ class _ProfileFullViewPhotoPageState extends State<_ProfileFullViewPhotoPage> {
 
   @override
   Widget build(BuildContext context) {
-    final photos = widget.profile.photos;
+    final photos = widget.profile.photos.length > 1
+        ? widget.profile.photos.sublist(1)
+        : const <String>[];
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -1074,73 +1227,113 @@ class _SocialLinksDetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
+    final borderColor = colorScheme.primary.withValues(alpha: 0.22);
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+              border: Border(bottom: BorderSide(color: borderColor)),
+            ),
+            child: Row(
               children: [
-                Icon(Icons.public_rounded, size: 20, color: colorScheme.primary),
+                Icon(Icons.public_rounded, size: 18, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  tr('7. Social Profiles'),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                  tr('8. Social Profiles').toUpperCase(),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: colorScheme.onSurface,
                       ),
                 ),
               ],
             ),
-            const Divider(height: 20),
-            if (instagramUrl.trim().isNotEmpty)
-              _buildRow(context, 'Instagram', instagramUrl),
-            if (instagramUrl.trim().isNotEmpty && facebookUrl.trim().isNotEmpty)
-              const SizedBox(height: 10),
-            if (facebookUrl.trim().isNotEmpty)
-              _buildRow(context, 'Facebook', facebookUrl),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              children: [
+                _buildRow(context, 'Instagram', instagramUrl),
+                const DashedDivider(),
+                _buildRow(context, 'Facebook', facebookUrl),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildRow(BuildContext context, String label, String url) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(
-            tr(label),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+    final hasUrl = url.trim().isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              tr(label),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 13.5,
+                  ),
+            ),
           ),
-        ),
-        Expanded(
-          child: Text(
-            url.trim(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: hasUrl
+                ? InkWell(
+                    onTap: () => openExternalProfileUrl(context, url),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            url.trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              color: colorScheme.primary,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.open_in_new,
+                          size: 16,
+                          color: colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  )
+                : Text(
+                    '—',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: colorScheme.onSurface,
+                        ),
+                  ),
           ),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => openExternalProfileUrl(context, url),
-          icon: const Icon(Icons.open_in_new, size: 16),
-          label: Text(tr('Visit')),
-          style: FilledButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

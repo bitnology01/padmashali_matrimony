@@ -277,39 +277,6 @@ def set_primary_photo(
     return {"message": "Primary photo updated"}
 
 
-@router.post("/api/profiles/{profile_id}/kundli")
-async def upload_kundli_image(
-    profile_id: int,
-    file: UploadFile = File(...),
-    current_user: User = Depends(get_current_active_user),
-    db: Session = Depends(get_db),
-):
-    """Upload or overwrite a Kundli image for a profile and store its URL in horoscope_details."""
-    profile = db.get(Profile, profile_id)
-    if not profile:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
-
-    if current_user.role != UserRole.ADMIN and profile.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-
-    file_bytes = await _validate_and_read_image(file)
-
-    folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}/kundli"
-    public_id, _ = upload_profile_image(file_bytes, folder, public_id="kundli", overwrite=True)
-    signed_url = get_signed_image_url(public_id)
-
-    horoscope = dict(profile.horoscope_details or {})
-    old_public_id = horoscope.get("kundli_public_id")
-    if old_public_id and str(old_public_id) != public_id:
-        delete_profile_image(str(old_public_id))
-
-    horoscope["kundli_image_url"] = signed_url
-    horoscope["kundli_public_id"] = public_id
-    profile.horoscope_details = horoscope
-    db.commit()
-    return {"kundli_image_url": signed_url, "kundli_public_id": public_id}
-
-
 @router.get("/api/subscriptions/me", response_model=list[SubscriptionOut])
 def get_my_subscriptions(
     current_user: User = Depends(require_bride_or_groom),

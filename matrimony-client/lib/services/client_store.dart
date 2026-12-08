@@ -571,7 +571,6 @@ class ClientStore extends ChangeNotifier {
       rashi: (horoscope['rashi'] ?? '').toString(),
       manglik: (horoscope['manglik'] ?? '').toString(),
       grahaDetails: (horoscope['graha_details'] ?? '').toString(),
-      kundliImageUrl: (horoscope['kundli_image_url'] ?? '').toString(),
       nativePlace: (json['native_place'] ?? '').toString(),
       currentLocation:
           (json['current_location'] ?? address['city'] ?? '').toString(),

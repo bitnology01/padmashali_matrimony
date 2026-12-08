@@ -353,7 +353,6 @@ class DemoStore extends ChangeNotifier {
     PaymentRecord? payment,
     int? subscriptionDays,
     List<({Uint8List bytes, String filename})> photoFiles = const [],
-    ({Uint8List bytes, String filename})? kundliFile,
   }) async {
     final body = <String, dynamic>{
       'gender': profile.gender == ProfileGender.bride ? 'BRIDE' : 'GROOM',
@@ -389,17 +388,6 @@ class DemoStore extends ChangeNotifier {
         );
       } catch (e) {
         uploadWarnings.add('Photo ${i + 1} (${file.filename}) failed: $e');
-      }
-    }
-    if (kundliFile != null) {
-      try {
-        await _api.uploadKundliImage(
-          profileId: createdProfileId,
-          bytes: kundliFile.bytes,
-          filename: kundliFile.filename,
-        );
-      } catch (e) {
-        uploadWarnings.add('Kundli (${kundliFile.filename}) failed: $e');
       }
     }
 
@@ -496,23 +484,6 @@ class DemoStore extends ChangeNotifier {
       filename: filename,
     );
     await loadAllFromBackend();
-  }
-
-  Future<String> uploadKundliRemote(
-    Profile profile,
-    Uint8List bytes,
-    String filename,
-  ) async {
-    if (profile.backendId == null) {
-      throw const ApiException('Missing backend profile ID');
-    }
-    final resp = await _api.uploadKundliImage(
-      profileId: profile.backendId!,
-      bytes: bytes,
-      filename: filename,
-    );
-    await loadAllFromBackend();
-    return (resp['kundli_image_url'] ?? '').toString();
   }
 
   Future<void> deletePhotoRemote(Profile profile, ProfilePhoto photo) async {

@@ -22,11 +22,9 @@ class ProfileDetailScreen extends StatefulWidget {
 
 class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   final List<({Uint8List bytes, String filename})> _pendingPhotos = [];
-  ({Uint8List bytes, String filename})? _pendingKundli;
   bool _savingMedia = false;
 
-  bool get _hasPendingChanges =>
-      _pendingPhotos.isNotEmpty || _pendingKundli != null;
+  bool get _hasPendingChanges => _pendingPhotos.isNotEmpty;
 
   Future<void> _savePendingMedia(DemoStore store, Profile profile) async {
     if (!_hasPendingChanges || _savingMedia) return;
@@ -35,17 +33,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       for (final p in _pendingPhotos) {
         await store.uploadPhotoRemote(profile, p.bytes, p.filename);
       }
-      if (_pendingKundli != null) {
-        await store.uploadKundliRemote(
-          profile,
-          _pendingKundli!.bytes,
-          _pendingKundli!.filename,
-        );
-      }
       if (!mounted) return;
       setState(() {
         _pendingPhotos.clear();
-        _pendingKundli = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('Changes saved successfully.'))),
@@ -100,7 +90,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                '${_pendingPhotos.length} ${tr('photo(s)')}${_pendingKundli != null ? ' + 1 ${tr('kundli')}' : ''} ${tr('ready to save')}',
+                                '${_pendingPhotos.length} ${tr('photo(s)')} ${tr('ready to save')}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
@@ -112,7 +102,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                   ? null
                                   : () => setState(() {
                                         _pendingPhotos.clear();
-                                        _pendingKundli = null;
                                       }),
                               child: Text(tr('Discard')),
                             ),
@@ -662,114 +651,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   const SizedBox(height: 12),
                   _DetailCategoryCard(
                     title: '3. HOROSCOPE',
-                    trailing: TextButton.icon(
-                      onPressed: () async {
-                        final file = await FilePicker.pickFile(
-                          type: FileType.image,
-                        );
-                        if (file == null) return;
-                        final rawBytes = await file.xFile.readAsBytes();
-                        if (!mounted) return;
-                        final cropped = await showImageCropDialog(
-                          context,
-                          bytes: rawBytes,
-                          filename: file.name,
-                          title: 'Crop Kundli Image',
-                        );
-                        if (cropped == null || !mounted) return;
-                        setState(() {
-                          _pendingKundli = (
-                            bytes: cropped.bytes,
-                            filename: cropped.filename,
-                          );
-                        });
-                      },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: const Icon(Icons.upload_file_outlined, size: 17),
-                      label: Text(_pendingKundli != null
-                          ? 'Change Pending Kundli'
-                          : (profile.kundliImageUrl.isNotEmpty
-                              ? 'Replace Kundli'
-                              : 'Upload Kundli')),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_pendingKundli != null) ...[
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryContainer,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                  color: AppColors.primary.withValues(alpha: 0.4)),
-                            ),
-                            child: Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Image.memory(
-                                    _pendingKundli!.bytes,
-                                    width: 48,
-                                    height: 48,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Pending Kundli: ${_pendingKundli!.filename}\nClick Save Changes below to upload.',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Remove pending Kundli',
-                                  onPressed: () =>
-                                      setState(() => _pendingKundli = null),
-                                  icon: const Icon(Icons.close_rounded,
-                                      size: 18),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        _buildKvRows([
-                          ('Time of Birth', profile.timeOfBirth),
-                          ('Place of Birth', profile.placeOfBirth),
-                          ('Rashi', profile.rashi),
-                          ('Manglik', profile.manglik),
-                          ('Graha Details', profile.grahaDetails),
-                        ]),
-                        if (profile.kundliImageUrl.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          GestureDetector(
-                            onTap: () => _openFullScreenGallery(
-                              context,
-                              imageUrls: [profile.kundliImageUrl],
-                              title: '${profile.fullName} • Kundli',
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
-                                profile.kundliImageUrl,
-                                height: 180,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                    child: _buildKvRows([
+                      ('Time of Birth', profile.timeOfBirth),
+                      ('Place of Birth', profile.placeOfBirth),
+                      ('Rashi', profile.rashi),
+                      ('Manglik', profile.manglik),
+                      ('Graha Details', profile.grahaDetails),
+                    ]),
                   ),
                   const SizedBox(height: 12),
                   _DetailCategoryCard(
@@ -1479,12 +1367,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
 
 class _DetailCategoryCard extends StatelessWidget {
   final String title;
-  final Widget? trailing;
   final Widget child;
 
   const _DetailCategoryCard({
     required this.title,
-    this.trailing,
     required this.child,
   });
 
@@ -1507,21 +1393,14 @@ class _DetailCategoryCard extends StatelessWidget {
                 ),
               ),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tr(title),
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                ?trailing,
-              ],
+            child: Text(
+              tr(title),
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           Padding(

@@ -5,6 +5,7 @@ import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
 import '../utils/url_helper.dart';
+import '../widgets/dashed_divider.dart';
 import '../widgets/full_screen_photo_page.dart';
 import '../widgets/image_crop_dialog.dart';
 
@@ -102,6 +103,29 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       title: 'Crop ${_slotLabel(index)}',
     );
     if (cropped == null || !mounted) return;
+
+    if (index == 0) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Save Biodata Changes?')),
+          content: Text(
+            tr('Are you sure you want to save this biodata image?'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Save Changes')),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
 
     setState(() => _isPhotoBusy = true);
     try {
@@ -891,12 +915,7 @@ class _ProfileInfoBlock extends StatelessWidget {
             child: Column(
               children: [
                 for (int i = 0; i < items.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: colorScheme.primary.withValues(alpha: 0.10),
-                    ),
+                  if (i > 0) const DashedDivider(),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     child: Row(
@@ -1192,8 +1211,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           'rashi': _rashiCtrl.text.trim(),
           'manglik': _manglikCtrl.text.trim(),
           'graha_details': _grahaDetailsCtrl.text.trim(),
-          if (widget.profile.kundliImageUrl.isNotEmpty)
-            'kundli_image_url': widget.profile.kundliImageUrl,
         },
         'family_details': {
           'father': _fatherCtrl.text.trim(),
@@ -1813,30 +1830,51 @@ class _SocialLinksCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
+    final borderColor = colorScheme.primary.withValues(alpha: 0.22);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        border: Border.all(color: borderColor),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('8. Social Profiles'),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+              border: Border(bottom: BorderSide(color: borderColor)),
+            ),
+            child: Text(
+              tr('8. Social Profiles').toUpperCase(),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: colorScheme.onSurface,
                   ),
             ),
-            const Divider(height: 18),
-            _SocialLinkRow(label: 'Instagram', url: instagramUrl),
-            const SizedBox(height: 8),
-            _SocialLinkRow(label: 'Facebook', url: facebookUrl),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: _SocialLinkRow(label: 'Instagram', url: instagramUrl),
+                ),
+                const DashedDivider(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: _SocialLinkRow(label: 'Facebook', url: facebookUrl),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

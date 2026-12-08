@@ -155,7 +155,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _rashi = TextEditingController();
   String _manglik = 'No';
   final _grahaDetails = TextEditingController();
-  ({Uint8List bytes, String filename})? _kundliFile;
 
   // 4. EDUCATION & CAREER
   final _qualification = TextEditingController();
@@ -714,7 +713,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         payment: payment,
         subscriptionDays: subDays,
         photoFiles: _photoFiles,
-        kundliFile: _kundliFile,
       );
       if (!mounted) return;
       setState(() {
@@ -1917,62 +1915,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 child: TextField(
                   controller: _grahaDetails,
                   decoration: skyInputDecoration('Enter graha details'),
-                ),
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Kundli image',
-                optionalText: '(optional)',
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          side: const BorderSide(color: AppColors.border),
-                        ),
-                        onPressed: () async {
-                          final file = await FilePicker.pickFile(
-                            type: FileType.image,
-                          );
-                          if (file == null) return;
-                          final rawBytes = await file.xFile.readAsBytes();
-                          if (!mounted) return;
-                          final cropped = await showImageCropDialog(
-                            context,
-                            bytes: rawBytes,
-                            filename: file.name,
-                            title: 'Crop Kundli Image',
-                          );
-                          if (cropped == null || !mounted) return;
-                          setState(() {
-                            _kundliFile =
-                                (bytes: cropped.bytes, filename: cropped.filename);
-                          });
-                        },
-                        icon: const Icon(Icons.upload_file_outlined, size: 18),
-                        label: Text(
-                          _kundliFile != null
-                              ? 'Kundli: ${_kundliFile!.filename}'
-                              : 'Upload Kundli Image',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    if (_kundliFile != null) ...[
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Remove Kundli Image',
-                        onPressed: () => setState(() => _kundliFile = null),
-                        icon: const Icon(Icons.close_rounded,
-                            color: AppColors.danger),
-                      ),
-                    ],
-                  ],
                 ),
               ),
             ],
