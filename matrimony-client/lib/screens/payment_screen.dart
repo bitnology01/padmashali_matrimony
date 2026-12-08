@@ -213,6 +213,17 @@ class PaymentScreen extends StatelessWidget {
                               color: Color(0xFF64748B),
                             ),
                           ),
+                          if (!payment.billGenerated) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              tr('Payment is completed. Digital bill is pending.'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -220,7 +231,7 @@ class PaymentScreen extends StatelessWidget {
                     Tooltip(
                       message: payment.billGenerated
                           ? tr('View & Download Digital Bill')
-                          : tr('Waiting for Admin to generate digital bill'),
+                          : tr('Payment is completed. Digital bill is pending.'),
                       child: TextButton(
                         onPressed: payment.billGenerated
                             ? () => _showDigitalBill(context, payment)
@@ -241,9 +252,7 @@ class PaymentScreen extends StatelessWidget {
                           shape: const StadiumBorder(),
                         ),
                         child: Text(
-                          payment.billGenerated
-                              ? tr('View Bill')
-                              : tr('Bill Pending'),
+                          tr('View Bill'),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
