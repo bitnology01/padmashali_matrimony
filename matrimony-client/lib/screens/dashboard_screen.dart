@@ -226,6 +226,7 @@ class _BrideDashboardTabs extends StatelessWidget {
               children: [
                 _PaginatedProfileGrid(
                   profiles: grooms,
+                  heading: tr('Available Grooms'),
                   emptyMessage: tr('No groom profiles added yet.'),
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
                   onReviewTap: openGroomDetail,
@@ -257,6 +258,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
     required this.profiles,
     required this.emptyMessage,
     required this.onReviewTap,
+    this.heading,
     this.statusLookup,
     this.shrinkWrap = false,
     this.padding = EdgeInsets.zero,
@@ -265,6 +267,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
   final List<ProfileModel> profiles;
   final String emptyMessage;
   final void Function(ProfileModel profile) onReviewTap;
+  final String? heading;
   final RequestStatus? Function(String profileCode)? statusLookup;
   final bool shrinkWrap;
   final EdgeInsetsGeometry padding;
@@ -371,7 +374,23 @@ class _PaginatedProfileGridState extends State<_PaginatedProfileGrid> {
         Expanded(
           child: SingleChildScrollView(
             padding: widget.padding,
-            child: grid,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.heading != null && widget.heading!.isNotEmpty) ...[
+                  Text(
+                    widget.heading!,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0C4A6E),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                grid,
+              ],
+            ),
           ),
         ),
         if (showPagination)
