@@ -693,6 +693,20 @@ class DemoStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> generateBillRemote(PaymentRecord payment) async {
+    final numericId = int.tryParse(payment.id);
+    if (numericId == null) {
+      throw StateError('Payment ID is missing.');
+    }
+    await _api.generateBill(numericId);
+    final idx = _payments.indexWhere((p) => p.id == payment.id);
+    if (idx != -1) {
+      _payments[idx] = _payments[idx].copyWith(billGenerated: true);
+      notifyListeners();
+    }
+    await loadAllFromBackend();
+  }
+
   Future<void> deletePaymentRemote(String paymentId) async {
     final numericId = int.tryParse(paymentId);
     if (numericId != null) {

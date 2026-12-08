@@ -522,10 +522,17 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   }
 }
 
-class PaymentDetailScreen extends StatelessWidget {
+class PaymentDetailScreen extends StatefulWidget {
   final String paymentId;
 
   const PaymentDetailScreen({super.key, required this.paymentId});
+
+  @override
+  State<PaymentDetailScreen> createState() => _PaymentDetailScreenState();
+}
+
+class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
+  bool _generatingBill = false;
 
   @override
   Widget build(BuildContext context) {
@@ -533,10 +540,14 @@ class PaymentDetailScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) {
-        final pay = store.payments.firstWhere(
-          (p) => p.id == paymentId,
-          orElse: () => store.payments.first,
-        );
+        final idx = store.payments.indexWhere((p) => p.id == widget.paymentId);
+        if (idx == -1) {
+          return Scaffold(
+            appBar: AppBar(title: Text(tr('Payment Details'))),
+            body: Center(child: Text(tr('Payment not found.'))),
+          );
+        }
+        final pay = store.payments[idx];
         return Scaffold(
           appBar: AppBar(
             title: Text(tr('Payment Details')),
@@ -616,6 +627,93 @@ class PaymentDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (!pay.billGenerated)
+                    SizedBox(
+                      height: 46,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          foregroundColor: Colors.white,
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: _generatingBill
+                            ? null
+                            : () async {
+                                setState(() => _generatingBill = true);
+                                try {
+                                  await store.generateBillRemote(pay);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(tr(
+                                            'Digital bill generated! User can now download it.')),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Error: $e')),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _generatingBill = false);
+                                  }
+                                }
+                              },
+                        icon: _generatingBill
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.verified_outlined, size: 18),
+                        label: Text(
+                          _generatingBill
+                              ? tr('Generating Digital Bill...')
+                              : tr('Generate Digital Bill'),
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.success.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.success,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tr('Digital Bill Generated • Download enabled for user'),
+                              style: const TextStyle(
+                                color: AppColors.success,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
