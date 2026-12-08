@@ -481,7 +481,53 @@ def monitor_requests(
     query = db.query(MatchRequest)
     if status_filter:
         query = query.filter(MatchRequest.status == status_filter)
-    return query.order_by(MatchRequest.request_date.desc()).offset(skip).limit(limit).all()
+    requests = (
+        query.order_by(MatchRequest.request_date.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    logs = (
+        db.query(AdminActivityLog)
+        .filter(
+            AdminActivityLog.target == "match_request",
+            AdminActivityLog.action.in_(
+                ["PROCESS_MATCH_REQUEST", "REJECT_MATCH_REQUEST"]
+            ),
+        )
+        .order_by(AdminActivityLog.timestamp.asc())
+        .all()
+    )
+    admin_action_by_req: dict[int, tuple[str, datetime]] = {}
+    for log in logs:
+        if isinstance(log.details, dict) and log.details.get("request_id") is not None:
+            try:
+                req_id = int(log.details["request_id"])
+            except (TypeError, ValueError):
+                continue
+            action = "ACCEPTED" if log.action == "PROCESS_MATCH_REQUEST" else "REJECTED"
+            admin_action_by_req[req_id] = (action, log.timestamp)
+
+    admin_user_ids = {
+        uid for (uid,) in db.query(User.id).filter(User.role == UserRole.ADMIN).all()
+    }
+
+    out: list[MatchRequestOut] = []
+    for req in requests:
+        item = MatchRequestOut.model_validate(req)
+        if req.id in admin_action_by_req:
+            item.admin_action, item.admin_action_date = admin_action_by_req[req.id]
+        elif req.status in (MatchRequestStatus.PENDING, MatchRequestStatus.ACCEPTED):
+            item.admin_action = "ACCEPTED"
+        elif (
+            req.status == MatchRequestStatus.REJECTED
+            and req.responded_by in admin_user_ids
+        ):
+            item.admin_action = "REJECTED"
+            item.admin_action_date = req.response_date
+        out.append(item)
+    return out
 
 
 @router.post("/requests/{request_id}/process", response_model=MatchRequestOut)
@@ -986,7 +1032,7 @@ async def ocr_biodata(
         "generationConfig": {"responseMimeType": "application/json"},
     }
 
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),

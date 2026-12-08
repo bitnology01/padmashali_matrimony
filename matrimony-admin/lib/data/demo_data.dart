@@ -223,6 +223,10 @@ class DemoStore extends ChangeNotifier {
           final respDate = m['response_date'] != null
               ? BackendMapper.parseDate(m['response_date'])
               : null;
+          final adminAction = (m['admin_action'] ?? '').toString().trim();
+          final adminActionDate = m['admin_action_date'] != null
+              ? BackendMapper.parseDate(m['admin_action_date'])
+              : null;
           final status = BackendMapper.parseMatchStatus(m['status']);
 
           return MatchRequest(
@@ -233,6 +237,8 @@ class DemoStore extends ChangeNotifier {
             groomName: groom?.fullName ?? 'Groom #$groomBackendId',
             requestDate: reqDate,
             responseDate: respDate,
+            adminAction: adminAction.isEmpty ? null : adminAction,
+            adminActionDate: adminActionDate,
             status: status,
             interactionTimeline: [
               'Request sent by ${bride?.fullName ?? "Bride"}',
@@ -480,6 +486,24 @@ class DemoStore extends ChangeNotifier {
     }
     await _api.uploadProfilePhoto(
       profileId: profile.backendId!,
+      bytes: bytes,
+      filename: filename,
+    );
+    await loadAllFromBackend();
+  }
+
+  Future<void> replacePhotoRemote(
+    Profile profile,
+    ProfilePhoto photo,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    if (profile.backendId == null || photo.backendId == null) {
+      throw const ApiException('Missing backend image ID');
+    }
+    await _api.replaceProfilePhoto(
+      profileId: profile.backendId!,
+      imageId: photo.backendId!,
       bytes: bytes,
       filename: filename,
     );

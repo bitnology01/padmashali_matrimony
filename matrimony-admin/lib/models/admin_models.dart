@@ -473,6 +473,8 @@ class MatchRequest {
   final String groomName;
   final DateTime requestDate;
   final DateTime? responseDate;
+  final String? adminAction;
+  final DateTime? adminActionDate;
   final MatchRequestStatus status;
   final bool flaggedUnusual;
   final List<String> interactionTimeline;
@@ -485,6 +487,8 @@ class MatchRequest {
     required this.groomName,
     required this.requestDate,
     this.responseDate,
+    this.adminAction,
+    this.adminActionDate,
     required this.status,
     this.flaggedUnusual = false,
     this.interactionTimeline = const [],
@@ -499,6 +503,8 @@ class MatchRequest {
       groomName: groomName,
       requestDate: requestDate,
       responseDate: responseDate,
+      adminAction: adminAction,
+      adminActionDate: adminActionDate,
       status: status,
       flaggedUnusual: flaggedUnusual ?? this.flaggedUnusual,
       interactionTimeline: interactionTimeline,

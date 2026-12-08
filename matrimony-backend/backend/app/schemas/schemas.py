@@ -189,6 +189,8 @@ class MatchRequestOut(BaseModel):
     request_date: datetime
     status: MatchRequestStatus
     response_date: datetime | None = None
+    admin_action: str | None = None
+    admin_action_date: datetime | None = None
 
 
 # ---------------------------------------------------------------------------

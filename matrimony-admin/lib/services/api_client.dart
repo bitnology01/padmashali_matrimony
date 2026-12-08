@@ -364,6 +364,19 @@ class ApiClient {
         filename: filename,
       );
 
+  Future<Map<String, dynamic>> replaceProfilePhoto({
+    required int profileId,
+    required int imageId,
+    required Uint8List bytes,
+    required String filename,
+  }) =>
+      _uploadImage(
+        path: '/api/profiles/$profileId/images/$imageId',
+        bytes: bytes,
+        filename: filename,
+        method: 'PUT',
+      );
+
   Future<Map<String, dynamic>> uploadCompanySignature({
     required Uint8List bytes,
     required String filename,
@@ -378,6 +391,7 @@ class ApiClient {
     required String path,
     required Uint8List bytes,
     required String filename,
+    String method = 'POST',
   }) async {
     await init();
     final uri = _uri(path);
@@ -389,7 +403,7 @@ class ApiClient {
             : MediaType('image', 'jpeg');
 
     Future<http.StreamedResponse> sendOnce() {
-      final req = http.MultipartRequest('POST', uri);
+      final req = http.MultipartRequest(method, uri);
       if (_accessToken != null) {
         req.headers['Authorization'] = 'Bearer $_accessToken';
       }
