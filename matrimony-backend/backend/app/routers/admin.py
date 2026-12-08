@@ -1,13 +1,13 @@
 import base64
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.deps import ist_today, require_admin
-from app.core.security import decrypt_admin_password, encrypt_admin_password, hash_password
+from app.core.security import encrypt_admin_password, hash_password
 from app.models import (
     AdminActivityLog,
     AppSetting,
@@ -64,9 +64,7 @@ def _attach_admin_fields(profile: Profile) -> Profile:
     attach_signed_urls_to_profile(profile)
     if profile.user:
         profile.username = profile.user.username
-        profile.current_password = decrypt_admin_password(
-            profile.user.admin_encrypted_password
-        )
+        profile.current_password = ""
         profile.is_logged_in = bool(profile.user.is_logged_in)
     return profile
 
@@ -240,7 +238,7 @@ def create_account_and_profile(
         logging.getLogger(__name__).exception("Create account failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Create account error ({type(exc).__name__}): {exc}",
+            detail="Failed to create account. Please check input details and try again.",
         )
 
 
@@ -250,12 +248,15 @@ def list_profiles(
     search: str | None = None,
     profile_status: ProfileStatus | None = None,
     skip: int = 0,
-    limit: int = Query(default=20, le=100),
+    limit: int = Query(default=20, le=500),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """List and search Bride/Groom profiles for Admin."""
-    query = db.query(Profile)
+    query = db.query(Profile).options(
+        joinedload(Profile.images),
+        joinedload(Profile.user),
+    )
     if gender:
         query = query.filter(Profile.gender == gender.upper())
     if profile_status:
@@ -472,7 +473,7 @@ def force_logout_user(
 def monitor_requests(
     status_filter: MatchRequestStatus | None = None,
     skip: int = 0,
-    limit: int = Query(default=50, le=100),
+    limit: int = Query(default=50, le=500),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -518,7 +519,13 @@ def process_match_request(
             notification_type="REQUEST_FORWARDED",
         )
 
-    log_admin_action(db, current_user.id, "PROCESS_MATCH_REQUEST", "match_request", req.id)
+    log_admin_action(
+        db,
+        current_user.id,
+        "PROCESS_MATCH_REQUEST",
+        "match_request",
+        {"request_id": req.id},
+    )
     db.commit()
     db.refresh(req)
     return req
@@ -555,7 +562,13 @@ def reject_match_request_by_admin(
             notification_type="REQUEST_REJECTED",
         )
 
-    log_admin_action(db, current_user.id, "REJECT_MATCH_REQUEST", "match_request", req.id)
+    log_admin_action(
+        db,
+        current_user.id,
+        "REJECT_MATCH_REQUEST",
+        "match_request",
+        {"request_id": req.id},
+    )
     db.commit()
     db.refresh(req)
     return req
@@ -625,7 +638,7 @@ def record_payment(
 @router.get("/payments", response_model=list[PaymentOut])
 def list_payments(
     skip: int = 0,
-    limit: int = Query(default=50, le=100),
+    limit: int = Query(default=50, le=500),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -765,7 +778,7 @@ def delete_payment(
 def list_subscriptions(
     status_filter: SubscriptionStatus | None = None,
     skip: int = 0,
-    limit: int = Query(default=50, le=100),
+    limit: int = Query(default=50, le=500),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -779,7 +792,7 @@ def list_subscriptions(
 @router.get("/activity-logs")
 def list_activity_logs(
     skip: int = 0,
-    limit: int = Query(default=50, le=100),
+    limit: int = Query(default=50, le=500),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -841,6 +854,11 @@ async def upload_company_signature(
     db: Session = Depends(get_db),
 ):
     """Upload the Admin digital signature image to Cloudinary and save URL in DB."""
+    if file.content_type and file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only JPEG, PNG, or WEBP signature images are allowed",
+        )
     raw = await file.read()
     if not raw or len(raw) > 5 * 1024 * 1024:
         raise HTTPException(
@@ -903,6 +921,11 @@ async def ocr_biodata(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Empty image file.",
         )
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OCR image exceeds 5 MB limit.",
+        )
 
     mime_type = (file.content_type or "image/jpeg").lower()
     if not mime_type.startswith("image/"):
@@ -963,7 +986,7 @@ async def ocr_biodata(
         "generationConfig": {"responseMimeType": "application/json"},
     }
 
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),

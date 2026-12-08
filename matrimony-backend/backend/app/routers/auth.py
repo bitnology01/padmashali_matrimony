@@ -67,7 +67,8 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
 
 
 @router.post("/api/auth/refresh", response_model=TokenResponse)
-def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
+@limiter.limit("30/minute")
+def refresh_token(request: Request, payload: RefreshRequest, db: Session = Depends(get_db)):
     """Exchange a valid refresh token for a new access & refresh token pair."""
     try:
         decoded = decode_refresh_token(payload.refresh_token)
@@ -93,7 +94,9 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/api/auth/change-password")
+@limiter.limit("10/minute")
 def change_password(
+    request: Request,
     payload: ChangePasswordRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -104,13 +107,14 @@ def change_password(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Password change is disabled for Bride and Groom accounts.",
         )
-    if payload.current_password is not None and not verify_password(
-        payload.current_password, current_user.password_hash
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Current password is incorrect",
-        )
+    if not current_user.must_change_password:
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.password_hash
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Current password is incorrect",
+            )
 
     current_user.password_hash = hash_password(payload.new_password)
     current_user.admin_encrypted_password = encrypt_admin_password(payload.new_password)

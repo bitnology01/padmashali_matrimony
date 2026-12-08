@@ -167,7 +167,7 @@ def generate_receipt_pdf(
     pdf.drawString(margin + 12, y - 16, "MEMBER PROFILE")
     pdf.setFillColor(_TEXT_DARK)
     pdf.setFont("Helvetica-Bold", 11)
-    pdf.drawString(margin + 12, y - 34, member_name or company_name or "Venkatesh Narayan Donta")
+    pdf.drawString(margin + 12, y - 34, member_name or company_name or "Padmashali Matrimony")
     pdf.setFillColor(_TEXT_MUTED)
     pdf.setFont("Helvetica", 9.5)
     pdf.drawString(margin + 12, y - 50, member_address or "Solapur")

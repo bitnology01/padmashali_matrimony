@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.deps import has_valid_subscription, require_active_bride_subscription, require_bride
@@ -39,6 +39,7 @@ def browse_grooms(
     """Browse eligible, active Groom profiles with optional filters. Requires active Bride subscription."""
     query = (
         db.query(Profile)
+        .options(joinedload(Profile.images))
         .join(User, Profile.user_id == User.id)
         .filter(
             Profile.gender == "GROOM",
