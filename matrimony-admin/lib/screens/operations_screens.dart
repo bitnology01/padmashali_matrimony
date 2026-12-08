@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:excel/excel.dart' hide Border;
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
@@ -126,8 +127,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
+    return RefreshIndicator(
+      onRefresh: () => DemoStore.instance.loadAllFromBackend(),
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
       itemCount: items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
@@ -254,6 +257,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
           ),
         );
       },
+      ),
     );
   }
 }
@@ -266,55 +270,7 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  DateTimeRange? _selectedRange;
   String _profileFilter = 'All';
-
-  String get _rangeLabel {
-    if (_selectedRange == null) return 'All Dates';
-    final s = _selectedRange!.start;
-    final e = _selectedRange!.end;
-    return '${s.day.toString().padLeft(2, '0')}/${s.month.toString().padLeft(2, '0')} - ${e.day.toString().padLeft(2, '0')}/${e.month.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _pickDateRange(BuildContext context) async {
-    final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(now.year + 1, 12, 31),
-      initialDateRange: _selectedRange ??
-          DateTimeRange(
-            start: now.subtract(const Duration(days: 30)),
-            end: now,
-          ),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              primaryContainer: AppColors.primaryContainer,
-              onPrimaryContainer: Color(0xFF0C4A6E),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null && mounted) {
-      setState(() => _selectedRange = picked);
-    }
-  }
-
-  bool _inSelectedRange(DateTime date) {
-    if (_selectedRange == null) return true;
-    final d = DateTime(date.year, date.month, date.day);
-    final start = DateTime(_selectedRange!.start.year,
-        _selectedRange!.start.month, _selectedRange!.start.day);
-    final end = DateTime(_selectedRange!.end.year, _selectedRange!.end.month,
-        _selectedRange!.end.day);
-    return !d.isBefore(start) && !d.isAfter(end);
-  }
 
   String _reportTimestamp() {
     final now = DateTime.now();
@@ -473,17 +429,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
       bytes: Uint8List.fromList(encoded),
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            savedPath != null
-                ? trArgs('Saved {file} to {path}',
-                    {'file': fileName, 'path': '$savedPath'})
-                : trArgs('Exported {count} profile(s) to {file}.',
-                    {'count': '${list.length}', 'file': fileName}),
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Saved {file} to {path}',
+                {'file': fileName, 'path': savedPath.toString()})),
           ),
-        ),
-      );
+        );
+      } else if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Exported {count} profile(s) to {file}.',
+                {'count': '${list.length}', 'file': fileName})),
+          ),
+        );
+      }
     }
   }
 
@@ -542,17 +502,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
       bytes: Uint8List.fromList(encoded),
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            savedPath != null
-                ? trArgs('Saved {file} to {path}',
-                    {'file': fileName, 'path': '$savedPath'})
-                : trArgs('Exported {count} payment(s) to {file}.',
-                    {'count': '${payments.length}', 'file': fileName}),
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Saved {file} to {path}',
+                {'file': fileName, 'path': savedPath.toString()})),
           ),
-        ),
-      );
+        );
+      } else if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Exported {count} payment(s) to {file}.',
+                {'count': '${payments.length}', 'file': fileName})),
+          ),
+        );
+      }
     }
   }
 
@@ -571,16 +535,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
       bytes: Uint8List.fromList(encoded),
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            savedPath != null
-                ? trArgs('Saved {file} to {path}',
-                    {'file': fileName, 'path': '$savedPath'})
-                : fallbackMessage,
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Saved {file} to {path}',
+                {'file': fileName, 'path': savedPath.toString()})),
           ),
-        ),
-      );
+        );
+      } else if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(fallbackMessage)),
+        );
+      }
     }
   }
 
@@ -699,36 +665,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) {
-        final filteredPayments = store.payments
-            .where((p) => _inSelectedRange(p.paymentDate))
-            .toList();
-        final filteredRequests = store.requests
-            .where((r) => _inSelectedRange(r.requestDate))
-            .toList();
+        final allPayments = store.payments;
+        final allRequests = store.requests;
 
-        final totalRevenue = filteredPayments
+        final totalRevenue = allPayments
             .where((p) => p.status != PaymentStatus.refunded)
             .fold<double>(0, (sum, p) => sum + p.amount);
-        final paidCount = filteredPayments
+        final paidCount = allPayments
             .where((p) => p.status == PaymentStatus.paid)
             .length;
-        final accepted = filteredRequests
+        final accepted = allRequests
             .where((r) => r.status == MatchRequestStatus.accepted)
             .length;
-        final pending = filteredRequests
-            .where((r) => r.status == MatchRequestStatus.pending)
+        final pending = allRequests
+            .where((r) =>
+                r.status == MatchRequestStatus.pending ||
+                r.status == MatchRequestStatus.adminPending)
             .length;
-        final rejected = filteredRequests
+        final rejected = allRequests
             .where((r) => r.status == MatchRequestStatus.rejected)
             .length;
 
         final totalProfiles = store.profiles.length;
-        final totalPayments = filteredPayments.length;
-        final totalRequests = filteredRequests.length;
+        final totalPayments = allPayments.length;
+        final totalRequests = allRequests.length;
 
         return Column(
           children: [
-            // Sky-Blue Header Banner (matching Payments style, no duplicate title)
+            // Sky-Blue Header Banner
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
@@ -748,81 +712,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          tr('Registrations, revenue, matches & Excel exports.'),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF0C4A6E),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      // Beautiful Calendar Date Range Picker Pill
-                      Material(
-                        color: Colors.white,
-                        elevation: 1,
-                        shadowColor: AppColors.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _pickDateRange(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.calendar_month_rounded,
-                                  size: 18,
-                                  color: AppColors.primary,
-                                ),
-                                if (_selectedRange != null) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _rangeLabel,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0C4A6E),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  InkWell(
-                                    onTap: () =>
-                                        setState(() => _selectedRange = null),
-                                    child: const Icon(
-                                      Icons.close_rounded,
-                                      size: 15,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    tr('Registrations, revenue, matches & Excel exports.'),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF0C4A6E),
+                    ),
                   ),
                 ),
               ),
             ),
             Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: ListView(
+              child: RefreshIndicator(
+                onRefresh: () => store.loadAllFromBackend(),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     children: [
 
@@ -1034,7 +941,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 // 2. Registrations Summary
                 _summarySectionShell(
                   title: tr('Registrations Summary'),
-                  badge: _rangeLabel,
+                  badge: tr('Overall'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1091,7 +998,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 // 3. Payments & Revenue
                 _summarySectionShell(
                   title: tr('Payments & Revenue'),
-                  badge: _rangeLabel,
+                  badge: tr('Overall'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1133,9 +1040,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 label: tr('Total Transactions'),
                                 value: '$totalPayments',
                                 progress: totalPayments == 0 ? 0 : 1,
-                                caption: _rangeLabel == 'All Dates'
-                                    ? tr('Across all dates')
-                                    : _rangeLabel,
+                                caption: tr('Overall'),
                               ),
                             ),
                           ],
@@ -1149,7 +1054,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 // 4. Matchmaking Activity
                 _reportSectionCard(
                   title: tr('Matchmaking Activity'),
-                  badge: _rangeLabel,
+                  badge: tr('Overall'),
                   children: [
                     _barRow(tr('Accepted'), accepted,
                         totalRequests == 0 ? 1 : totalRequests, AppColors.success),
@@ -1163,6 +1068,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                 ),
               ),
+            ),
             ),
           ],
         );

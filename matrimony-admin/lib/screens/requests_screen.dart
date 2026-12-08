@@ -122,8 +122,10 @@ class _RequestsScreenState extends State<RequestsScreen>
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
+    return RefreshIndicator(
+      onRefresh: () => store.loadAllFromBackend(),
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
       itemCount: items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
@@ -295,6 +297,7 @@ class _RequestsScreenState extends State<RequestsScreen>
           ),
         );
       },
+      ),
     );
   }
 }

@@ -28,7 +28,10 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _sessionCheckFuture = ApiClient.instance
         .tryRefreshSession()
-        .timeout(const Duration(seconds: 4), onTimeout: () => false);
+        .timeout(
+          const Duration(seconds: 15),
+          onTimeout: () => ApiClient.instance.hasSession,
+        );
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +57,9 @@ class ApiClient {
       _refreshToken != null &&
       _refreshToken!.isNotEmpty;
 
+  static const _secureStorage = FlutterSecureStorage();
+  Future<bool>? _refreshFuture;
+
   Future<void> init() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
@@ -63,11 +67,34 @@ class ApiClient {
     if (savedUrl != null && savedUrl.trim().isNotEmpty) {
       _baseUrl = _normalizeUrl(savedUrl);
     }
-    _accessToken = prefs.getString(_keyAccessToken);
-    _refreshToken = prefs.getString(_keyRefreshToken);
+    _accessToken = await _secureStorage.read(key: _keyAccessToken);
+    _refreshToken = await _secureStorage.read(key: _keyRefreshToken);
+    if (_accessToken == null) {
+      final legacy = prefs.getString(_keyAccessToken);
+      if (legacy != null) {
+        _accessToken = legacy;
+        await _secureStorage.write(key: _keyAccessToken, value: legacy);
+        await prefs.remove(_keyAccessToken);
+      }
+    }
+    if (_refreshToken == null) {
+      final legacy = prefs.getString(_keyRefreshToken);
+      if (legacy != null) {
+        _refreshToken = legacy;
+        await _secureStorage.write(key: _keyRefreshToken, value: legacy);
+        await prefs.remove(_keyRefreshToken);
+      }
+    }
     _username = prefs.getString(_keyUsername);
     _userId = prefs.getInt(_keyUserId);
     _initialized = true;
+  }
+
+  bool _isLocalHost(String host) {
+    final lower = host.toLowerCase();
+    return lower.startsWith('localhost') ||
+        lower.startsWith('127.0.0.1') ||
+        lower.startsWith('10.0.2.2');
   }
 
   String _normalizeUrl(String url) {
@@ -76,12 +103,12 @@ class ApiClient {
       trimmed = trimmed.substring(0, trimmed.length - 1);
     }
     if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-      trimmed = trimmed.contains('onrender.com')
-          ? 'https://$trimmed'
-          : 'http://$trimmed';
-    } else if (trimmed.startsWith('http://') &&
-        trimmed.contains('onrender.com')) {
-      trimmed = 'https://${trimmed.substring(7)}';
+      trimmed = _isLocalHost(trimmed) ? 'http://$trimmed' : 'https://$trimmed';
+    } else if (trimmed.startsWith('http://')) {
+      final withoutScheme = trimmed.substring(7);
+      if (!_isLocalHost(withoutScheme)) {
+        trimmed = 'https://$withoutScheme';
+      }
     }
     return trimmed;
   }
@@ -103,9 +130,11 @@ class ApiClient {
     _refreshToken = refreshToken;
     _username = username;
     _userId = userId;
+    await _secureStorage.write(key: _keyAccessToken, value: accessToken);
+    await _secureStorage.write(key: _keyRefreshToken, value: refreshToken);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAccessToken, accessToken);
-    await prefs.setString(_keyRefreshToken, refreshToken);
+    await prefs.remove(_keyAccessToken);
+    await prefs.remove(_keyRefreshToken);
     await prefs.setString(_keyUsername, username);
     await prefs.setInt(_keyUserId, userId);
   }
@@ -115,6 +144,8 @@ class ApiClient {
     _refreshToken = null;
     _username = null;
     _userId = null;
+    await _secureStorage.delete(key: _keyAccessToken);
+    await _secureStorage.delete(key: _keyRefreshToken);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyAccessToken);
     await prefs.remove(_keyRefreshToken);
@@ -178,6 +209,16 @@ class ApiClient {
   }
 
   Future<bool> tryRefreshSession() async {
+    if (_refreshFuture != null) return _refreshFuture!;
+    _refreshFuture = _doRefreshSession();
+    try {
+      return await _refreshFuture!;
+    } finally {
+      _refreshFuture = null;
+    }
+  }
+
+  Future<bool> _doRefreshSession() async {
     await init();
     if (_refreshToken == null || _refreshToken!.isEmpty) return false;
     try {
@@ -203,10 +244,13 @@ class ApiClient {
         );
         return true;
       }
-      await clearSession();
-      return false;
+      if (resp.statusCode == 401 || resp.statusCode == 403) {
+        await clearSession();
+        return false;
+      }
+      return hasSession;
     } catch (_) {
-      return false;
+      return hasSession;
     }
   }
 
@@ -426,20 +470,36 @@ class ApiClient {
 
   Future<Map<String, dynamic>> ocrBiodata(
       Uint8List bytes, String filename) async {
-    final uri = Uri.parse('$baseUrl/api/admin/ocr-biodata');
-    final request = http.MultipartRequest('POST', uri);
-    if (_accessToken != null && _accessToken!.isNotEmpty) {
-      request.headers['Authorization'] = 'Bearer $_accessToken';
+    await init();
+    Future<http.Response> sendOnce() async {
+      final uri = _uri('/api/admin/ocr-biodata');
+      final request = http.MultipartRequest('POST', uri);
+      if (_accessToken != null && _accessToken!.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $_accessToken';
+      }
+      final lower = filename.toLowerCase();
+      final mediaType = lower.endsWith('.png')
+          ? MediaType('image', 'png')
+          : lower.endsWith('.webp')
+              ? MediaType('image', 'webp')
+              : MediaType('image', 'jpeg');
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename,
+          contentType: mediaType,
+        ),
+      );
+      final streamed =
+          await request.send().timeout(const Duration(seconds: 40));
+      return http.Response.fromStream(streamed);
     }
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        'file',
-        bytes,
-        filename: filename,
-      ),
-    );
-    final streamed = await request.send().timeout(const Duration(seconds: 40));
-    final resp = await http.Response.fromStream(streamed);
+
+    var resp = await sendOnce();
+    if (resp.statusCode == 401 && await tryRefreshSession()) {
+      resp = await sendOnce();
+    }
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       return (jsonDecode(resp.body) as Map).cast<String, dynamic>();
     }

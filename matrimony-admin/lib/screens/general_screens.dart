@@ -3,12 +3,12 @@ import 'dart:typed_data';
 
 import 'package:excel/excel.dart' hide Border;
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
-import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -252,13 +252,13 @@ class AboutUsScreen extends StatelessWidget {
   }
 }
 
-void showEditCompanyDetailsDialog(BuildContext context) {
+Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
   final c = DemoStore.instance.companyDetails;
   final nameCtrl = TextEditingController(text: c.companyName);
   final phoneCtrl = TextEditingController(text: c.phone);
   final addrCtrl = TextEditingController(text: c.address);
 
-  showDialog(
+  await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -303,11 +303,21 @@ void showEditCompanyDetailsDialog(BuildContext context) {
         ),
         ElevatedButton(
           onPressed: () async {
+            final nameVal = nameCtrl.text.trim();
+            final phoneVal = phoneCtrl.text.trim();
+            if (nameVal.isEmpty || phoneVal.isEmpty) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                SnackBar(
+                  content: Text(tr('Name and phone are required.')),
+                ),
+              );
+              return;
+            }
             try {
               await DemoStore.instance.updateCompanyDetailsRemote(
                 c.copyWith(
-                  companyName: nameCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
+                  companyName: nameVal,
+                  phone: phoneVal,
                   address: addrCtrl.text.trim(),
                 ),
               );
@@ -325,6 +335,9 @@ void showEditCompanyDetailsDialog(BuildContext context) {
       ],
     ),
   );
+  nameCtrl.dispose();
+  phoneCtrl.dispose();
+  addrCtrl.dispose();
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -970,7 +983,24 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
     return 'https://$trimmed';
   }
 
+  bool _isValidUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return true;
+    final normalized =
+        trimmed.startsWith('http://') || trimmed.startsWith('https://')
+            ? trimmed
+            : 'https://$trimmed';
+    final uri = Uri.tryParse(normalized);
+    return uri != null && uri.host.isNotEmpty && uri.host.contains('.');
+  }
+
   Future<void> _confirmAndSave() async {
+    if (!_isValidUrl(_bitnologyCtrl.text) || !_isValidUrl(_appLinkCtrl.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Please enter valid website URLs.'))),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1130,17 +1160,21 @@ class _ActivityLogsDetailScreen extends StatelessWidget {
       bytes: Uint8List.fromList(encoded),
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            savedPath != null
-                ? trArgs('Saved {file} to {path}',
-                    {'file': fileName, 'path': '$savedPath'})
-                : trArgs('Exported {count} activity log(s) to {file}.',
-                    {'count': '${logs.length}', 'file': fileName}),
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Saved {file} to {path}',
+                {'file': fileName, 'path': savedPath.toString()})),
           ),
-        ),
-      );
+        );
+      } else if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Exported {count} activity log(s) to {file}.',
+                {'count': '${logs.length}', 'file': fileName})),
+          ),
+        );
+      }
     }
   }
 

@@ -308,7 +308,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                           style: const TextStyle(color: AppColors.textSecondary),
                         ),
                       )
-                    : ListView.builder(
+                    : RefreshIndicator(
+                        onRefresh: () => store.loadAllFromBackend(),
+                        child: ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                         itemCount: grouped.length,
                         itemBuilder: (context, groupIndex) {
@@ -366,6 +368,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                           );
                         },
                       ),
+                    ),
               ),
             ],
           ),
@@ -840,10 +843,8 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
   }
 
   void _showEditBillDialog(BuildContext context, PaymentRecord pay) {
-    final amountCtrl =
-        TextEditingController(text: pay.amount.toStringAsFixed(0));
     var status = pay.status;
-    var selectedDate = pay.paymentDate;
+    var saving = false;
 
     showDialog(
       context: context,
@@ -868,61 +869,44 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                     DropdownMenuItem(
                         value: PaymentStatus.refunded, child: Text(tr('Refunded'))),
                   ],
-                  onChanged: (v) {
-                    if (v != null) setLocal(() => status = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: amountCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: tr('Amount (₹)')),
-                ),
-                const SizedBox(height: 12),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: selectedDate,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) {
-                      setLocal(() => selectedDate = picked);
-                    }
-                  },
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: tr('Payment Date'),
-                      suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
-                    ),
-                    child: Text(formatDate(selectedDate)),
-                  ),
+                  onChanged: saving
+                      ? null
+                      : (v) {
+                          if (v != null) setLocal(() => status = v);
+                        },
                 ),
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: saving ? null : () => Navigator.pop(ctx),
               child: Text(tr('Cancel')),
             ),
             ElevatedButton(
-              onPressed: () {
-                final amt =
-                    double.tryParse(amountCtrl.text.trim()) ?? pay.amount;
-                DemoStore.instance.updatePayment(
-                  paymentId: pay.id,
-                  amount: amt,
-                  paymentDate: selectedDate,
-                  status: status,
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(tr('Bill updated.'))),
-                );
-              },
-              child: Text(tr('Save')),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setLocal(() => saving = true);
+                      try {
+                        await DemoStore.instance
+                            .updatePaymentStatusRemote(pay.id, status);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(tr('Bill status updated.'))),
+                          );
+                        }
+                      } catch (e) {
+                        setLocal(() => saving = false);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed to update: $e')),
+                          );
+                        }
+                      }
+                    },
+              child: Text(saving ? tr('Saving...') : tr('Save')),
             ),
           ],
         ),
@@ -1030,7 +1014,14 @@ class DigitalBillScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final company = DemoStore.instance.companyDetails;
+    return AnimatedBuilder(
+      animation: DemoStore.instance,
+      builder: (context, _) {
+        final payment = DemoStore.instance.payments.firstWhere(
+          (p) => p.id == this.payment.id,
+          orElse: () => this.payment,
+        );
+        final company = DemoStore.instance.companyDetails;
     final hasSig = _hasSignature(company);
     final amountStr = '₹${payment.amount.toStringAsFixed(2)}';
     final periodStr =
@@ -1090,12 +1081,16 @@ class DigitalBillScreen extends StatelessWidget {
                 _showMissingSignatureDialog(context);
                 return;
               }
+              final memberProfile =
+                  DemoStore.instance.getProfileById(payment.profileId);
+              final memberLocation = memberProfile?.currentLocation ?? '';
               final receiptText =
                   'PAYMENT RECEIPT\n'
                   'Padmashali Matrimony\n'
                   'Receipt No: ${payment.receiptNumber}\n'
-                  'Member Profile: ${company.companyName} (${company.address})\n'
-                  'Received From: ${payment.customerName}\n'
+                  'Member Profile: ${memberProfile?.fullName ?? payment.customerName}'
+                  '${memberLocation.isNotEmpty ? ' ($memberLocation)' : ''}\n'
+                  'Profile Code: ${payment.profileId}\n'
                   'Amount: $amountStr\n'
                   'Payment Date: ${formatDate(payment.paymentDate)}\n'
                   'Mode: ${paymentModeLabel(payment.paymentMode)}\n'
@@ -1182,6 +1177,11 @@ class DigitalBillScreen extends StatelessWidget {
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final isCompact = constraints.maxWidth < 460;
+                            final memberProfile =
+                                DemoStore.instance.getProfileById(
+                                    payment.profileId);
+                            final memberLoc =
+                                memberProfile?.currentLocation ?? '';
                             final memberBox = Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
@@ -1203,9 +1203,8 @@ class DigitalBillScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    company.companyName.isNotEmpty
-                                        ? company.companyName
-                                        : 'Venkatesh Narayan Donta',
+                                    memberProfile?.fullName ??
+                                        payment.customerName,
                                     style: const TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
@@ -1214,9 +1213,9 @@ class DigitalBillScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    company.address.isNotEmpty
-                                        ? company.address
-                                        : 'Solapur',
+                                    memberLoc.isNotEmpty
+                                        ? '${payment.profileId} • $memberLoc'
+                                        : payment.profileId,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,
@@ -1755,6 +1754,8 @@ class DigitalBillScreen extends StatelessWidget {
         ),
       ),
     );
+      },
+    );
   }
 
   Future<void> _confirmAndUpdateStatus(
@@ -1860,8 +1861,12 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   void initState() {
     super.initState();
     final profiles = DemoStore.instance.profiles;
-    _selectedProfileId = widget.initialProfileId ??
-        (profiles.isNotEmpty ? profiles.first.id : '');
+    final initial = widget.initialProfileId;
+    if (initial != null && profiles.any((p) => p.id == initial)) {
+      _selectedProfileId = initial;
+    } else {
+      _selectedProfileId = profiles.isNotEmpty ? profiles.first.id : '';
+    }
   }
 
   @override
@@ -1885,20 +1890,32 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: _selectedProfileId,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: tr('Profile')),
-                items: store.profiles
-                    .map((p) => DropdownMenuItem(
-                          value: p.id,
-                          child: Text(p.fullName),
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() => _selectedProfileId = v);
-                },
-              ),
+              if (store.profiles.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    tr('No profiles available. Create a profile first.'),
+                    style: const TextStyle(color: AppColors.danger),
+                  ),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: store.profiles
+                          .any((p) => p.id == _selectedProfileId)
+                      ? _selectedProfileId
+                      : store.profiles.first.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: tr('Profile')),
+                  items: store.profiles
+                      .map((p) => DropdownMenuItem(
+                            value: p.id,
+                            child: Text(p.fullName),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _selectedProfileId = v);
+                  },
+                ),
               const SizedBox(height: 10),
               TextField(
                 controller: _amountCtrl,
@@ -2037,14 +2054,33 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
           child: Text(tr('Cancel')),
         ),
         ElevatedButton(
-          onPressed: () async {
+          onPressed: store.profiles.isEmpty
+              ? null
+              : () async {
             final p = store.getProfileById(_selectedProfileId);
             if (p == null) return;
             final now = DateTime.now();
             final isPartial = _status == PaymentStatus.partial;
-            final amt = isPartial
-                ? (double.tryParse(_partialAmountCtrl.text.trim()) ?? 0)
-                : (double.tryParse(_amountCtrl.text.trim()) ?? 2500);
+            final rawAmtText = isPartial
+                ? _partialAmountCtrl.text.trim()
+                : _amountCtrl.text.trim();
+            final amt = double.tryParse(rawAmtText);
+            if (amt == null || amt < 0) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(tr('Please enter a valid amount (0 or more).')),
+                ),
+              );
+              return;
+            }
+            if (!_endDate.isAfter(_startDate)) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(tr('Expiry date must be after start date.')),
+                ),
+              );
+              return;
+            }
             final pendingText = _pendingAmountCtrl.text.trim();
             final baseRemarks = _remarksCtrl.text.trim();
             final remarks = isPartial && pendingText.isNotEmpty

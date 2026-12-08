@@ -76,6 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     }
+    ctrl.dispose();
   }
 
   Future<bool> _promptChangePassword(String currentPassword) async {
@@ -175,6 +176,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+    newCtrl.dispose();
+    confirmCtrl.dispose();
     return changed == true;
   }
 
@@ -415,6 +418,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       filled: true,
                                       fillColor: Colors.white,
                                       suffixIcon: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? tr('Show password')
+                                            : tr('Hide password'),
                                         icon: Icon(
                                           _obscurePassword
                                               ? Icons.visibility_outlined

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -373,14 +371,11 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   }
 
   Future<void> _scanBiodataWithOcr() async {
-    final picked = await FilePicker.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.image,
     );
-    if (picked.isEmpty) return;
-    final file = picked.first;
-    final path = file.path;
-    if (path == null || path.isEmpty) return;
-    final rawBytes = await File(path).readAsBytes();
+    if (file == null) return;
+    final rawBytes = await file.xFile.readAsBytes();
     if (rawBytes.isEmpty || !mounted) return;
     final cropped = await showImageCropDialog(
       context,
@@ -688,7 +683,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       final isPartial = _paymentStatus == PaymentStatus.partial;
       final amt = isPartial
           ? (double.tryParse(_partialAmount.text.trim()) ?? 0)
-          : (double.tryParse(_amount.text.trim()) ?? 2500);
+          : (double.tryParse(_amount.text.trim()) ?? 0);
       final pendingText = _pendingAmount.text.trim();
       final baseRemarks = _paymentRemarks.text.trim();
       final remarks = isPartial && pendingText.isNotEmpty
@@ -729,6 +724,17 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         _tempPassword = result.tempPassword;
         _step = 5;
       });
+      if (result.uploadWarnings.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.warning,
+            duration: const Duration(seconds: 6),
+            content: Text(
+              'Account created, but some uploads failed: ${result.uploadWarnings.join("; ")}',
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _submitting = false);
@@ -1332,6 +1338,23 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (_maritalStatus.trim().isEmpty) missing.add('Marital status');
       if (_religion.text.trim().isEmpty) missing.add('Religion');
       if (_caste.text.trim().isEmpty) missing.add('Caste');
+      if (_motherTongue.text.trim() == 'Other' &&
+          _customMotherTongue.text.trim().isEmpty) {
+        missing.add('Custom mother tongue');
+      }
+      final wStr = _weight.text.replaceAll(RegExp(r'[^0-9.]'), '').trim();
+      if (wStr.isNotEmpty) {
+        final w = double.tryParse(wStr);
+        if (w == null || w < 25 || w > 250) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: AppColors.danger,
+              content: Text('Please enter a valid weight (25-250 kg).'),
+            ),
+          );
+          return false;
+        }
+      }
     } else if (_formSubStep == 1) {
       if (_birthTimeOnly.text.trim().isEmpty) missing.add('Time of birth');
       if (_placeOfBirth.text.trim().isEmpty) missing.add('Place of birth');
@@ -1339,9 +1362,25 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     } else if (_formSubStep == 2) {
       if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
       if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
+      for (final ageCtrl in [_fatherAge, _motherAge]) {
+        final aStr = ageCtrl.text.trim();
+        if (aStr.isNotEmpty) {
+          final a = int.tryParse(aStr);
+          if (a == null || a < 18 || a > 120) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                backgroundColor: AppColors.danger,
+                content: Text("Please enter valid parent ages (18-120)."),
+              ),
+            );
+            return false;
+          }
+        }
+      }
     } else if (_formSubStep == 3) {
-      if (_contactNumber.text.trim().length < 8) {
-        missing.add('Mobile number');
+      final contactDigits = _contactNumber.text.replaceAll(RegExp(r'\D'), '');
+      if (contactDigits.length < 10) {
+        missing.add('Mobile number (10+ digits)');
       } else {
         final incomingKey = _phoneKey(_contactNumber.text);
         final duplicateExists = incomingKey.isNotEmpty &&
@@ -1358,8 +1397,20 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           return false;
         }
       }
-      if (_whatsappNumber.text.trim().length < 8) {
-        missing.add('WhatsApp number');
+      final waDigits = _whatsappNumber.text.replaceAll(RegExp(r'\D'), '');
+      if (waDigits.length < 10) {
+        missing.add('WhatsApp number (10+ digits)');
+      }
+      final emailText = _email.text.trim();
+      if (emailText.isNotEmpty &&
+          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailText)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.danger,
+            content: Text('Please enter a valid email address.'),
+          ),
+        );
+        return false;
       }
       if (_addressLine.text.trim().isEmpty) missing.add('Address');
     }
@@ -2688,8 +2739,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           const SizedBox(height: 4),
                           Text(
                             _photos.isEmpty
-                                ? tr('Slot 1: Biodata, Slot 2: Main Profile Photo, Slot 3: Optional Photo.')
-                                : '${3 - _photos.length} ${tr('slot(s) remaining')}',
+                                ? tr('Biodata + Main Profile Photo + up to 2 Personal Photos.')
+                                : '${4 - _photos.length} ${tr('slot(s) remaining')}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 13,
@@ -2706,7 +2757,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                 shape: const StadiumBorder(),
                                 elevation: 0,
                               ),
-                              onPressed: _photos.length >= 3
+                              onPressed: _photos.length >= 4
                                   ? null
                                   : () async {
                                       final nextSlot = _slotPhotos

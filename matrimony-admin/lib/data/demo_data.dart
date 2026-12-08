@@ -113,14 +113,14 @@ class DemoStore extends ChangeNotifier {
     try {
       final results = await Future.wait([
         _api.get('/api/admin/dashboard'),
-        _api.get('/api/admin/profiles', query: {'limit': 100}),
-        _api.get('/api/admin/subscriptions', query: {'limit': 100}),
-        _api.get('/api/admin/payments', query: {'limit': 100}),
-        _api.get('/api/admin/requests', query: {'limit': 100}),
-        _api.get('/api/admin/activity-logs', query: {'limit': 100}),
+        _api.get('/api/admin/profiles', query: {'limit': 200}),
+        _api.get('/api/admin/subscriptions', query: {'limit': 200}),
+        _api.get('/api/admin/payments', query: {'limit': 200}),
+        _api.get('/api/admin/requests', query: {'limit': 200}),
+        _api.get('/api/admin/activity-logs', query: {'limit': 200}),
         _api.get('/api/admin/settings'),
         _api.get('/api/company-details'),
-        _api.get('/api/notifications', query: {'limit': 50}),
+        _api.get('/api/notifications', query: {'limit': 100}),
       ]);
 
       // 1. Dashboard stats
@@ -294,9 +294,7 @@ class DemoStore extends ChangeNotifier {
       final rawAddress = (cMap['address'] ?? '').toString().trim();
       final rawTerms = (cMap['terms_and_conditions'] ?? '').toString().trim();
       _companyDetails = _companyDetails.copyWith(
-        companyName: rawName.isEmpty || rawName == 'Padmashali Matrimony'
-            ? 'Venkatesh Narayan Donta'
-            : rawName,
+        companyName: rawName.isEmpty ? 'Padmashali Matrimony' : rawName,
         email: (cMap['contact_email'] ?? '').toString(),
         phone: rawPhone.isEmpty ? '9028724449' : rawPhone,
         address: rawAddress.isEmpty ? 'Solapur' : rawAddress,
@@ -349,6 +347,7 @@ class DemoStore extends ChangeNotifier {
         PaymentRecord? payment,
         String tempPassword,
         String? receiptNumber,
+        List<String> uploadWarnings,
       })> createAccountRemote({
     required Profile profile,
     PaymentRecord? payment,
@@ -379,7 +378,9 @@ class DemoStore extends ChangeNotifier {
         await _api.post('/api/admin/profiles', body: body) as Map<String, dynamic>;
 
     final createdProfileId = (resp['profile_id'] as num).toInt();
-    for (final file in photoFiles) {
+    final uploadWarnings = <String>[];
+    for (int i = 0; i < photoFiles.length; i++) {
+      final file = photoFiles[i];
       try {
         await _api.uploadProfilePhoto(
           profileId: createdProfileId,
@@ -387,7 +388,7 @@ class DemoStore extends ChangeNotifier {
           filename: file.filename,
         );
       } catch (e) {
-        debugPrint('Photo upload after account creation failed: $e');
+        uploadWarnings.add('Photo ${i + 1} (${file.filename}) failed: $e');
       }
     }
     if (kundliFile != null) {
@@ -398,14 +399,14 @@ class DemoStore extends ChangeNotifier {
           filename: kundliFile.filename,
         );
       } catch (e) {
-        debugPrint('Kundli upload after account creation failed: $e');
+        uploadWarnings.add('Kundli (${kundliFile.filename}) failed: $e');
       }
     }
 
     try {
       await loadAllFromBackend();
     } catch (e) {
-      debugPrint('Refresh after account creation failed: $e');
+      uploadWarnings.add('Refresh after creation failed: $e');
     }
 
     final createdProfile = getProfileByBackendId(createdProfileId) ?? profile;
@@ -414,6 +415,7 @@ class DemoStore extends ChangeNotifier {
       payment: payment,
       tempPassword: (resp['temporary_password'] ?? '').toString(),
       receiptNumber: resp['receipt_number']?.toString(),
+      uploadWarnings: uploadWarnings,
     );
   }
 
@@ -646,15 +648,28 @@ class DemoStore extends ChangeNotifier {
 
   Future<void> markAllNotificationsReadRemote() async {
     final unread = _notifications.where((n) => !n.isRead).toList();
-    for (final n in unread) {
-      try {
-        await _api.patch('/api/notifications/${n.id}/read');
-      } catch (_) {}
-    }
+    if (unread.isEmpty) return;
+    final succeededIds = <String>{};
+    Object? firstError;
+    await Future.wait(
+      unread.map((n) async {
+        try {
+          await _api.patch('/api/notifications/${n.id}/read');
+          succeededIds.add(n.id);
+        } catch (e) {
+          firstError ??= e;
+        }
+      }),
+    );
     for (int i = 0; i < _notifications.length; i++) {
-      _notifications[i] = _notifications[i].copyWith(isRead: true);
+      if (succeededIds.contains(_notifications[i].id)) {
+        _notifications[i] = _notifications[i].copyWith(isRead: true);
+      }
     }
     notifyListeners();
+    if (firstError != null) {
+      throw firstError!;
+    }
   }
 
   // Legacy synchronous wrappers kept for compatibility where needed
@@ -673,22 +688,6 @@ class DemoStore extends ChangeNotifier {
     _payments[idx] = _payments[idx].copyWith(
       status: status,
       correctionNote: note,
-    );
-    notifyListeners();
-  }
-
-  void updatePayment({
-    required String paymentId,
-    required double amount,
-    required DateTime paymentDate,
-    required PaymentStatus status,
-  }) {
-    final idx = _payments.indexWhere((p) => p.id == paymentId);
-    if (idx == -1) return;
-    _payments[idx] = _payments[idx].copyWith(
-      amount: amount,
-      paymentDate: paymentDate,
-      status: status,
     );
     notifyListeners();
   }

@@ -21,6 +21,7 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   int _selectedIndex = 1;
+  DateTime _lastTabRefresh = DateTime.now();
 
   @override
   void initState() {
@@ -57,7 +58,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   void _selectIndex(int index) {
     setState(() => _selectedIndex = index);
     final store = DemoStore.instance;
-    if (!store.isLoading) {
+    if (!store.isLoading &&
+        DateTime.now().difference(_lastTabRefresh).inSeconds >= 30) {
+      _lastTabRefresh = DateTime.now();
       store.loadAllFromBackend();
     }
   }

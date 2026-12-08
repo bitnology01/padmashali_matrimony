@@ -67,7 +67,6 @@ class Profile {
   final int? userId;
   final ProfileGender gender;
   final String username;
-  final String currentPassword;
   final bool isLoggedIn;
   final AccountStatus accountStatus;
   final SubscriptionStatus subscriptionStatus;
@@ -158,7 +157,6 @@ class Profile {
     this.userId,
     required this.gender,
     required this.username,
-    this.currentPassword = '',
     this.isLoggedIn = false,
     required this.accountStatus,
     required this.subscriptionStatus,
@@ -268,7 +266,6 @@ class Profile {
   Profile copyWith({
     int? backendId,
     int? userId,
-    String? currentPassword,
     bool? isLoggedIn,
     AccountStatus? accountStatus,
     SubscriptionStatus? subscriptionStatus,
@@ -340,7 +337,6 @@ class Profile {
       userId: userId ?? this.userId,
       gender: gender,
       username: username,
-      currentPassword: currentPassword ?? this.currentPassword,
       isLoggedIn: isLoggedIn ?? this.isLoggedIn,
       accountStatus: accountStatus ?? this.accountStatus,
       subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,

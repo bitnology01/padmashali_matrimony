@@ -44,7 +44,14 @@ class BackendMapper {
     if (match == null) return null;
     final numVal = double.tryParse(match.group(1) ?? '');
     if (numVal == null) return null;
-    if (cleaned.toLowerCase().contains('lpa') || cleaned.toLowerCase().contains('lakh')) {
+    final lower = cleaned.toLowerCase();
+    if (lower.contains('cr')) {
+      return numVal * 10000000;
+    }
+    if (lower.contains('lpa') ||
+        lower.contains('lakh') ||
+        lower.contains('lac') ||
+        RegExp(r'\d\s*l\b').hasMatch(lower)) {
       return numVal * 100000;
     }
     return numVal;
@@ -222,7 +229,6 @@ class BackendMapper {
       userId: (json['user_id'] as num?)?.toInt(),
       gender: gender,
       username: (json['username'] ?? profileCode.toLowerCase()).toString(),
-      currentPassword: (json['current_password'] ?? '').toString(),
       isLoggedIn: json['is_logged_in'] == true,
       accountStatus: parseAccountStatus(json['profile_status']),
       subscriptionStatus: subStatus,

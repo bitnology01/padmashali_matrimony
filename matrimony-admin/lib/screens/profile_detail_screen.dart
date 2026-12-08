@@ -321,7 +321,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     username: profile.contactNumber.isNotEmpty
                         ? profile.contactNumber
                         : profile.username,
-                    password: profile.currentPassword,
                   ),
                   const SizedBox(height: 12),
 
@@ -1289,6 +1288,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         ),
       );
     }
+    newCtrl.dispose();
+    confirmCtrl.dispose();
   }
 
   Future<void> _pickAndUploadPhoto(
@@ -1762,6 +1763,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _saving = false;
 
   Future<void> _save() async {
+    if (_name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Full name is required.'))),
+      );
+      return;
+    }
+    final digits = _contact.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Enter a valid 10+ digit contact number.'))),
+      );
+      return;
+    }
+    final emailText = _email.text.trim();
+    if (emailText.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailText)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Enter a valid email address.'))),
+      );
+      return;
+    }
+    final weightText =
+        _weight.text.replaceAll(RegExp(r'[^0-9.]'), '').trim();
+    if (weightText.isNotEmpty) {
+      final w = double.tryParse(weightText);
+      if (w == null || w < 25 || w > 250) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Enter a valid weight (25-250 kg).'))),
+        );
+        return;
+      }
+    }
+    final incomeText = _income.text.trim();
+    if (incomeText.isNotEmpty) {
+      final parsedIncome = BackendMapper.parseIncome(incomeText);
+      if (parsedIncome == null || parsedIncome < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Enter a valid non-negative income.'))),
+        );
+        return;
+      }
+    }
     if (!BackendMapper.hasValidHeightInches(_height.text)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -2237,32 +2280,19 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
   }
 }
 
-class _CredentialsCard extends StatefulWidget {
+class _CredentialsCard extends StatelessWidget {
   final String username;
-  final String password;
 
   const _CredentialsCard({
     required this.username,
-    required this.password,
   });
 
   @override
-  State<_CredentialsCard> createState() => _CredentialsCardState();
-}
-
-class _CredentialsCardState extends State<_CredentialsCard> {
-  bool _obscurePassword = true;
-
-  @override
   Widget build(BuildContext context) {
-    final hasPassword = widget.password.isNotEmpty;
-    final displayPassword = !hasPassword
-        ? 'Not recorded (use Reset Password)'
-        : (_obscurePassword ? '••••••••••' : widget.password);
-
     return SectionCard(
       title: 'Login Credentials',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -2279,7 +2309,7 @@ class _CredentialsCardState extends State<_CredentialsCard> {
               ),
               Expanded(
                 child: SelectableText(
-                  widget.username,
+                  username,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -2293,7 +2323,7 @@ class _CredentialsCardState extends State<_CredentialsCard> {
                 icon: const Icon(Icons.copy_rounded,
                     size: 18, color: AppColors.primary),
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: widget.username));
+                  Clipboard.setData(ClipboardData(text: username));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Username copied!')),
                   );
@@ -2302,58 +2332,12 @@ class _CredentialsCardState extends State<_CredentialsCard> {
             ],
           ),
           const Divider(height: 10, color: AppColors.border),
-          Row(
-            children: [
-              const SizedBox(
-                width: 110,
-                child: Text(
-                  'Password',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SelectableText(
-                  displayPassword,
-                  style: TextStyle(
-                    fontSize: hasPassword ? 14 : 12.5,
-                    fontWeight: hasPassword ? FontWeight.w700 : FontWeight.w500,
-                    fontFamily: hasPassword ? 'monospace' : null,
-                    color: hasPassword
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              if (hasPassword) ...[
-                IconButton(
-                  tooltip: _obscurePassword ? 'Show Password' : 'Hide Password',
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 20,
-                    color: AppColors.primary,
-                  ),
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                ),
-                IconButton(
-                  tooltip: 'Copy Password',
-                  icon: const Icon(Icons.copy_rounded,
-                      size: 18, color: AppColors.primary),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: widget.password));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Password copied!')),
-                    );
-                  },
-                ),
-              ],
-            ],
+          const Text(
+            'Password is hidden for security. Use Reset Password above if needed.',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ),

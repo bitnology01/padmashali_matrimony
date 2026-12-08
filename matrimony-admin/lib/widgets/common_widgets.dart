@@ -373,6 +373,7 @@ class ProfileAvatar extends StatelessWidget {
         radius: radius,
         backgroundColor: bg,
         backgroundImage: NetworkImage(profile.primaryImageUrl!),
+        onBackgroundImageError: (_, _) {},
       );
     }
 
@@ -823,8 +824,12 @@ class SkySegmentedToggle<T> extends StatelessWidget {
         children: options.map((opt) {
           final selected = opt.value == value;
           return Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(opt.value),
+            child: Semantics(
+              button: true,
+              selected: selected,
+              label: opt.label,
+              child: GestureDetector(
+                onTap: () => onChanged(opt.value),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 padding: const EdgeInsets.symmetric(vertical: 11),
@@ -852,6 +857,7 @@ class SkySegmentedToggle<T> extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
             ),
           );
         }).toList(),
