@@ -25,7 +25,12 @@ from app.schemas.schemas import (
     SubscriptionOut,
     UserProfileUpdate,
 )
-from app.services.cloudinary_service import delete_profile_image, get_signed_image_url, upload_profile_image
+from app.services.cloudinary_service import (
+    attach_signed_urls_to_profile,
+    delete_profile_image,
+    get_signed_image_url,
+    upload_profile_image,
+)
 from app.services.pdf_service import generate_receipt_pdf
 
 router = APIRouter(tags=["Shared User (Bride & Groom)"])
@@ -35,8 +40,7 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
 def _attach_signed_urls(profile: Profile) -> Profile:
-    for img in profile.images:
-        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    attach_signed_urls_to_profile(profile)
     return profile
 
 

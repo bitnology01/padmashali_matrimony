@@ -57,7 +57,10 @@ class _SplashScreenState extends State<SplashScreen>
 
     _sessionCheck = ClientApiClient.instance
         .tryRefreshSession()
-        .timeout(const Duration(seconds: 4), onTimeout: () => null);
+        .timeout(
+          const Duration(seconds: 15),
+          onTimeout: () => ClientApiClient.instance.savedRole,
+        );
 
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {

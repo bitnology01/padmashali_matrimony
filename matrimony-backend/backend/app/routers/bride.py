@@ -12,15 +12,14 @@ from app.models import (
     User,
 )
 from app.schemas.schemas import MatchRequestCreate, MatchRequestOut, ProfilePublicOut
-from app.services.cloudinary_service import get_signed_image_url
+from app.services.cloudinary_service import attach_signed_urls_to_profile
 from app.services.notification_service import create_notification, notify_admins
 
 router = APIRouter(tags=["Bride"])
 
 
 def _sign_images(profile: Profile) -> Profile:
-    for img in profile.images:
-        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    attach_signed_urls_to_profile(profile)
     return profile
 
 

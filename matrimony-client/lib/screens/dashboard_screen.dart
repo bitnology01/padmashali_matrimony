@@ -152,7 +152,11 @@ class _BrideDashboardTabs extends StatelessWidget {
         .map((r) => r.profile)
         .toList();
     final pendingProfiles = requests
-        .where((r) => r.status == RequestStatus.pending)
+        .where(
+          (r) =>
+              r.status == RequestStatus.pending ||
+              r.status == RequestStatus.adminPending,
+        )
         .map((r) => r.profile)
         .toList();
 
@@ -236,6 +240,7 @@ class _BrideDashboardTabs extends StatelessWidget {
                   profiles: pendingProfiles,
                   emptyMessage: tr('No pending requests sent.'),
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+                  statusLookup: statusLookup,
                   onReviewTap: openGroomDetail,
                 ),
               ],
@@ -252,6 +257,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
     required this.profiles,
     required this.emptyMessage,
     required this.onReviewTap,
+    this.statusLookup,
     this.shrinkWrap = false,
     this.padding = EdgeInsets.zero,
   });
@@ -259,6 +265,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
   final List<ProfileModel> profiles;
   final String emptyMessage;
   final void Function(ProfileModel profile) onReviewTap;
+  final RequestStatus? Function(String profileCode)? statusLookup;
   final bool shrinkWrap;
   final EdgeInsetsGeometry padding;
 
@@ -300,6 +307,7 @@ class _PaginatedProfileGridState extends State<_PaginatedProfileGrid> {
         final profile = pageItems[index];
         return ProfileGridCard(
           profile: profile,
+          statusBadge: widget.statusLookup?.call(profile.profileCode),
           onReviewTap: () => widget.onReviewTap(profile),
         );
       },

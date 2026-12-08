@@ -17,7 +17,7 @@ enum RequestStatus {
   rejected;
 
   String get label => switch (this) {
-        RequestStatus.adminPending => 'Admin Review',
+        RequestStatus.adminPending => 'Waiting for admin approval',
         RequestStatus.pending => 'Pending',
         RequestStatus.accepted => 'Accepted',
         RequestStatus.rejected => 'Rejected',

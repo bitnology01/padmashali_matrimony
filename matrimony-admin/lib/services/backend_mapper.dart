@@ -241,7 +241,13 @@ class BackendMapper {
       communityDetails: (json['community_details'] ?? '').toString(),
       motherTongue: (json['mother_tongue'] ?? '').toString(),
       knownLanguages: (json['known_languages'] ?? '').toString(),
-      timeOfBirth: (horoscope['time_of_birth'] ?? '').toString(),
+      timeOfBirth: (horoscope['time_of_birth'] ?? '')
+          .toString()
+          .trim()
+          .replaceAllMapped(
+            RegExp(r'\b(AM|PM)(?:\s+\1)+\b', caseSensitive: false),
+            (m) => m.group(1)!.toUpperCase(),
+          ),
       placeOfBirth: (horoscope['place_of_birth'] ?? '').toString(),
       rashi: (horoscope['rashi'] ?? '').toString(),
       manglik: (horoscope['manglik'] ?? '').toString(),

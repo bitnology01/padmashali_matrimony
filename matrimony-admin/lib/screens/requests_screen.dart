@@ -21,6 +21,7 @@ class _RequestsScreenState extends State<RequestsScreen>
       TabController(length: 4, vsync: this);
   String _query = '';
   String? _busyRequestId;
+  String? _busyAction;
 
   @override
   void dispose() {
@@ -185,7 +186,10 @@ class _RequestsScreenState extends State<RequestsScreen>
                           onPressed: _busyRequestId == req.id
                               ? null
                               : () async {
-                                  setState(() => _busyRequestId = req.id);
+                                  setState(() {
+                                    _busyRequestId = req.id;
+                                    _busyAction = 'reject';
+                                  });
                                   try {
                                     await store.rejectMatchRequestRemote(req);
                                     if (context.mounted) {
@@ -206,11 +210,24 @@ class _RequestsScreenState extends State<RequestsScreen>
                                     }
                                   } finally {
                                     if (mounted) {
-                                      setState(() => _busyRequestId = null);
+                                      setState(() {
+                                        _busyRequestId = null;
+                                        _busyAction = null;
+                                      });
                                     }
                                   }
                                 },
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: (_busyRequestId == req.id &&
+                                  _busyAction == 'reject')
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.danger,
+                                  ),
+                                )
+                              : const Icon(Icons.close_rounded, size: 18),
                           label: Text(tr('Reject')),
                         ),
                       ),
@@ -220,7 +237,10 @@ class _RequestsScreenState extends State<RequestsScreen>
                           onPressed: _busyRequestId == req.id
                               ? null
                               : () async {
-                                  setState(() => _busyRequestId = req.id);
+                                  setState(() {
+                                    _busyRequestId = req.id;
+                                    _busyAction = 'process';
+                                  });
                                   try {
                                     await store.processMatchRequestRemote(req);
                                     if (context.mounted) {
@@ -241,12 +261,30 @@ class _RequestsScreenState extends State<RequestsScreen>
                                     }
                                   } finally {
                                     if (mounted) {
-                                      setState(() => _busyRequestId = null);
+                                      setState(() {
+                                        _busyRequestId = null;
+                                        _busyAction = null;
+                                      });
                                     }
                                   }
                                 },
-                          icon: const Icon(Icons.send_rounded, size: 18),
-                          label: Text(tr('Process')),
+                          icon: (_busyRequestId == req.id &&
+                                  _busyAction == 'process')
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.send_rounded, size: 18),
+                          label: Text(
+                            (_busyRequestId == req.id &&
+                                    _busyAction == 'process')
+                                ? tr('Processing...')
+                                : tr('Process'),
+                          ),
                         ),
                       ),
                     ],

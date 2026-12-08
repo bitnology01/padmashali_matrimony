@@ -93,3 +93,40 @@ def get_signed_image_url(public_id: str, expires_in_seconds: int = 900) -> str:
         signed=True,
         expires_in=expires_in_seconds,
     )
+
+
+def get_signed_url_from_path(file_path: str, expires_in_seconds: int = 900) -> str:
+    """Generate a short-lived signed ImageKit URL directly from a file path."""
+    if not file_path or _imagekit_client is None:
+        return ""
+    clean_path = file_path if file_path.startswith("/") else f"/{file_path}"
+    return _imagekit_client.helper.build_url(
+        src=clean_path,
+        url_endpoint=settings.IMAGEKIT_URL_ENDPOINT,
+        signed=True,
+        expires_in=expires_in_seconds,
+    )
+
+
+def attach_signed_urls_to_profile(profile) -> None:
+    """Refresh signed URLs for all profile images and Kundli image on a profile."""
+    for img in getattr(profile, "images", []) or []:
+        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+
+    horoscope = getattr(profile, "horoscope_details", None)
+    if isinstance(horoscope, dict):
+        kundli_pub_id = (horoscope.get("kundli_public_id") or "").strip()
+        kundli_url = (horoscope.get("kundli_image_url") or "").strip()
+        fresh_kundli_url = ""
+        if kundli_pub_id:
+            fresh_kundli_url = get_signed_image_url(kundli_pub_id)
+        elif kundli_url and settings.IMAGEKIT_URL_ENDPOINT and kundli_url.startswith(settings.IMAGEKIT_URL_ENDPOINT):
+            # Fallback if kundli_public_id wasn't stored: strip query params and re-sign path
+            path_part = kundli_url[len(settings.IMAGEKIT_URL_ENDPOINT):].split("?", 1)[0]
+            if path_part:
+                fresh_kundli_url = get_signed_url_from_path(path_part)
+        if fresh_kundli_url:
+            profile.horoscope_details = {
+                **horoscope,
+                "kundli_image_url": fresh_kundli_url,
+            }

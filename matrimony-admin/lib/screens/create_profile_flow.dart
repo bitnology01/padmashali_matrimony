@@ -418,8 +418,20 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       }
       if (s('height').isNotEmpty) _applyHeightFromText(s('height'));
       if (s('birth_time').isNotEmpty) {
-        _birthTimeOnly.text = s('birth_time');
-        _timeOfBirth.text = s('birth_time');
+        final rawBirthTime = s('birth_time');
+        final amPmMatch =
+            RegExp(r'\b(AM|PM)\b', caseSensitive: false).firstMatch(rawBirthTime);
+        if (amPmMatch != null) {
+          _birthAmPm = amPmMatch.group(1)!.toUpperCase();
+        }
+        final stripped = rawBirthTime
+            .replaceAll(RegExp(r'\b(AM|PM)\b', caseSensitive: false), '')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        _birthTimeOnly.text = stripped;
+        _timeOfBirth.text = stripped.isNotEmpty
+            ? '$stripped $_birthAmPm'
+            : rawBirthTime;
       }
       if (s('birth_place').isNotEmpty) _placeOfBirth.text = s('birth_place');
       if (s('religion').isNotEmpty) _religion.text = s('religion');
@@ -596,8 +608,19 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           : _motherTongue.text.trim(),
       knownLanguages: _knownLanguages.text.trim(),
       timeOfBirth: _birthTimeOnly.text.trim().isNotEmpty
-          ? '${_birthTimeOnly.text.trim()} $_birthAmPm'
-          : _timeOfBirth.text.trim(),
+          ? (RegExp(r'\b(AM|PM)\b', caseSensitive: false)
+                  .hasMatch(_birthTimeOnly.text.trim())
+              ? _birthTimeOnly.text
+                  .trim()
+                  .replaceAllMapped(
+                    RegExp(r'\b(AM|PM)(?:\s+\1)+\b', caseSensitive: false),
+                    (m) => m.group(1)!.toUpperCase(),
+                  )
+              : '${_birthTimeOnly.text.trim()} $_birthAmPm')
+          : _timeOfBirth.text.trim().replaceAllMapped(
+                RegExp(r'\b(AM|PM)(?:\s+\1)+\b', caseSensitive: false),
+                (m) => m.group(1)!.toUpperCase(),
+              ),
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
       manglik: _manglik,

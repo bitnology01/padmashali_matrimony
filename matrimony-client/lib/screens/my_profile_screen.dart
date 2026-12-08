@@ -429,153 +429,137 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       ),
                     ),
                     hasPhoto
-                        ? InkWell(
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => _FullScreenPhotoPage(
-                                    photo: p.photos[index],
-                                    title: slotName,
-                                    initials: p.initials,
-                                    color: p.avatarColor,
-                                    photoIndex: index + 1,
-                                    totalPhotos: p.photos.length,
+                        ? Container(
+                            height: 118,
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isPrimary
+                                    ? colorScheme.primary
+                                    : colorScheme.outlineVariant,
+                                width: isPrimary ? 1.5 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => _FullScreenPhotoPage(
+                                            photo: p.photos[index],
+                                            title: slotName,
+                                            initials: p.initials,
+                                            color: p.avatarColor,
+                                            photoIndex: index + 1,
+                                            totalPhotos: p.photos.length,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      width: double.infinity,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.primaryContainer
+                                            .withValues(alpha: 0.45),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: p.photos[index]
+                                                  .startsWith('http://') ||
+                                              p.photos[index]
+                                                  .startsWith('https://')
+                                          ? ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: Image.network(
+                                                p.photos[index],
+                                                width: double.infinity,
+                                                fit: BoxFit.cover,
+                                                alignment: Alignment.topCenter,
+                                              ),
+                                            )
+                                          : p.photos[index]
+                                                  .startsWith('assets/')
+                                              ? ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  child: Image.asset(
+                                                    p.photos[index],
+                                                    width: double.infinity,
+                                                    fit: BoxFit.cover,
+                                                    alignment:
+                                                        Alignment.topCenter,
+                                                  ),
+                                                )
+                                              : Icon(
+                                                  Icons.person_rounded,
+                                                  size: 32,
+                                                  color: colorScheme.primary,
+                                                ),
+                                    ),
                                   ),
                                 ),
-                              );
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              height: 112,
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: p.avatarColor.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isPrimary
-                                      ? colorScheme.primary
-                                      : colorScheme.outlineVariant,
-                                  width: isPrimary ? 2 : 1,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      if (index > 0 && isPrimary)
-                                        Flexible(
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 5,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: colorScheme.primary,
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: const Text(
-                                              'Primary',
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: isPrimary
+                                          ? Text(
+                                              tr('Primary'),
+                                              maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 9,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      else if (index > 0)
-                                        Flexible(
-                                          child: InkWell(
-                                            onTap: () => _setPrimaryPhoto(index),
-                                            child: const Text(
-                                              'Primary',
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 9.5,
-                                                decoration:
-                                                    TextDecoration.underline,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        const SizedBox.shrink(),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (index > 0)
-                                            InkWell(
-                                              onTap: () => _replacePhoto(index),
-                                              child: Icon(
-                                                Icons.edit_outlined,
-                                                size: 16,
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w600,
                                                 color: colorScheme.primary,
                                               ),
-                                            ),
-                                          if (canDelete) ...[
-                                            const SizedBox(width: 6),
-                                            InkWell(
-                                              onTap: () => _deletePhoto(index),
-                                              child: const Icon(
-                                                Icons.delete_outline,
-                                                size: 16,
-                                                color: Colors.red,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
+                                            )
+                                          : index > 0
+                                              ? InkWell(
+                                                  onTap: () =>
+                                                      _setPrimaryPhoto(index),
+                                                  child: Text(
+                                                    tr('Set Primary'),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 10.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                )
+                                              : const SizedBox.shrink(),
+                                    ),
+                                    if (index > 0)
+                                      InkWell(
+                                        onTap: () => _replacePhoto(index),
+                                        child: Icon(
+                                          Icons.edit_outlined,
+                                          size: 15,
+                                          color: colorScheme.primary,
+                                        ),
+                                      ),
+                                    if (canDelete) ...[
+                                      const SizedBox(width: 4),
+                                      InkWell(
+                                        onTap: () => _deletePhoto(index),
+                                        child: const Icon(
+                                          Icons.delete_outline,
+                                          size: 15,
+                                          color: Colors.red,
+                                        ),
                                       ),
                                     ],
-                                  ),
-                                  if (p.photos[index].startsWith('http://') ||
-                                      p.photos[index].startsWith('https://'))
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 4,
-                                        ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Image.network(
-                                            p.photos[index],
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
-                                            alignment: Alignment.topCenter,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  else if (p.photos[index].startsWith('assets/'))
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 4,
-                                        ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Image.asset(
-                                            p.photos[index],
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
-                                            alignment: Alignment.topCenter,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  else ...[
-                                    Icon(Icons.image_outlined, color: p.avatarColor),
-                                    Text(
-                                      p.photos[index],
-                                      style: const TextStyle(fontSize: 11),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
                                   ],
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           )
                         : InkWell(

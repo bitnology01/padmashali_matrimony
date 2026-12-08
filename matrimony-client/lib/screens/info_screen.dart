@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import 'privacy_policy_screen.dart';
 
 class InfoScreen extends StatelessWidget {
   const InfoScreen({
@@ -24,7 +25,6 @@ class InfoScreen extends StatelessWidget {
     final contactAddress =
         store.companyAddress.isNotEmpty ? store.companyAddress : 'Solapur';
     final termsText = store.companyTerms;
-    final privacyText = store.companyPrivacyPolicy;
 
     return Center(
       child: ConstrainedBox(
@@ -182,62 +182,87 @@ class InfoScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Styled Privacy Policy Card
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
+            // Privacy Policy Link Card (opens Google-style Privacy Policy page)
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 13),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE0F2FE),
-                      borderRadius:
-                          BorderRadius.vertical(top: Radius.circular(17)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.privacy_tip_outlined,
-                          size: 19,
-                          color: Color(0xFF0284C7),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          tr('Privacy Policy'),
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(
-                      privacyText,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        height: 1.6,
-                        color: Color(0xFF334155),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PrivacyPolicyScreen(
+                        userName: currentUser.fullName,
                       ),
                     ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 16,
                   ),
-                ],
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.05),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F0FE),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.privacy_tip_outlined,
+                          color: Color(0xFF1A73E8),
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('Privacy Policy'),
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'View Privacy Policy for ${currentUser.fullName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF1A73E8),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16,
+                        color: Color(0xFF1A73E8),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 30),

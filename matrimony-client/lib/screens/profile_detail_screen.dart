@@ -598,7 +598,7 @@ class _ConnectionStatusCard extends StatelessWidget {
         responseDate != null && responseDate!.trim().isNotEmpty
             ? responseDate!
             : isAdminPending
-                ? 'Awaiting Admin'
+                ? 'Waiting for admin approval'
                 : (isAccepted || isRejected ? 'Responded' : 'Awaiting Groom');
 
     Widget dot({

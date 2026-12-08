@@ -97,11 +97,12 @@ For questions, complaints, or account requests, contact {company_name} at {conta
 
 def resolve_legal_texts(details: CompanyDetail | None) -> dict[str, str]:
     """Resolve company metadata plus non-empty privacy policy and terms texts."""
-    company_name = (
+    raw_company_name = (
         details.company_name.strip()
         if details and details.company_name and details.company_name.strip()
         else "Padmashali Matrimony"
     )
+    platform_name = "Padmashali Matrimony"
     contact_email = (
         details.contact_email.strip()
         if details and details.contact_email and details.contact_email.strip()
@@ -121,23 +122,27 @@ def resolve_legal_texts(details: CompanyDetail | None) -> dict[str, str]:
         details.privacy_policy.strip()
         if details and details.privacy_policy and details.privacy_policy.strip()
         else build_default_privacy_policy(
-            company_name=company_name,
+            company_name=platform_name,
             contact_email=contact_email,
             contact_phone=contact_phone,
             address=address,
         )
     )
+    if raw_company_name and raw_company_name != platform_name:
+        privacy = privacy.replace(raw_company_name, platform_name)
     terms = (
         details.terms_and_conditions.strip()
         if details and details.terms_and_conditions and details.terms_and_conditions.strip()
         else build_default_terms_and_conditions(
-            company_name=company_name,
+            company_name=platform_name,
             contact_email=contact_email,
             contact_phone=contact_phone,
         )
     )
+    if raw_company_name and raw_company_name != platform_name:
+        terms = terms.replace(raw_company_name, platform_name)
     return {
-        "company_name": company_name,
+        "company_name": raw_company_name,
         "contact_email": contact_email,
         "contact_phone": contact_phone,
         "address": address,
@@ -146,96 +151,209 @@ def resolve_legal_texts(details: CompanyDetail | None) -> dict[str, str]:
     }
 
 
-def render_legal_html(title: str, company_name: str, body_text: str, other_link_label: str, other_link_href: str) -> str:
-    """Render a clean, mobile-responsive HTML page for Indus Appstore / public web view."""
+def render_legal_html(
+    title: str,
+    company_name: str,
+    body_text: str,
+    other_link_label: str,
+    other_link_href: str,
+    user_name: str | None = None,
+) -> str:
+    """Render a clean, Google-style mobile-responsive HTML page for public web viewing."""
     safe_title = escape(title)
-    safe_company = escape(company_name)
-    paragraphs = []
+    safe_company = escape("Padmashali Matrimony")
+    safe_user = escape(user_name.strip()) if user_name and user_name.strip() else ""
+    sections_html = []
     for block in body_text.strip().split("\n\n"):
         lines = [escape(line.strip()) for line in block.splitlines() if line.strip()]
         if not lines:
             continue
         first = lines[0]
-        if len(lines) == 1 and (first[0].isdigit() and ". " in first[:5] or first.startswith("Privacy Policy") or first.startswith("Terms &")):
-            paragraphs.append(f"<h2>{first}</h2>")
-        elif len(lines) > 1 and (first[0].isdigit() and ". " in first[:5]):
-            rest = "<br>".join(lines[1:])
-            paragraphs.append(f"<h2>{first}</h2><p>{rest}</p>")
+        if first.startswith("Privacy Policy") or first.startswith("Terms &"):
+            continue
+        is_numbered = len(first) > 2 and first[0].isdigit() and ". " in first[:5]
+        if is_numbered:
+            body_lines = lines[1:]
+            formatted_body = []
+            list_items = []
+            for ln in body_lines:
+                if ln.startswith("- "):
+                    list_items.append(f"<li>{ln[2:]}</li>")
+                else:
+                    if list_items:
+                        formatted_body.append(f"<ul>{''.join(list_items)}</ul>")
+                        list_items = []
+                    formatted_body.append(f"<p>{ln}</p>")
+            if list_items:
+                formatted_body.append(f"<ul>{''.join(list_items)}</ul>")
+            sections_html.append(
+                f"<section class='policy-section'><h2>{first}</h2>{''.join(formatted_body)}</section>"
+            )
         else:
-            paragraphs.append(f"<p>{'<br>'.join(lines)}</p>")
+            sections_html.append(f"<section class='policy-section'><p>{'<br>'.join(lines)}</p></section>")
 
-    content_html = "\n".join(paragraphs)
+    content_html = "\n".join(sections_html)
+    user_pill = (
+        f"<div class='user-pill'><span class='avatar'>{escape(safe_user[0].upper())}</span>"
+        f"<span>Signed in as <strong>{safe_user}</strong></span></div>"
+        if safe_user
+        else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{safe_title} - {safe_company}</title>
+  <title>{safe_title} &ndash; {safe_company}</title>
   <style>
-    body {{
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: #f8fafc;
-      color: #1e293b;
-      margin: 0;
-      padding: 24px 16px;
-      line-height: 1.65;
+    :root {{
+      --g-blue: #1a73e8;
+      --g-blue-soft: #e8f0fe;
+      --g-text: #202124;
+      --g-muted: #5f6368;
+      --g-border: #dadce0;
+      --g-bg: #ffffff;
+      --g-surface: #f8f9fa;
     }}
-    .card {{
+    * {{ box-sizing: border-box; }}
+    body {{
+      font-family: "Google Sans", "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--g-bg);
+      color: var(--g-text);
+      margin: 0;
+      padding: 0;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }}
+    .topbar {{
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--g-border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }}
+    .brand {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--g-text);
+      letter-spacing: -0.2px;
+    }}
+    .brand-dot {{
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--g-blue);
+    }}
+    .user-pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 999px;
+      padding: 5px 12px 5px 6px;
+      font-size: 13px;
+      color: var(--g-muted);
+    }}
+    .user-pill .avatar {{
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--g-blue);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 12px;
+    }}
+    .hero {{
+      background: var(--g-surface);
+      border-bottom: 1px solid var(--g-border);
+      padding: 40px 24px 32px;
+    }}
+    .container {{
       max-width: 820px;
       margin: 0 auto;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      padding: 28px 24px;
-      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
     }}
-    .badge {{
+    .eyebrow {{
       display: inline-block;
-      background: #e0f2fe;
-      color: #0369a1;
+      color: var(--g-blue);
       font-size: 12px;
       font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
     }}
     h1 {{
-      margin: 0 0 6px 0;
-      font-size: 26px;
-      color: #0f172a;
+      margin: 0 0 10px 0;
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+      color: var(--g-text);
     }}
     .subtitle {{
-      color: #64748b;
-      font-size: 14px;
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid #e2e8f0;
+      color: var(--g-muted);
+      font-size: 15px;
+      margin: 0;
+    }}
+    main {{
+      padding: 28px 24px 56px;
+    }}
+    .policy-section {{
+      padding: 20px 0;
+      border-bottom: 1px solid #f1f3f4;
+    }}
+    .policy-section:last-of-type {{
+      border-bottom: none;
     }}
     h2 {{
-      font-size: 17px;
-      color: #0c4a6e;
-      margin: 20px 0 8px 0;
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--g-text);
+      margin: 0 0 10px 0;
+      letter-spacing: -0.2px;
     }}
     p {{
       margin: 0 0 12px 0;
       font-size: 15px;
-      color: #334155;
+      color: #3c4043;
+    }}
+    ul {{
+      margin: 6px 0 12px 20px;
+      padding: 0;
+      color: #3c4043;
+      font-size: 15px;
+    }}
+    li {{
+      margin-bottom: 6px;
     }}
     .footer {{
-      margin-top: 28px;
-      padding-top: 16px;
-      border-top: 1px solid #e2e8f0;
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid var(--g-border);
       font-size: 14px;
-      color: #64748b;
+      color: var(--g-muted);
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 12px;
     }}
     a {{
-      color: #0284c7;
+      color: var(--g-blue);
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 500;
     }}
     a:hover {{
       text-decoration: underline;
@@ -243,15 +361,28 @@ def render_legal_html(title: str, company_name: str, body_text: str, other_link_
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="badge">{safe_company}</div>
-    <h1>{safe_title}</h1>
-    <div class="subtitle">Official Legal &amp; Data Protection Document</div>
-    {content_html}
-    <div class="footer">
-      <span>&copy; {safe_company}</span>
-      <a href="{escape(other_link_href)}">View {escape(other_link_label)} &rarr;</a>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>{safe_company}</span>
     </div>
-  </div>
+    {user_pill}
+  </header>
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow">{safe_company} &bull; Legal &amp; Privacy</div>
+      <h1>{safe_title}</h1>
+      <p class="subtitle">When you use our matchmaking services, you&rsquo;re trusting us with your information. We understand this is a big responsibility and work hard to protect your data.</p>
+    </div>
+  </section>
+  <main>
+    <div class="container">
+      {content_html}
+      <div class="footer">
+        <span>&copy; {safe_company}</span>
+        <a href="{escape(other_link_href)}">View {escape(other_link_label)} &rarr;</a>
+      </div>
+    </div>
+  </main>
 </body>
 </html>"""

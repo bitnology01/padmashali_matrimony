@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
+import '../services/app_language.dart';
 
 class ProfileGridCard extends StatelessWidget {
   const ProfileGridCard({
     super.key,
     required this.profile,
     required this.onReviewTap,
+    this.statusBadge,
   });
 
   final ProfileModel profile;
   final VoidCallback onReviewTap;
+  final RequestStatus? statusBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +86,48 @@ class ProfileGridCard extends StatelessWidget {
                     ),
                   ),
                 ),
+
+                // Optional status badge (e.g., Waiting for admin approval)
+                if (statusBadge != null)
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    right: 10,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusBadge == RequestStatus.adminPending
+                              ? const Color(0xFF1D4ED8).withValues(alpha: 0.92)
+                              : statusBadge!.color.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.14),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          statusBadge == RequestStatus.adminPending
+                              ? tr('Waiting for admin approval')
+                              : tr(statusBadge!.label),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
 
                 // Bottom-aligned details
                 Positioned(

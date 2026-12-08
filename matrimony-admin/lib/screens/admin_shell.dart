@@ -19,9 +19,30 @@ class AdminShell extends StatefulWidget {
   State<AdminShell> createState() => _AdminShellState();
 }
 
-class _AdminShellState extends State<AdminShell> {
+class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   int _selectedIndex = 1;
-  DateTime _lastAutoRefresh = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final store = DemoStore.instance;
+      if (!store.isLoading) {
+        store.loadAllFromBackend();
+      }
+    }
+  }
 
   static const List<({String label, IconData icon})> _navItems = [
     (label: 'Dashboard', icon: Icons.dashboard_outlined),
@@ -36,9 +57,7 @@ class _AdminShellState extends State<AdminShell> {
   void _selectIndex(int index) {
     setState(() => _selectedIndex = index);
     final store = DemoStore.instance;
-    if (!store.isLoading &&
-        DateTime.now().difference(_lastAutoRefresh).inSeconds >= 20) {
-      _lastAutoRefresh = DateTime.now();
+    if (!store.isLoading) {
       store.loadAllFromBackend();
     }
   }
@@ -79,6 +98,24 @@ class _AdminShellState extends State<AdminShell> {
       appBar: AppBar(
         title: Text(tr(_navItems[_selectedIndex].label)),
         actions: [
+          AnimatedBuilder(
+            animation: store,
+            builder: (context, _) {
+              return IconButton(
+                tooltip: tr('Refresh'),
+                onPressed: store.isLoading
+                    ? null
+                    : () => store.loadAllFromBackend(),
+                icon: store.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded),
+              );
+            },
+          ),
           AnimatedBuilder(
             animation: store,
             builder: (context, _) {
@@ -352,6 +389,24 @@ class NotificationsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(tr('Notifications')),
         actions: [
+          AnimatedBuilder(
+            animation: store,
+            builder: (context, _) {
+              return IconButton(
+                tooltip: tr('Refresh'),
+                onPressed: store.isLoading
+                    ? null
+                    : () => store.loadAllFromBackend(),
+                icon: store.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded),
+              );
+            },
+          ),
           AnimatedBuilder(
             animation: store,
             builder: (context, _) {

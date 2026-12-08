@@ -42,7 +42,7 @@ class ClientApiClient {
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _productionBaseUrl =
-      'https://padmashali-matrimony-hs74.onrender.com';
+      'https://padmashali-matrimony-z85v.onrender.com';
 
   static String _defaultBaseUrl() {
     if (_envBaseUrl.trim().isNotEmpty) {
@@ -53,6 +53,9 @@ class ClientApiClient {
 
   String get baseUrl => _baseUrl;
   String? get username => _username;
+  UserRole? get savedRole => _role;
+  bool get hasSavedSession =>
+      _refreshToken != null && _refreshToken!.isNotEmpty && _role != null;
   UserRole? get role => _role;
   int? get userId => _userId;
   bool get requiresConsent => _requiresConsent;
@@ -215,10 +218,15 @@ class ClientApiClient {
         );
         return role;
       }
-      await clearSession();
-      return null;
+      if (resp.statusCode == 401 || resp.statusCode == 403) {
+        await clearSession();
+        return null;
+      }
+      // Server 5xx / cold-start: keep saved session instead of forcing login
+      return _role;
     } catch (_) {
-      return null;
+      // Transient network error / timeout: keep saved session
+      return _role;
     }
   }
 

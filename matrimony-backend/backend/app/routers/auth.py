@@ -194,7 +194,10 @@ def get_public_legal(db: Session = Depends(get_db)):
 
 
 @router.get("/privacy-policy", response_class=HTMLResponse)
-def public_privacy_policy_page(db: Session = Depends(get_db)):
+def public_privacy_policy_page(
+    user: str | None = None,
+    db: Session = Depends(get_db),
+):
     """Public HTML Privacy Policy page for Indus Appstore and web viewing."""
     details = db.query(CompanyDetail).first()
     legal = resolve_legal_texts(details)
@@ -204,12 +207,16 @@ def public_privacy_policy_page(db: Session = Depends(get_db)):
         body_text=legal["privacy_policy"],
         other_link_label="Terms & Conditions",
         other_link_href="/terms",
+        user_name=user,
     )
     return HTMLResponse(content=html)
 
 
 @router.get("/terms", response_class=HTMLResponse)
-def public_terms_page(db: Session = Depends(get_db)):
+def public_terms_page(
+    user: str | None = None,
+    db: Session = Depends(get_db),
+):
     """Public HTML Terms & Conditions page for Indus Appstore and web viewing."""
     details = db.query(CompanyDetail).first()
     legal = resolve_legal_texts(details)
@@ -219,5 +226,6 @@ def public_terms_page(db: Session = Depends(get_db)):
         body_text=legal["terms_and_conditions"],
         other_link_label="Privacy Policy",
         other_link_href="/privacy-policy",
+        user_name=user,
     )
     return HTMLResponse(content=html)

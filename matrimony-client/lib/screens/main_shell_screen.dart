@@ -68,6 +68,9 @@ class _MainShellScreenState extends State<MainShellScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ClientApiClient.instance.verifySession();
+      if (!_store.isLoading) {
+        _store.loadAll(widget.role);
+      }
     }
   }
 
@@ -266,6 +269,9 @@ class _MainShellScreenState extends State<MainShellScreen>
     setState(() => _selectedIndex = index);
     Navigator.of(context).pop();
     ClientApiClient.instance.verifySession();
+    if (!_store.isLoading) {
+      _store.loadAll(widget.role);
+    }
   }
 
   @override
@@ -342,6 +348,19 @@ class _MainShellScreenState extends State<MainShellScreen>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          IconButton(
+            tooltip: tr('Refresh'),
+            onPressed: _store.isLoading
+                ? null
+                : () => _store.loadAll(widget.role),
+            icon: _store.isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded),
+          ),
           IconButton(
             tooltip: 'Notifications',
             onPressed: () {

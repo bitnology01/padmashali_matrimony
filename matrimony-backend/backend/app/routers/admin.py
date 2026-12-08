@@ -44,7 +44,12 @@ from app.schemas.schemas import (
     SubscriptionOut,
 )
 from app.services.audit_service import log_admin_action
-from app.services.cloudinary_service import delete_profile_image, get_signed_image_url, upload_profile_image
+from app.services.cloudinary_service import (
+    attach_signed_urls_to_profile,
+    delete_profile_image,
+    get_signed_image_url,
+    upload_profile_image,
+)
 from app.services.notification_service import create_notification
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
@@ -56,8 +61,7 @@ def _generate_temp_password(length: int = 10) -> str:
 
 
 def _attach_admin_fields(profile: Profile) -> Profile:
-    for img in profile.images:
-        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    attach_signed_urls_to_profile(profile)
     if profile.user:
         profile.username = profile.user.username
         profile.current_password = decrypt_admin_password(
