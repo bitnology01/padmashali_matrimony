@@ -239,7 +239,6 @@ class BackendMapper {
       fullName: (json['full_name'] ?? '').toString(),
       dateOfBirth: parseDate(json['date_of_birth'], fallback: DateTime(1998, 1, 1)),
       height: formatHeightFromCm((json['height_cm'] as num?)?.toInt()),
-      weight: json['weight_kg'] != null ? '${json['weight_kg']} kg' : '',
       maritalStatus: (json['marital_status'] ?? 'Never Married').toString(),
       religion: (json['religion'] ?? 'Hindu').toString(),
       caste: (json['caste'] ?? 'Padmashali').toString(),
@@ -256,13 +255,9 @@ class BackendMapper {
           ),
       placeOfBirth: (horoscope['place_of_birth'] ?? '').toString(),
       rashi: (horoscope['rashi'] ?? '').toString(),
-      manglik: (horoscope['manglik'] ?? '').toString(),
-      grahaDetails: (horoscope['graha_details'] ?? '').toString(),
       nativePlace: (json['native_place'] ?? '').toString(),
-      currentLocation: (json['current_location'] ?? address['city'] ?? '').toString(),
       contactNumber: (json['contact_number'] ?? '').toString(),
       whatsappNumber: (json['whatsapp_number'] ?? '').toString(),
-      email: (json['email'] ?? '').toString(),
       addressLine: (address['full_address'] ?? '').toString(),
       qualification: (json['education'] ?? '').toString(),
       institution: (json['institution'] ?? '').toString(),
@@ -272,21 +267,16 @@ class BackendMapper {
       workLocation: (json['work_location'] ?? '').toString(),
       annualIncome: formatIncome(json['income']),
       fatherNameAndOccupation: (family['father'] ?? '').toString(),
-      fatherAge: (family['father_age'] ?? '').toString(),
       motherNameAndOccupation: (family['mother'] ?? '').toString(),
-      motherAge: (family['mother_age'] ?? '').toString(),
       brothers: (family['brothers'] ?? '').toString(),
       brotherDetails: (family['brother_details'] ?? '').toString(),
       sisters: (family['sisters'] ?? '').toString(),
       sisterDetails: (family['sister_details'] ?? '').toString(),
       familyTypeAndLocation: (family['family_type_and_location'] ?? '').toString(),
       familyNotes: (family['family_notes'] ?? '').toString(),
-      diet: (lifestyle['diet'] ?? '').toString(),
-      smoking: (lifestyle['smoking'] ?? '').toString(),
-      drinking: (lifestyle['drinking'] ?? '').toString(),
-      city: (lifestyle['city'] ?? address['city'] ?? '').toString(),
-      state: (lifestyle['state'] ?? address['state'] ?? '').toString(),
-      country: (lifestyle['country'] ?? address['country'] ?? 'India').toString(),
+      city: (address['city'] ?? lifestyle['city'] ?? '').toString(),
+      state: (address['state'] ?? lifestyle['state'] ?? '').toString(),
+      country: (address['country'] ?? lifestyle['country'] ?? 'India').toString(),
       preferredAgeRange: (prefs['age_range'] ?? '').toString(),
       preferredHeightRange: (prefs['height_range'] ?? '').toString(),
       preferredEducation: (prefs['education'] ?? '').toString(),
@@ -294,19 +284,10 @@ class BackendMapper {
       preferredLocation: (prefs['location'] ?? '').toString(),
       preferredOther: (prefs['other'] ?? '').toString(),
       aboutMe: (json['about_me'] ?? '').toString(),
-      hobbies: (json['hobbies'] ?? '').toString(),
       otherDetails: (json['other_details'] ?? '').toString(),
       adminRemarks: (json['admin_remarks'] ?? '').toString(),
       photos: photos,
     );
-  }
-
-  static int? parseWeightKg(String weightStr) {
-    final match = RegExp(r'(\d+)').firstMatch(weightStr.trim());
-    if (match == null) return null;
-    final val = int.tryParse(match.group(1) ?? '');
-    if (val != null && val >= 25 && val <= 250) return val;
-    return null;
   }
 
   static Map<String, dynamic> profileToPayload(Profile p) {
@@ -315,9 +296,6 @@ class BackendMapper {
     final city = p.city.trim();
     final state = p.state.trim();
     final country = p.country.trim();
-    final locParts = [city, state, country].where((e) => e.isNotEmpty).toList();
-    final computedLocation =
-        locParts.isNotEmpty ? locParts.join(', ') : p.currentLocation.trim();
 
     final communitySummary = [p.religion, p.caste, p.gotra]
         .map((e) => e.trim())
@@ -328,7 +306,6 @@ class BackendMapper {
       'full_name': p.fullName.trim(),
       'date_of_birth': toIsoDate(p.dateOfBirth),
       'height_cm': parseHeightToCm(p.height),
-      'weight_kg': parseWeightKg(p.weight),
       'marital_status': nonEmpty(p.maritalStatus),
       'religion': nonEmpty(p.religion),
       'caste': nonEmpty(p.caste),
@@ -338,10 +315,8 @@ class BackendMapper {
       'mother_tongue': nonEmpty(p.motherTongue),
       'known_languages': nonEmpty(p.knownLanguages),
       'native_place': nonEmpty(p.nativePlace),
-      'current_location': nonEmpty(computedLocation),
       'contact_number': nonEmpty(p.contactNumber),
       'whatsapp_number': nonEmpty(p.whatsappNumber),
-      'email': nonEmpty(p.email),
       'education': nonEmpty(p.qualification),
       'institution': nonEmpty(p.institution),
       'education_field': nonEmpty(p.educationField),
@@ -359,28 +334,16 @@ class BackendMapper {
         'time_of_birth': p.timeOfBirth.trim(),
         'place_of_birth': p.placeOfBirth.trim(),
         'rashi': p.rashi.trim(),
-        'manglik': p.manglik.trim(),
-        'graha_details': p.grahaDetails.trim(),
       },
       'family_details': {
         'father': p.fatherNameAndOccupation.trim(),
-        'father_age': p.fatherAge.trim(),
         'mother': p.motherNameAndOccupation.trim(),
-        'mother_age': p.motherAge.trim(),
         'brothers': p.brothers.trim(),
         'brother_details': p.brotherDetails.trim(),
         'sisters': p.sisters.trim(),
         'sister_details': p.sisterDetails.trim(),
         'family_type_and_location': p.familyTypeAndLocation.trim(),
         'family_notes': p.familyNotes.trim(),
-      },
-      'lifestyle_details': {
-        'diet': p.diet.trim(),
-        'smoking': p.smoking.trim(),
-        'drinking': p.drinking.trim(),
-        'city': city,
-        'state': state,
-        'country': country,
       },
       'partner_preferences': {
         'age_range': p.preferredAgeRange.trim(),
@@ -391,7 +354,6 @@ class BackendMapper {
         'other': p.preferredOther.trim(),
       },
       'about_me': nonEmpty(p.aboutMe),
-      'hobbies': nonEmpty(p.hobbies),
       'other_details': nonEmpty(p.otherDetails),
     };
   }

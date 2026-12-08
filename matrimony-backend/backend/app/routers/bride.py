@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
@@ -61,7 +62,12 @@ def browse_grooms(
     if max_height_cm is not None:
         query = query.filter(Profile.height_cm <= max_height_cm)
 
-    grooms = query.order_by(Profile.created_at.desc()).offset(skip).limit(limit).all()
+    grooms = (
+        query.order_by(func.lower(Profile.full_name).asc(), Profile.id.asc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     return [_sign_images(g) for g in grooms]
 
 

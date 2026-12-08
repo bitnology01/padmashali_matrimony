@@ -55,7 +55,6 @@ class ProfileBase(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
     date_of_birth: date | None = None
     height_cm: int | None = Field(default=None, ge=100, le=250)
-    weight_kg: int | None = Field(default=None, ge=25, le=250)
     marital_status: str | None = None
     religion: str | None = None
     caste: str | None = None
@@ -64,10 +63,8 @@ class ProfileBase(BaseModel):
     mother_tongue: str | None = None
     known_languages: str | None = None
     native_place: str | None = None
-    current_location: str | None = None
     contact_number: str | None = None
     whatsapp_number: str | None = None
-    email: str | None = None
     education: str | None = None
     institution: str | None = None
     education_field: str | None = None
@@ -81,7 +78,6 @@ class ProfileBase(BaseModel):
     lifestyle_details: dict[str, Any] | None = None
     partner_preferences: dict[str, Any] | None = None
     about_me: str | None = None
-    hobbies: str | None = None
     other_details: str | None = None
 
 
@@ -89,7 +85,6 @@ class UserProfileUpdate(BaseModel):
     """Fields that Bride/Groom can edit themselves (excludes full_name, contact_number, whatsapp_number)."""
     date_of_birth: date | None = None
     height_cm: int | None = Field(default=None, ge=100, le=250)
-    weight_kg: int | None = Field(default=None, ge=25, le=250)
     marital_status: str | None = None
     religion: str | None = None
     caste: str | None = None
@@ -98,8 +93,6 @@ class UserProfileUpdate(BaseModel):
     mother_tongue: str | None = None
     known_languages: str | None = None
     native_place: str | None = None
-    current_location: str | None = None
-    email: str | None = None
     education: str | None = None
     institution: str | None = None
     education_field: str | None = None

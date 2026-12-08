@@ -415,7 +415,9 @@ class ProfileShowcaseCard extends StatelessWidget {
   });
 
   String get _shortCity {
-    final loc = profile.currentLocation.trim();
+    final loc = profile.city.trim().isNotEmpty
+        ? profile.city.trim()
+        : profile.nativePlace.trim();
     if (loc.isEmpty) return 'India';
     return loc.split(',').first.trim();
   }
@@ -449,10 +451,10 @@ class ProfileShowcaseCard extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(19),
-            child: Stack(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Full-bleed background portrait visual (no circle icon)
-                Positioned.fill(
+                Expanded(
                   child: profile.primaryImageUrl != null
                       ? Image.network(
                           profile.primaryImageUrl!,
@@ -462,13 +464,12 @@ class ProfileShowcaseCard extends StatelessWidget {
                             if (loadingProgress == null) return child;
                             return const SkySkeletonBox(borderRadius: 0);
                           },
-                          errorBuilder: (_, __, ___) => Align(
-                            alignment: const Alignment(0, -0.35),
+                          errorBuilder: (_, __, ___) => Center(
                             child: Icon(
                               isBride
                                   ? Icons.person_3_rounded
                                   : Icons.person_rounded,
-                              size: 165,
+                              size: 110,
                               color: (isBride
                                       ? const Color(0xFF0284C7)
                                       : const Color(0xFF0369A1))
@@ -482,13 +483,12 @@ class ProfileShowcaseCard extends StatelessWidget {
                               fit: BoxFit.cover,
                               alignment: Alignment.topCenter,
                             )
-                          : Align(
-                              alignment: const Alignment(0, -0.35),
+                          : Center(
                               child: Icon(
                                 isBride
                                     ? Icons.person_3_rounded
                                     : Icons.person_rounded,
-                                size: 165,
+                                size: 110,
                                 color: (isBride
                                         ? const Color(0xFF0284C7)
                                         : const Color(0xFF0369A1))
@@ -496,40 +496,19 @@ class ProfileShowcaseCard extends StatelessWidget {
                               ),
                             ),
                 ),
-
-                // Bottom fade so text & pills stay crisp over background
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.42, 0.72, 1.0],
-                        colors: [
-                          Colors.white.withValues(alpha: 0.0),
-                          Colors.white.withValues(alpha: 0.85),
-                          Colors.white,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Bottom info & action pills
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 12,
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         profile.fullName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
+                          height: 1.2,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF0F172A),
                         ),

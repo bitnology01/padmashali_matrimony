@@ -819,7 +819,11 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
             onPressed: () async {
               Navigator.of(dialogCtx).pop();
               try {
-                await DemoStore.instance.deletePaymentRemote(pay.id);
+                await runWithSkyBlurLoader(
+                  context: context,
+                  message: tr('Deleting payment...\nPlease wait'),
+                  task: () => DemoStore.instance.deletePaymentRemote(pay.id),
+                );
               } catch (e) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -1083,7 +1087,7 @@ class DigitalBillScreen extends StatelessWidget {
               }
               final memberProfile =
                   DemoStore.instance.getProfileById(payment.profileId);
-              final memberLocation = memberProfile?.currentLocation ?? '';
+              final memberLocation = memberProfile?.displayLocation ?? '';
               final receiptText =
                   'PAYMENT RECEIPT\n'
                   'Padmashali Matrimony\n'
@@ -1181,7 +1185,7 @@ class DigitalBillScreen extends StatelessWidget {
                                 DemoStore.instance.getProfileById(
                                     payment.profileId);
                             final memberLoc =
-                                memberProfile?.currentLocation ?? '';
+                                memberProfile?.displayLocation ?? '';
                             final memberBox = Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
@@ -1850,6 +1854,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   final _remarksCtrl = TextEditingController();
   PaymentMode _mode = PaymentMode.upi;
   PaymentStatus _status = PaymentStatus.paid;
+  bool _saving = false;
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime(
     DateTime.now().year + 1,
@@ -2050,11 +2055,11 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
           child: Text(tr('Cancel')),
         ),
         ElevatedButton(
-          onPressed: store.profiles.isEmpty
+          onPressed: (store.profiles.isEmpty || _saving)
               ? null
               : () async {
             final p = store.getProfileById(_selectedProfileId);
@@ -2114,26 +2119,32 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               ),
             );
             if (confirmed != true || !context.mounted) return;
+            setState(() => _saving = true);
             try {
-              await store.recordPaymentRemote(
-                profile: p,
-                amount: amt,
-                paymentDate: now,
-                paymentMode: _mode,
-                transactionReference: _txCtrl.text.trim(),
-                status: _status,
-                subscriptionDays: subDays,
-                adminRemarks: remarks,
+              await runWithSkyBlurLoader(
+                context: context,
+                message: tr('Saving payment...\nPlease wait'),
+                task: () => store.recordPaymentRemote(
+                  profile: p,
+                  amount: amt,
+                  paymentDate: now,
+                  paymentMode: _mode,
+                  transactionReference: _txCtrl.text.trim(),
+                  status: _status,
+                  subscriptionDays: subDays,
+                  adminRemarks: remarks,
+                ),
               );
-              if (!context.mounted) return;
-              Navigator.pop(context);
+              if (!mounted) return;
+              Navigator.of(context).pop(true);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                     content: Text(
                         tr('Payment saved and digital receipt is ready.'))),
               );
             } catch (e) {
-              if (context.mounted) {
+              if (mounted) {
+                setState(() => _saving = false);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                       content: Text('${tr('Failed to record payment')}: $e')),

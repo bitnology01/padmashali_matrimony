@@ -200,7 +200,9 @@ class ClientStore extends ChangeNotifier {
         hasMoreGrooms = groomsRaw.length >= 50;
         grooms = groomsRaw
             .map((e) => profileFromJson((e as Map).cast<String, dynamic>()))
-            .toList();
+            .toList()
+          ..sort((a, b) =>
+              a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
 
         final groomById = <int, ProfileModel>{};
         for (final g in grooms) {
@@ -238,7 +240,10 @@ class ClientStore extends ChangeNotifier {
             builtReqs.add(_requestFromJson(m, target));
           }
         }
-        requests = builtReqs;
+        requests = builtReqs
+          ..sort((a, b) => a.profile.fullName
+              .toLowerCase()
+              .compareTo(b.profile.fullName.toLowerCase()));
       } else {
         final reqsRaw = (results[5] as List?) ?? const [];
         final reqMaps = reqsRaw
@@ -259,7 +264,10 @@ class ClientStore extends ChangeNotifier {
             }
           }),
         );
-        requests = fetched.whereType<MatchRequestModel>().toList();
+        requests = fetched.whereType<MatchRequestModel>().toList()
+          ..sort((a, b) => a.profile.fullName
+              .toLowerCase()
+              .compareTo(b.profile.fullName.toLowerCase()));
       }
     } catch (e) {
       lastError = e.toString();
@@ -289,9 +297,6 @@ class ClientStore extends ChangeNotifier {
 
   Future<void> updateMyProfile(ProfileModel updated) async {
     final body = <String, dynamic>{
-      'current_location': updated.currentLocation.trim().isEmpty
-          ? null
-          : updated.currentLocation.trim(),
       'education':
           updated.education.trim().isEmpty ? null : updated.education.trim(),
       'occupation':
@@ -304,8 +309,6 @@ class ClientStore extends ChangeNotifier {
       'income': _parseIncome(updated.annualIncome),
       'about_me':
           updated.aboutMe.trim().isEmpty ? null : updated.aboutMe.trim(),
-      'hobbies':
-          updated.hobbies.trim().isEmpty ? null : updated.hobbies.trim(),
       'partner_preferences': {
         'age_range': updated.partnerAgeRange.trim(),
         'height_range': updated.partnerHeightRange.trim(),
@@ -552,7 +555,6 @@ class ClientStore extends ChangeNotifier {
       age: age,
       dob: dobDt != null ? _formatDate(dobDt) : '',
       height: heightStr,
-      weight: json['weight_kg'] != null ? '${json['weight_kg']} kg' : '',
       maritalStatus: (json['marital_status'] ?? '').toString(),
       religion: (json['religion'] ?? '').toString(),
       caste: (json['caste'] ?? '').toString(),
@@ -569,14 +571,9 @@ class ClientStore extends ChangeNotifier {
           ),
       placeOfBirth: (horoscope['place_of_birth'] ?? '').toString(),
       rashi: (horoscope['rashi'] ?? '').toString(),
-      manglik: (horoscope['manglik'] ?? '').toString(),
-      grahaDetails: (horoscope['graha_details'] ?? '').toString(),
       nativePlace: (json['native_place'] ?? '').toString(),
-      currentLocation:
-          (json['current_location'] ?? address['city'] ?? '').toString(),
       phone: (json['contact_number'] ?? '').toString(),
       whatsappNumber: (json['whatsapp_number'] ?? '').toString(),
-      email: (json['email'] ?? '').toString(),
       addressLine: (address['full_address'] ?? '').toString(),
       city: (address['city'] ?? '').toString(),
       state: (address['state'] ?? '').toString(),
@@ -588,18 +585,13 @@ class ClientStore extends ChangeNotifier {
       workLocation: (json['work_location'] ?? '').toString(),
       annualIncome: incomeStr,
       fatherName: (family['father'] ?? '').toString(),
-      fatherAge: (family['father_age'] ?? '').toString(),
       motherName: (family['mother'] ?? '').toString(),
-      motherAge: (family['mother_age'] ?? '').toString(),
       brothers: (family['brothers'] ?? '').toString(),
       brotherDetails: (family['brother_details'] ?? '').toString(),
       sisters: (family['sisters'] ?? '').toString(),
       sisterDetails: (family['sister_details'] ?? '').toString(),
       familyType: (family['family_type_and_location'] ?? '').toString(),
       familyLocation: (family['family_notes'] ?? '').toString(),
-      diet: (lifestyle['diet'] ?? '').toString(),
-      smoking: (lifestyle['smoking'] ?? '').toString(),
-      drinking: (lifestyle['drinking'] ?? '').toString(),
       instagramUrl: (lifestyle['instagram_url'] ?? '').toString(),
       facebookUrl: (lifestyle['facebook_url'] ?? '').toString(),
       partnerAgeRange: (prefs['age_range'] ?? '').toString(),
@@ -607,7 +599,6 @@ class ClientStore extends ChangeNotifier {
       partnerEducation: (prefs['education'] ?? '').toString(),
       partnerLocation: (prefs['location'] ?? '').toString(),
       aboutMe: (json['about_me'] ?? '').toString(),
-      hobbies: (json['hobbies'] ?? '').toString(),
       avatarColor: role == UserRole.bride
           ? const Color(0xFF0EA5E9)
           : const Color(0xFF0284C7),

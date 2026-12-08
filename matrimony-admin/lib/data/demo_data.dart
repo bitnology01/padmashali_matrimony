@@ -167,7 +167,9 @@ class DemoStore extends ChangeNotifier {
             m,
             subscriptionJson: userId != null ? latestSubByUser[userId] : null,
           );
-        }));
+        }))
+        ..sort((a, b) =>
+            a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
 
       // 4. Payments
       final paymentsRaw = (results[3] as List?) ?? const [];

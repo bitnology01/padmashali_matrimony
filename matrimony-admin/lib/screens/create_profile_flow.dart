@@ -48,7 +48,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   int _heightFeet = 5;
   int _heightInches = 5;
   final _height = TextEditingController(text: '5 ft 5 in');
-  final _weight = TextEditingController();
   String _maritalStatus = 'Never Married';
   final _motherTongue = TextEditingController(text: 'Telugu');
   final _customMotherTongue = TextEditingController();
@@ -153,8 +152,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   String _birthAmPm = 'AM';
   final _placeOfBirth = TextEditingController();
   final _rashi = TextEditingController();
-  String _manglik = 'No';
-  final _grahaDetails = TextEditingController();
 
   // 4. EDUCATION & CAREER
   final _qualification = TextEditingController();
@@ -169,11 +166,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _fatherName = TextEditingController();
   final _fatherOccupation = TextEditingController();
   final _father = TextEditingController();
-  final _fatherAge = TextEditingController();
   final _motherName = TextEditingController();
   final _motherOccupation = TextEditingController();
   final _mother = TextEditingController();
-  final _motherAge = TextEditingController();
   final _brothers = TextEditingController(text: '0');
   final _brotherDetails = TextEditingController();
   final _sisters = TextEditingController(text: '0');
@@ -181,20 +176,12 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _familyTypeLocation = TextEditingController();
   final _familyNotes = TextEditingController();
 
-  // 6. LIFESTYLE & LOCATION
-  String _diet = 'Vegetarian';
-  String _smoking = 'No';
-  String _drinking = 'No';
-  final _hobbies = TextEditingController();
+  // 6. CONTACT & ADDRESS
   final _city = TextEditingController();
   final _state = TextEditingController();
   final _country = TextEditingController(text: 'India');
-  final _currentLocation = TextEditingController();
-
-  // 7. CONTACT & ADDRESS
   final _contactNumber = TextEditingController();
   final _whatsappNumber = TextEditingController();
-  final _email = TextEditingController();
   final _addressLine = TextEditingController();
 
   final _prefAge = TextEditingController();
@@ -261,13 +248,30 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     }
   }
 
+  String _matchRashiOption(String raw) {
+    final cleaned = raw.trim().toLowerCase();
+    if (cleaned.isEmpty) return 'Unknown';
+    for (final opt in kRashiOptions) {
+      if (opt.toLowerCase() == cleaned) return opt;
+      final parts = opt
+          .toLowerCase()
+          .replaceAll('(', ' ')
+          .replaceAll(')', ' ')
+          .split(RegExp(r'\s+'))
+          .where((p) => p.isNotEmpty);
+      if (parts.any((p) => cleaned.contains(p))) {
+        return opt;
+      }
+    }
+    return 'Unknown';
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
     for (final c in [
       _fullName,
       _height,
-      _weight,
       _religion,
       _caste,
       _gotra,
@@ -279,11 +283,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _birthTimeOnly,
       _placeOfBirth,
       _rashi,
-      _grahaDetails,
-      _currentLocation,
       _contactNumber,
       _whatsappNumber,
-      _email,
       _addressLine,
       _qualification,
       _institution,
@@ -295,11 +296,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _fatherName,
       _fatherOccupation,
       _father,
-      _fatherAge,
       _motherName,
       _motherOccupation,
       _mother,
-      _motherAge,
       _brothers,
       _brotherDetails,
       _sisters,
@@ -316,7 +315,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _prefLoc,
       _prefOther,
       _aboutMe,
-      _hobbies,
       _otherDetails,
       _adminRemarks,
       _amount,
@@ -431,7 +429,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (s('religion').isNotEmpty) _religion.text = s('religion');
       if (s('caste').isNotEmpty) _caste.text = s('caste');
       if (s('gotra').isNotEmpty) _gotra.text = s('gotra');
-      if (s('rashi').isNotEmpty) _rashi.text = s('rashi');
+      _rashi.text = _matchRashiOption(s('rashi'));
       if (s('education').isNotEmpty) _qualification.text = s('education');
       if (s('occupation').isNotEmpty) _occupation.text = s('occupation');
       if (s('annual_income').isNotEmpty) _annualIncome.text = s('annual_income');
@@ -447,7 +445,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       } else if (s('father_occupation').isNotEmpty) {
         _fatherOccupation.text = s('father_occupation');
       }
-      if (s('father_age').isNotEmpty) _fatherAge.text = s('father_age');
       if (s('mother_name').isNotEmpty) {
         _motherName.text = s('mother_name');
         final mOcc = s('mother_occupation');
@@ -457,7 +454,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       } else if (s('mother_occupation').isNotEmpty) {
         _motherOccupation.text = s('mother_occupation');
       }
-      if (s('mother_age').isNotEmpty) _motherAge.text = s('mother_age');
       if (s('brothers').isNotEmpty) _brothers.text = s('brothers');
       if (s('brother_details').isNotEmpty) {
         _brotherDetails.text = s('brother_details');
@@ -483,10 +479,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       }
       if (s('address_line').isNotEmpty) {
         _addressLine.text = s('address_line');
-        _currentLocation.text = s('address_line');
       }
       if (s('contact_phone').isNotEmpty) {
         _contactNumber.text = s('contact_phone');
+        _whatsappNumber.text = s('contact_phone');
       }
       if (s('about_me').isNotEmpty) _aboutMe.text = s('about_me');
 
@@ -589,7 +585,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       fullName: name,
       dateOfBirth: _dob,
       height: _height.text.trim(),
-      weight: _weight.text.trim(),
       maritalStatus: _maritalStatus,
       religion: _religion.text.trim(),
       caste: _caste.text.trim(),
@@ -617,21 +612,11 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               ),
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
-      manglik: _manglik,
-      grahaDetails: _grahaDetails.text.trim(),
       nativePlace: '',
-      currentLocation: [_city.text.trim(), _state.text.trim(), _country.text.trim()]
-              .where((e) => e.isNotEmpty)
-              .isNotEmpty
-          ? [_city.text.trim(), _state.text.trim(), _country.text.trim()]
-              .where((e) => e.isNotEmpty)
-              .join(', ')
-          : _currentLocation.text.trim(),
       contactNumber: _contactNumber.text.trim().isEmpty
           ? '+91 98000 00000'
           : _contactNumber.text.trim(),
       whatsappNumber: _whatsappNumber.text.trim(),
-      email: _email.text.trim(),
       addressLine: _addressLine.text.trim(),
       qualification: _qualification.text.trim(),
       institution: _institution.text.trim(),
@@ -645,22 +630,17 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               ? '${_fatherName.text.trim()} (${_fatherOccupation.text.trim()})'
               : _fatherName.text.trim())
           : _father.text.trim(),
-      fatherAge: _fatherAge.text.trim(),
       motherNameAndOccupation: _motherName.text.trim().isNotEmpty
           ? (_motherOccupation.text.trim().isNotEmpty
               ? '${_motherName.text.trim()} (${_motherOccupation.text.trim()})'
               : _motherName.text.trim())
           : _mother.text.trim(),
-      motherAge: _motherAge.text.trim(),
       brothers: _brothers.text.trim(),
       brotherDetails: _brotherDetails.text.trim(),
       sisters: _sisters.text.trim(),
       sisterDetails: _sisterDetails.text.trim(),
       familyTypeAndLocation: _familyTypeLocation.text.trim(),
       familyNotes: _familyNotes.text.trim(),
-      diet: _diet,
-      smoking: _smoking,
-      drinking: _drinking,
       city: _city.text.trim(),
       state: _state.text.trim(),
       country: _country.text.trim(),
@@ -671,7 +651,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       preferredLocation: _prefLoc.text.trim(),
       preferredOther: _prefOther.text.trim(),
       aboutMe: _aboutMe.text.trim(),
-      hobbies: _hobbies.text.trim(),
       otherDetails: _otherDetails.text.trim(),
       adminRemarks: _adminRemarks.text.trim(),
       photos: List.from(_photos),
@@ -770,7 +749,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       const formLabels = [
         'Step 2 of 7 · Basic details & community',
         'Step 3 of 7 · Horoscope & career',
-        'Step 4 of 7 · Family & lifestyle',
+        'Step 4 of 7 · Family',
         'Step 5 of 7 · Contact & address',
       ];
       subtitle = formLabels[_formSubStep];
@@ -1340,19 +1319,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           _customMotherTongue.text.trim().isEmpty) {
         missing.add('Custom mother tongue');
       }
-      final wStr = _weight.text.replaceAll(RegExp(r'[^0-9.]'), '').trim();
-      if (wStr.isNotEmpty) {
-        final w = double.tryParse(wStr);
-        if (w == null || w < 25 || w > 250) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: AppColors.danger,
-              content: Text('Please enter a valid weight (25-250 kg).'),
-            ),
-          );
-          return false;
-        }
-      }
     } else if (_formSubStep == 1) {
       if (_birthTimeOnly.text.trim().isEmpty) missing.add('Time of birth');
       if (_placeOfBirth.text.trim().isEmpty) missing.add('Place of birth');
@@ -1360,21 +1326,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     } else if (_formSubStep == 2) {
       if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
       if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
-      for (final ageCtrl in [_fatherAge, _motherAge]) {
-        final aStr = ageCtrl.text.trim();
-        if (aStr.isNotEmpty) {
-          final a = int.tryParse(aStr);
-          if (a == null || a < 18 || a > 120) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                backgroundColor: AppColors.danger,
-                content: Text("Please enter valid parent ages (18-120)."),
-              ),
-            );
-            return false;
-          }
-        }
-      }
     } else if (_formSubStep == 3) {
       final contactDigits = _contactNumber.text.replaceAll(RegExp(r'\D'), '');
       if (contactDigits.length < 10) {
@@ -1398,17 +1349,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       final waDigits = _whatsappNumber.text.replaceAll(RegExp(r'\D'), '');
       if (waDigits.length < 10) {
         missing.add('WhatsApp number (10+ digits)');
-      }
-      final emailText = _email.text.trim();
-      if (emailText.isNotEmpty &&
-          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailText)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: AppColors.danger,
-            content: Text('Please enter a valid email address.'),
-          ),
-        );
-        return false;
       }
       if (_addressLine.text.trim().isEmpty) missing.add('Address');
     }
@@ -1588,15 +1528,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              LabeledField(
-                label: 'Weight (kg)',
-                child: TextField(
-                  controller: _weight,
-                  keyboardType: TextInputType.number,
-                  decoration: skyInputDecoration('e.g. 68'),
-                ),
               ),
               const SizedBox(height: 6),
               Align(
@@ -1893,30 +1824,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Manglik',
-                child: SkySegmentedToggle<String>(
-                  value: ['Yes', 'No', 'Not sure'].contains(_manglik)
-                      ? _manglik
-                      : 'No',
-                  options: const [
-                    (value: 'Yes', label: 'Yes'),
-                    (value: 'No', label: 'No'),
-                    (value: 'Not sure', label: 'Not sure'),
-                  ],
-                  onChanged: (v) => setState(() => _manglik = v),
-                ),
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Graha details',
-                optionalText: '(optional)',
-                child: TextField(
-                  controller: _grahaDetails,
-                  decoration: skyInputDecoration('Enter graha details'),
-                ),
-              ),
             ],
           ),
         ),
@@ -2007,17 +1914,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Age',
-                      child: TextField(
-                        controller: _fatherAge,
-                        keyboardType: TextInputType.number,
-                        decoration: skyInputDecoration('Age'),
-                      ),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -2042,17 +1938,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       child: TextField(
                         controller: _motherOccupation,
                         decoration: skyInputDecoration('e.g. Homemaker'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Age',
-                      child: TextField(
-                        controller: _motherAge,
-                        keyboardType: TextInputType.number,
-                        decoration: skyInputDecoration('Age'),
                       ),
                     ),
                   ),
@@ -2111,64 +1996,48 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        ],
+        if (_formSubStep == 3) ...[
         NumberedFormCard(
           number: 6,
-          title: 'Lifestyle & location',
+          title: 'Contact & address',
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              LabeledField(
-                label: 'Diet',
-                child: SkySegmentedToggle<String>(
-                  value: ['Vegetarian', 'Eggetarian', 'Non-veg'].contains(_diet)
-                      ? _diet
-                      : 'Vegetarian',
-                  options: const [
-                    (value: 'Vegetarian', label: 'Vegetarian'),
-                    (value: 'Eggetarian', label: 'Eggetarian'),
-                    (value: 'Non-veg', label: 'Non-veg'),
-                  ],
-                  onChanged: (v) => setState(() => _diet = v),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Mobile number',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _contactNumber,
+                        keyboardType: TextInputType.phone,
+                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'WhatsApp number',
+                      isRequired: true,
+                      child: TextField(
+                        controller: _whatsappNumber,
+                        keyboardType: TextInputType.phone,
+                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               LabeledField(
-                label: 'Smoking',
-                child: SkySegmentedToggle<String>(
-                  value: ['No', 'Sometimes', 'Yes'].contains(_smoking)
-                      ? _smoking
-                      : 'No',
-                  options: const [
-                    (value: 'No', label: 'No'),
-                    (value: 'Sometimes', label: 'Sometimes'),
-                    (value: 'Yes', label: 'Yes'),
-                  ],
-                  onChanged: (v) => setState(() => _smoking = v),
-                ),
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Drinking',
-                child: SkySegmentedToggle<String>(
-                  value: ['No', 'Sometimes', 'Yes'].contains(_drinking)
-                      ? _drinking
-                      : 'No',
-                  options: const [
-                    (value: 'No', label: 'No'),
-                    (value: 'Sometimes', label: 'Sometimes'),
-                    (value: 'Yes', label: 'Yes'),
-                  ],
-                  onChanged: (v) => setState(() => _drinking = v),
-                ),
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Hobbies',
-                optionalText: '(optional)',
+                label: 'Address',
+                isRequired: true,
                 child: TextField(
-                  controller: _hobbies,
-                  decoration: skyInputDecoration('e.g. Reading, Music, Travel'),
+                  controller: _addressLine,
+                  maxLines: 2,
+                  decoration: skyInputDecoration('House no, street, area'),
                 ),
               ),
               const SizedBox(height: 14),
@@ -2269,62 +2138,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     ],
                   );
                 },
-              ),
-            ],
-          ),
-        ),
-        ],
-        if (_formSubStep == 3) ...[
-        NumberedFormCard(
-          number: 7,
-          title: 'Contact & address',
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: LabeledField(
-                      label: 'Mobile number',
-                      isRequired: true,
-                      child: TextField(
-                        controller: _contactNumber,
-                        keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'WhatsApp number',
-                      isRequired: true,
-                      child: TextField(
-                        controller: _whatsappNumber,
-                        keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Email',
-                child: TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: skyInputDecoration('name@example.com'),
-                ),
-              ),
-              const SizedBox(height: 14),
-              LabeledField(
-                label: 'Address',
-                isRequired: true,
-                child: TextField(
-                  controller: _addressLine,
-                  maxLines: 2,
-                  decoration: skyInputDecoration('House no, street, area'),
-                ),
               ),
               const SizedBox(height: 14),
               LabeledField(

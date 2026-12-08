@@ -23,6 +23,7 @@ const List<String> kRashiOptions = [
   'Makara (Capricorn)',
   'Kumbha (Aquarius)',
   'Meena (Pisces)',
+  'Unknown',
 ];
 
 class ProfilePhoto {
@@ -79,7 +80,6 @@ class Profile {
   final String fullName;
   final DateTime dateOfBirth;
   final String height;
-  final String weight;
   final String maritalStatus;
   final String motherTongue;
   final String knownLanguages;
@@ -94,8 +94,6 @@ class Profile {
   final String timeOfBirth;
   final String placeOfBirth;
   final String rashi;
-  final String manglik;
-  final String grahaDetails;
 
   // 4. Education & Career
   final String qualification;
@@ -108,9 +106,7 @@ class Profile {
 
   // 5. Family
   final String fatherNameAndOccupation;
-  final String fatherAge;
   final String motherNameAndOccupation;
-  final String motherAge;
   final String brothers;
   final String brotherDetails;
   final String sisters;
@@ -119,21 +115,13 @@ class Profile {
   final String familyTypeAndLocation;
   final String familyNotes;
 
-  // 6. Lifestyle & Location
-  final String diet;
-  final String smoking;
-  final String drinking;
-  final String hobbies;
+  // 6. Contact & Address
+  final String contactNumber; // Mobile number
+  final String whatsappNumber;
+  final String addressLine;
   final String city;
   final String state;
   final String country;
-  final String currentLocation;
-
-  // 7. Contact & Address
-  final String contactNumber; // Mobile number
-  final String whatsappNumber;
-  final String email;
-  final String addressLine;
 
   // Optional / Legacy
   final String preferredAgeRange;
@@ -166,7 +154,6 @@ class Profile {
     required this.fullName,
     required this.dateOfBirth,
     required this.height,
-    this.weight = '',
     required this.maritalStatus,
     this.religion = 'Hindu',
     this.caste = 'Padmashali',
@@ -177,13 +164,9 @@ class Profile {
     this.timeOfBirth = '',
     this.placeOfBirth = '',
     this.rashi = '',
-    this.manglik = '',
-    this.grahaDetails = '',
     required this.nativePlace,
-    this.currentLocation = '',
     required this.contactNumber,
     this.whatsappNumber = '',
-    this.email = '',
     this.addressLine = '',
     required this.qualification,
     required this.institution,
@@ -193,18 +176,13 @@ class Profile {
     this.workLocation = '',
     required this.annualIncome,
     required this.fatherNameAndOccupation,
-    this.fatherAge = '',
     required this.motherNameAndOccupation,
-    this.motherAge = '',
     required this.brothers,
     this.brotherDetails = '',
     required this.sisters,
     this.sisterDetails = '',
     this.familyTypeAndLocation = '',
     this.familyNotes = '',
-    this.diet = '',
-    this.smoking = '',
-    this.drinking = '',
     this.city = '',
     this.state = '',
     this.country = 'India',
@@ -215,12 +193,14 @@ class Profile {
     this.preferredLocation = '',
     this.preferredOther = '',
     this.aboutMe = '',
-    this.hobbies = '',
     this.otherDetails = '',
     this.adminRemarks = '',
     this.avatarAsset,
     this.photos = const [],
   });
+
+  String get displayLocation =>
+      [city, state, country].where((e) => e.trim().isNotEmpty).join(', ');
 
   int get age {
     final now = DateTime.now();
@@ -273,7 +253,6 @@ class Profile {
     String? fullName,
     DateTime? dateOfBirth,
     String? height,
-    String? weight,
     String? maritalStatus,
     String? religion,
     String? caste,
@@ -284,13 +263,9 @@ class Profile {
     String? timeOfBirth,
     String? placeOfBirth,
     String? rashi,
-    String? manglik,
-    String? grahaDetails,
     String? nativePlace,
-    String? currentLocation,
     String? contactNumber,
     String? whatsappNumber,
-    String? email,
     String? addressLine,
     String? qualification,
     String? institution,
@@ -300,18 +275,13 @@ class Profile {
     String? workLocation,
     String? annualIncome,
     String? fatherNameAndOccupation,
-    String? fatherAge,
     String? motherNameAndOccupation,
-    String? motherAge,
     String? brothers,
     String? brotherDetails,
     String? sisters,
     String? sisterDetails,
     String? familyTypeAndLocation,
     String? familyNotes,
-    String? diet,
-    String? smoking,
-    String? drinking,
     String? city,
     String? state,
     String? country,
@@ -322,7 +292,6 @@ class Profile {
     String? preferredLocation,
     String? preferredOther,
     String? aboutMe,
-    String? hobbies,
     String? otherDetails,
     String? adminRemarks,
     String? avatarAsset,
@@ -344,7 +313,6 @@ class Profile {
       fullName: fullName ?? this.fullName,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       height: height ?? this.height,
-      weight: weight ?? this.weight,
       maritalStatus: maritalStatus ?? this.maritalStatus,
       religion: religion ?? this.religion,
       caste: caste ?? this.caste,
@@ -355,13 +323,9 @@ class Profile {
       timeOfBirth: timeOfBirth ?? this.timeOfBirth,
       placeOfBirth: placeOfBirth ?? this.placeOfBirth,
       rashi: rashi ?? this.rashi,
-      manglik: manglik ?? this.manglik,
-      grahaDetails: grahaDetails ?? this.grahaDetails,
       nativePlace: nativePlace ?? this.nativePlace,
-      currentLocation: currentLocation ?? this.currentLocation,
       contactNumber: contactNumber ?? this.contactNumber,
       whatsappNumber: whatsappNumber ?? this.whatsappNumber,
-      email: email ?? this.email,
       addressLine: addressLine ?? this.addressLine,
       qualification: qualification ?? this.qualification,
       institution: institution ?? this.institution,
@@ -372,10 +336,8 @@ class Profile {
       annualIncome: annualIncome ?? this.annualIncome,
       fatherNameAndOccupation:
           fatherNameAndOccupation ?? this.fatherNameAndOccupation,
-      fatherAge: fatherAge ?? this.fatherAge,
       motherNameAndOccupation:
           motherNameAndOccupation ?? this.motherNameAndOccupation,
-      motherAge: motherAge ?? this.motherAge,
       brothers: brothers ?? this.brothers,
       brotherDetails: brotherDetails ?? this.brotherDetails,
       sisters: sisters ?? this.sisters,
@@ -383,9 +345,6 @@ class Profile {
       familyTypeAndLocation:
           familyTypeAndLocation ?? this.familyTypeAndLocation,
       familyNotes: familyNotes ?? this.familyNotes,
-      diet: diet ?? this.diet,
-      smoking: smoking ?? this.smoking,
-      drinking: drinking ?? this.drinking,
       city: city ?? this.city,
       state: state ?? this.state,
       country: country ?? this.country,
@@ -396,7 +355,6 @@ class Profile {
       preferredLocation: preferredLocation ?? this.preferredLocation,
       preferredOther: preferredOther ?? this.preferredOther,
       aboutMe: aboutMe ?? this.aboutMe,
-      hobbies: hobbies ?? this.hobbies,
       otherDetails: otherDetails ?? this.otherDetails,
       adminRemarks: adminRemarks ?? this.adminRemarks,
       avatarAsset: avatarAsset ?? this.avatarAsset,

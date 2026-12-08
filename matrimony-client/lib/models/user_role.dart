@@ -40,7 +40,6 @@ class ProfileModel {
     required this.age,
     required this.dob,
     required this.height,
-    this.weight = '',
     required this.maritalStatus,
     this.religion = '',
     this.caste = '',
@@ -51,13 +50,9 @@ class ProfileModel {
     this.timeOfBirth = '',
     this.placeOfBirth = '',
     this.rashi = '',
-    this.manglik = '',
-    this.grahaDetails = '',
     required this.nativePlace,
-    required this.currentLocation,
     required this.phone,
     this.whatsappNumber = '',
-    this.email = '',
     this.addressLine = '',
     this.city = '',
     this.state = '',
@@ -69,18 +64,13 @@ class ProfileModel {
     required this.workLocation,
     required this.annualIncome,
     required this.fatherName,
-    required this.fatherAge,
     required this.motherName,
-    required this.motherAge,
     required this.brothers,
     this.brotherDetails = '',
     required this.sisters,
     this.sisterDetails = '',
     required this.familyType,
     required this.familyLocation,
-    this.diet = '',
-    this.smoking = '',
-    this.drinking = '',
     this.instagramUrl = '',
     this.facebookUrl = '',
     required this.partnerAgeRange,
@@ -88,7 +78,6 @@ class ProfileModel {
     required this.partnerEducation,
     required this.partnerLocation,
     required this.aboutMe,
-    required this.hobbies,
     required this.avatarColor,
     this.photos = const ['Photo 1', 'Photo 2'],
     this.photoIds = const [],
@@ -112,21 +101,13 @@ class ProfileModel {
   final String timeOfBirth;
   final String placeOfBirth;
   final String rashi;
-  final String manglik;
-  final String grahaDetails;
-  final String weight;
   final String nativePlace;
-  final String currentLocation;
   final String phone;
   final String whatsappNumber;
-  final String email;
   final String addressLine;
   final String city;
   final String state;
   final String country;
-  final String diet;
-  final String smoking;
-  final String drinking;
 
   final String education;
   final String institution;
@@ -136,9 +117,7 @@ class ProfileModel {
   final String annualIncome;
 
   final String fatherName;
-  final String fatherAge;
   final String motherName;
-  final String motherAge;
   final String brothers;
   final String brotherDetails;
   final String sisters;
@@ -152,13 +131,15 @@ class ProfileModel {
   final String partnerLocation;
 
   final String aboutMe;
-  final String hobbies;
   final String instagramUrl;
   final String facebookUrl;
   final Color avatarColor;
   final List<String> photos;
   final List<int?> photoIds;
   final int primaryPhotoIndex;
+
+  String get displayLocation =>
+      [city, state, country].where((e) => e.trim().isNotEmpty).join(', ');
 
   String? get primaryPhoto {
     if (photos.isEmpty) return null;
@@ -175,14 +156,12 @@ class ProfileModel {
   }
 
   ProfileModel copyWith({
-    String? currentLocation,
     String? education,
     String? occupation,
     String? employer,
     String? workLocation,
     String? annualIncome,
     String? aboutMe,
-    String? hobbies,
     List<String>? photos,
     List<int?>? photoIds,
     int? primaryPhotoIndex,
@@ -195,7 +174,6 @@ class ProfileModel {
       age: age,
       dob: dob,
       height: height,
-      weight: weight,
       maritalStatus: maritalStatus,
       religion: religion,
       caste: caste,
@@ -206,13 +184,9 @@ class ProfileModel {
       timeOfBirth: timeOfBirth,
       placeOfBirth: placeOfBirth,
       rashi: rashi,
-      manglik: manglik,
-      grahaDetails: grahaDetails,
       nativePlace: nativePlace,
-      currentLocation: currentLocation ?? this.currentLocation,
       phone: phone,
       whatsappNumber: whatsappNumber,
-      email: email,
       addressLine: addressLine,
       city: city,
       state: state,
@@ -224,24 +198,20 @@ class ProfileModel {
       workLocation: workLocation ?? this.workLocation,
       annualIncome: annualIncome ?? this.annualIncome,
       fatherName: fatherName,
-      fatherAge: fatherAge,
       motherName: motherName,
-      motherAge: motherAge,
       brothers: brothers,
       brotherDetails: brotherDetails,
       sisters: sisters,
       sisterDetails: sisterDetails,
       familyType: familyType,
       familyLocation: familyLocation,
-      diet: diet,
-      smoking: smoking,
-      drinking: drinking,
+      instagramUrl: instagramUrl,
+      facebookUrl: facebookUrl,
       partnerAgeRange: partnerAgeRange,
       partnerHeightRange: partnerHeightRange,
       partnerEducation: partnerEducation,
       partnerLocation: partnerLocation,
       aboutMe: aboutMe ?? this.aboutMe,
-      hobbies: hobbies ?? this.hobbies,
       avatarColor: avatarColor,
       photos: photos ?? this.photos,
       photoIds: photoIds ?? this.photoIds,

@@ -277,7 +277,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
 }
 
 class _PaginatedProfileGridState extends State<_PaginatedProfileGrid> {
-  static const int _pageSize = 4;
+  static const int _pageSize = 6;
   int _currentPage = 0;
 
   @override

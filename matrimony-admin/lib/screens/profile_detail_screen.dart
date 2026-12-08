@@ -290,9 +290,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                           if (profile.occupation.isNotEmpty)
                                             _heroTableRow(
                                                 'Work', profile.occupation),
-                                          if (profile.currentLocation.isNotEmpty)
+                                          if (profile.displayLocation.isNotEmpty)
                                             _heroTableRow('Location',
-                                                profile.currentLocation),
+                                                profile.displayLocation),
                                         ],
                                       ),
                                     ),
@@ -790,7 +790,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // 7 Profile Categories
+                  // 6 Profile Categories
                   _DetailCategoryCard(
                     title: '1. BASIC',
                     child: _buildKvRows([
@@ -806,7 +806,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         '${formatDate(profile.dateOfBirth)} (${profile.age} yrs)',
                       ),
                       ('Height', profile.height),
-                      ('Weight', profile.weight),
                       ('Marital Status', profile.maritalStatus),
                       ('Mother Tongue', profile.motherTongue),
                       ('Known Languages', profile.knownLanguages),
@@ -828,8 +827,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       ('Time of Birth', profile.timeOfBirth),
                       ('Place of Birth', profile.placeOfBirth),
                       ('Rashi', profile.rashi),
-                      ('Manglik', profile.manglik),
-                      ('Graha Details', profile.grahaDetails),
                     ]),
                   ),
                   const SizedBox(height: 12),
@@ -847,9 +844,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     title: '5. FAMILY',
                     child: _buildKvRows([
                       ('Father', profile.fatherNameAndOccupation),
-                      ("Father's Age", profile.fatherAge),
                       ('Mother', profile.motherNameAndOccupation),
-                      ("Mother's Age", profile.motherAge),
                       ('Brothers', profile.brothers),
                       ('Brother Details', profile.brotherDetails),
                       ('Sisters', profile.sisters),
@@ -858,25 +853,14 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   _DetailCategoryCard(
-                    title: '6. LIFESTYLE & LOCATION',
-                    child: _buildKvRows([
-                      ('Diet', profile.diet),
-                      ('Smoking', profile.smoking),
-                      ('Drinking', profile.drinking),
-                      ('Hobbies', profile.hobbies),
-                      ('City', profile.city),
-                      ('State', profile.state),
-                      ('Country', profile.country),
-                    ]),
-                  ),
-                  const SizedBox(height: 12),
-                  _DetailCategoryCard(
-                    title: '7. CONTACT & ADDRESS',
+                    title: '6. CONTACT & ADDRESS',
                     child: _buildKvRows([
                       ('Mobile Number', profile.contactNumber),
                       ('WhatsApp Number', profile.whatsappNumber),
-                      ('Email', profile.email),
                       ('Address', profile.addressLine),
+                      ('City', profile.city),
+                      ('State', profile.state),
+                      ('Country', profile.country),
                       ('Private Admin Remarks', profile.adminRemarks),
                     ]),
                   ),
@@ -1858,8 +1842,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     return 5;
   }
-  late final TextEditingController _weight =
-      TextEditingController(text: widget.profile.weight);
   late final TextEditingController _maritalStatus =
       TextEditingController(text: widget.profile.maritalStatus);
   late final TextEditingController _motherTongue =
@@ -1882,10 +1864,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.placeOfBirth);
   late final TextEditingController _rashi =
       TextEditingController(text: widget.profile.rashi);
-  late final TextEditingController _manglik =
-      TextEditingController(text: widget.profile.manglik);
-  late final TextEditingController _grahaDetails =
-      TextEditingController(text: widget.profile.grahaDetails);
 
   // Education & Career
   late final TextEditingController _qualification =
@@ -1904,12 +1882,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // Family
   late final TextEditingController _father =
       TextEditingController(text: widget.profile.fatherNameAndOccupation);
-  late final TextEditingController _fatherAge =
-      TextEditingController(text: widget.profile.fatherAge);
   late final TextEditingController _mother =
       TextEditingController(text: widget.profile.motherNameAndOccupation);
-  late final TextEditingController _motherAge =
-      TextEditingController(text: widget.profile.motherAge);
   late final TextEditingController _brothers =
       TextEditingController(text: widget.profile.brothers);
   late final TextEditingController _brotherDetails =
@@ -1919,29 +1893,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _sisterDetails =
       TextEditingController(text: widget.profile.sisterDetails);
 
-  // Lifestyle & Location
-  late final TextEditingController _diet =
-      TextEditingController(text: widget.profile.diet);
-  late final TextEditingController _smoking =
-      TextEditingController(text: widget.profile.smoking);
-  late final TextEditingController _drinking =
-      TextEditingController(text: widget.profile.drinking);
-  late final TextEditingController _hobbies =
-      TextEditingController(text: widget.profile.hobbies);
+  // Contact & Address
   late final TextEditingController _city =
       TextEditingController(text: widget.profile.city);
   late final TextEditingController _state =
       TextEditingController(text: widget.profile.state);
   late final TextEditingController _country =
       TextEditingController(text: widget.profile.country);
-
-  // Contact & Address
   late final TextEditingController _contact =
       TextEditingController(text: widget.profile.contactNumber);
   late final TextEditingController _whatsapp =
       TextEditingController(text: widget.profile.whatsappNumber);
-  late final TextEditingController _email =
-      TextEditingController(text: widget.profile.email);
   late final TextEditingController _addressLine =
       TextEditingController(text: widget.profile.addressLine);
   late final TextEditingController _adminRemarks =
@@ -1952,7 +1914,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     for (final c in [
       _name,
       _height,
-      _weight,
       _maritalStatus,
       _motherTongue,
       _knownLanguages,
@@ -1962,8 +1923,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _timeOfBirth,
       _placeOfBirth,
       _rashi,
-      _manglik,
-      _grahaDetails,
       _qualification,
       _college,
       _field,
@@ -1971,23 +1930,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _company,
       _income,
       _father,
-      _fatherAge,
       _mother,
-      _motherAge,
       _brothers,
       _brotherDetails,
       _sisters,
       _sisterDetails,
-      _diet,
-      _smoking,
-      _drinking,
-      _hobbies,
       _city,
       _state,
       _country,
       _contact,
       _whatsapp,
-      _email,
       _addressLine,
       _adminRemarks,
     ]) {
@@ -2012,25 +1964,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       return;
     }
-    final emailText = _email.text.trim();
-    if (emailText.isNotEmpty &&
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailText)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Enter a valid email address.'))),
-      );
-      return;
-    }
-    final weightText =
-        _weight.text.replaceAll(RegExp(r'[^0-9.]'), '').trim();
-    if (weightText.isNotEmpty) {
-      final w = double.tryParse(weightText);
-      if (w == null || w < 25 || w > 250) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Enter a valid weight (25-250 kg).'))),
-        );
-        return;
-      }
-    }
     final incomeText = _income.text.trim();
     if (incomeText.isNotEmpty) {
       final parsedIncome = BackendMapper.parseIncome(incomeText);
@@ -2053,7 +1986,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final updated = widget.profile.copyWith(
       fullName: _name.text.trim(),
       height: _height.text.trim(),
-      weight: _weight.text.trim(),
       maritalStatus: _maritalStatus.text.trim(),
       motherTongue: _motherTongue.text.trim(),
       knownLanguages: _knownLanguages.text.trim(),
@@ -2063,8 +1995,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       timeOfBirth: _timeOfBirth.text.trim(),
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
-      manglik: _manglik.text.trim(),
-      grahaDetails: _grahaDetails.text.trim(),
       qualification: _qualification.text.trim(),
       institution: _college.text.trim(),
       educationField: _field.text.trim(),
@@ -2072,23 +2002,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       employerOrBusiness: _company.text.trim(),
       annualIncome: _income.text.trim(),
       fatherNameAndOccupation: _father.text.trim(),
-      fatherAge: _fatherAge.text.trim(),
       motherNameAndOccupation: _mother.text.trim(),
-      motherAge: _motherAge.text.trim(),
       brothers: _brothers.text.trim(),
       brotherDetails: _brotherDetails.text.trim(),
       sisters: _sisters.text.trim(),
       sisterDetails: _sisterDetails.text.trim(),
-      diet: _diet.text.trim(),
-      smoking: _smoking.text.trim(),
-      drinking: _drinking.text.trim(),
-      hobbies: _hobbies.text.trim(),
       city: _city.text.trim(),
       state: _state.text.trim(),
       country: _country.text.trim(),
       contactNumber: _contact.text.trim(),
       whatsappNumber: _whatsapp.text.trim(),
-      email: _email.text.trim(),
       addressLine: _addressLine.text.trim(),
       adminRemarks: _adminRemarks.text.trim(),
     );
@@ -2199,8 +2122,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(child: _editField(_weight, 'Weight')),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -2273,16 +2194,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(child: _editField(_manglik, 'Manglik')),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            flex: 2,
-                            child: _editField(_grahaDetails, 'Graha details')),
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -2317,23 +2228,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 title: 'Family',
                 child: Column(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(flex: 2, child: _editField(_father, 'Father')),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: _editField(_fatherAge, "Father's age")),
-                      ],
-                    ),
+                    _editField(_father, 'Father'),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(flex: 2, child: _editField(_mother, 'Mother')),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: _editField(_motherAge, "Mother's age")),
-                      ],
-                    ),
+                    _editField(_mother, 'Mother'),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -2362,36 +2259,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 14),
               NumberedFormCard(
                 number: 6,
-                title: 'Lifestyle & location',
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: _editField(_diet, 'Diet')),
-                        const SizedBox(width: 10),
-                        Expanded(child: _editField(_smoking, 'Smoking')),
-                        const SizedBox(width: 10),
-                        Expanded(child: _editField(_drinking, 'Drinking')),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _editField(_hobbies, 'Hobbies'),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(child: _editField(_city, 'City')),
-                        const SizedBox(width: 10),
-                        Expanded(child: _editField(_state, 'State')),
-                        const SizedBox(width: 10),
-                        Expanded(child: _editField(_country, 'Country')),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              NumberedFormCard(
-                number: 7,
                 title: 'Contact & address',
                 child: Column(
                   children: [
@@ -2404,9 +2271,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _editField(_email, 'Email'),
-                    const SizedBox(height: 12),
                     _editField(_addressLine, 'Full address', maxLines: 2),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _editField(_city, 'City')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_state, 'State')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_country, 'Country')),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     _editField(_adminRemarks, 'Private admin remarks',
                         maxLines: 2),

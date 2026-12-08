@@ -376,14 +376,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                       p.country.toLowerCase()) {
                                 return p.city;
                               }
-                              final firstPart =
-                                  p.currentLocation.split(',').first.trim();
-                              if (firstPart.isNotEmpty &&
-                                  firstPart.toLowerCase() !=
-                                      p.country.toLowerCase() &&
-                                  firstPart.toLowerCase() != 'india') {
-                                return firstPart;
-                              }
                               return '';
                             }()),
                             maxLines: 1,
@@ -789,7 +781,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Gender', p.role == UserRole.bride ? 'Bride' : 'Groom'),
             ('Date of Birth', p.dob.isNotEmpty ? '${p.dob} (${p.age} yrs)' : '${p.age} yrs'),
             ('Height', _val(p.height)),
-            ('Weight', _val(p.weight)),
             ('Marital Status', _val(p.maritalStatus)),
             ('Mother Tongue', _val(p.motherTongue)),
             ('Known Languages', _val(p.knownLanguages)),
@@ -809,8 +800,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ('Time of Birth', _val(p.timeOfBirth)),
             ('Place of Birth', _val(p.placeOfBirth)),
             ('Rashi', _val(p.rashi)),
-            ('Manglik', _val(p.manglik)),
-            ('Graha Details', _val(p.grahaDetails)),
           ],
         ),
         _ProfileInfoBlock(
@@ -826,9 +815,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           title: '5. Family',
           items: [
             ('Father', _val(p.fatherName)),
-            ("Father's Age", _val(p.fatherAge)),
             ('Mother', _val(p.motherName)),
-            ("Mother's Age", _val(p.motherAge)),
             ('Brothers', _val(p.brothers)),
             ('Brother Details', _val(p.brotherDetails)),
             ('Sisters', _val(p.sisters)),
@@ -836,23 +823,14 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           ],
         ),
         _ProfileInfoBlock(
-          title: '6. Lifestyle & Location',
-          items: [
-            ('Diet', _val(p.diet)),
-            ('Smoking', _val(p.smoking)),
-            ('Drinking', _val(p.drinking)),
-            ('City', _val(p.city.isNotEmpty ? p.city : p.currentLocation)),
-            ('State', _val(p.state)),
-            ('Country', _val(p.country)),
-          ],
-        ),
-        _ProfileInfoBlock(
-          title: '7. Contact & Address',
+          title: '6. Contact & Address',
           items: [
             ('Mobile Number', _val(p.phone)),
             ('WhatsApp Number', _val(p.whatsappNumber)),
-            ('Email', _val(p.email)),
             ('Address', _val(p.addressLine)),
+            ('City', _val(p.city)),
+            ('State', _val(p.state)),
+            ('Country', _val(p.country)),
           ],
         ),
         _SocialLinksCard(
@@ -995,7 +973,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
 
   int _heightFeet = 5;
   int _heightInches = 5;
-  late final TextEditingController _weightKgCtrl;
   late final TextEditingController _maritalStatusCtrl;
   late final TextEditingController _motherTongueCtrl;
   late final TextEditingController _customMotherTongueCtrl;
@@ -1006,8 +983,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _timeOfBirthCtrl;
   late final TextEditingController _placeOfBirthCtrl;
   late final TextEditingController _rashiCtrl;
-  late final TextEditingController _manglikCtrl;
-  late final TextEditingController _grahaDetailsCtrl;
   late final TextEditingController _educationCtrl;
   late final TextEditingController _institutionCtrl;
   late final TextEditingController _occupationCtrl;
@@ -1015,20 +990,14 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   late final TextEditingController _workLocationCtrl;
   late final TextEditingController _incomeCtrl;
   late final TextEditingController _fatherCtrl;
-  late final TextEditingController _fatherAgeCtrl;
   late final TextEditingController _motherCtrl;
-  late final TextEditingController _motherAgeCtrl;
   late final TextEditingController _brothersCtrl;
   late final TextEditingController _brotherDetailsCtrl;
   late final TextEditingController _sistersCtrl;
   late final TextEditingController _sisterDetailsCtrl;
-  late final TextEditingController _dietCtrl;
-  late final TextEditingController _smokingCtrl;
-  late final TextEditingController _drinkingCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _stateCtrl;
   late final TextEditingController _countryCtrl;
-  late final TextEditingController _emailCtrl;
   late final TextEditingController _addressCtrl;
   late final TextEditingController _instagramCtrl;
   late final TextEditingController _facebookCtrl;
@@ -1038,9 +1007,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     super.initState();
     final p = widget.profile;
     _initHeightFromText(p.height);
-    _weightKgCtrl = TextEditingController(
-      text: p.weight.replaceAll(RegExp(r'[^0-9]'), ''),
-    );
     _maritalStatusCtrl = TextEditingController(text: p.maritalStatus);
     final rawMt = p.motherTongue.trim();
     final isKnownMt =
@@ -1056,8 +1022,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _timeOfBirthCtrl = TextEditingController(text: p.timeOfBirth);
     _placeOfBirthCtrl = TextEditingController(text: p.placeOfBirth);
     _rashiCtrl = TextEditingController(text: p.rashi);
-    _manglikCtrl = TextEditingController(text: p.manglik);
-    _grahaDetailsCtrl = TextEditingController(text: p.grahaDetails);
     _educationCtrl = TextEditingController(text: p.education);
     _institutionCtrl = TextEditingController(text: p.institution);
     _occupationCtrl = TextEditingController(text: p.occupation);
@@ -1065,22 +1029,14 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _workLocationCtrl = TextEditingController(text: p.workLocation);
     _incomeCtrl = TextEditingController(text: _incomeToNumericText(p.annualIncome));
     _fatherCtrl = TextEditingController(text: p.fatherName);
-    _fatherAgeCtrl = TextEditingController(text: p.fatherAge);
     _motherCtrl = TextEditingController(text: p.motherName);
-    _motherAgeCtrl = TextEditingController(text: p.motherAge);
     _brothersCtrl = TextEditingController(text: p.brothers);
     _brotherDetailsCtrl = TextEditingController(text: p.brotherDetails);
     _sistersCtrl = TextEditingController(text: p.sisters);
     _sisterDetailsCtrl = TextEditingController(text: p.sisterDetails);
-    _dietCtrl = TextEditingController(text: p.diet);
-    _smokingCtrl = TextEditingController(text: p.smoking);
-    _drinkingCtrl = TextEditingController(text: p.drinking);
-    _cityCtrl = TextEditingController(
-      text: p.city.isNotEmpty ? p.city : p.currentLocation,
-    );
+    _cityCtrl = TextEditingController(text: p.city);
     _stateCtrl = TextEditingController(text: p.state);
     _countryCtrl = TextEditingController(text: p.country);
-    _emailCtrl = TextEditingController(text: p.email);
     _addressCtrl = TextEditingController(text: p.addressLine);
     _instagramCtrl = TextEditingController(text: p.instagramUrl);
     _facebookCtrl = TextEditingController(text: p.facebookUrl);
@@ -1089,7 +1045,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
   @override
   void dispose() {
     for (final c in [
-      _weightKgCtrl,
       _maritalStatusCtrl,
       _motherTongueCtrl,
       _customMotherTongueCtrl,
@@ -1100,8 +1055,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _timeOfBirthCtrl,
       _placeOfBirthCtrl,
       _rashiCtrl,
-      _manglikCtrl,
-      _grahaDetailsCtrl,
       _educationCtrl,
       _institutionCtrl,
       _occupationCtrl,
@@ -1109,20 +1062,14 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
       _workLocationCtrl,
       _incomeCtrl,
       _fatherCtrl,
-      _fatherAgeCtrl,
       _motherCtrl,
-      _motherAgeCtrl,
       _brothersCtrl,
       _brotherDetailsCtrl,
       _sistersCtrl,
       _sisterDetailsCtrl,
-      _dietCtrl,
-      _smokingCtrl,
-      _drinkingCtrl,
       _cityCtrl,
       _stateCtrl,
       _countryCtrl,
-      _emailCtrl,
       _addressCtrl,
       _instagramCtrl,
       _facebookCtrl,
@@ -1183,12 +1130,10 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
 
     try {
       final heightCm = ((_heightFeet * 12 + _heightInches) * 2.54).round();
-      final weightKg = int.tryParse(_weightKgCtrl.text.trim());
       final income = double.tryParse(_incomeCtrl.text.trim());
 
       final payload = <String, dynamic>{
         'height_cm': heightCm,
-        if (weightKg != null) 'weight_kg': weightKg,
         'marital_status': _nonEmpty(_maritalStatusCtrl),
         'mother_tongue': _motherTongueCtrl.text.trim() == 'Other'
             ? _nonEmpty(_customMotherTongueCtrl)
@@ -1197,8 +1142,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
         'religion': _nonEmpty(_religionCtrl),
         'caste': _nonEmpty(_casteCtrl),
         'gotra': _nonEmpty(_gotraCtrl),
-        'current_location': _nonEmpty(_cityCtrl),
-        'email': _nonEmpty(_emailCtrl),
         'education': _nonEmpty(_educationCtrl),
         'institution': _nonEmpty(_institutionCtrl),
         'occupation': _nonEmpty(_occupationCtrl),
@@ -1209,14 +1152,10 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
           'time_of_birth': _timeOfBirthCtrl.text.trim(),
           'place_of_birth': _placeOfBirthCtrl.text.trim(),
           'rashi': _rashiCtrl.text.trim(),
-          'manglik': _manglikCtrl.text.trim(),
-          'graha_details': _grahaDetailsCtrl.text.trim(),
         },
         'family_details': {
           'father': _fatherCtrl.text.trim(),
-          'father_age': _fatherAgeCtrl.text.trim(),
           'mother': _motherCtrl.text.trim(),
-          'mother_age': _motherAgeCtrl.text.trim(),
           'brothers': _brothersCtrl.text.trim(),
           'brother_details': _brotherDetailsCtrl.text.trim(),
           'sisters': _sistersCtrl.text.trim(),
@@ -1227,9 +1166,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
             'family_notes': widget.profile.familyLocation,
         },
         'lifestyle_details': {
-          'diet': _dietCtrl.text.trim(),
-          'smoking': _smokingCtrl.text.trim(),
-          'drinking': _drinkingCtrl.text.trim(),
           'instagram_url': _instagramCtrl.text.trim(),
           'facebook_url': _facebookCtrl.text.trim(),
         },
@@ -1280,6 +1216,7 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     'Makara (Capricorn)',
     'Kumbha (Aquarius)',
     'Meena (Pisces)',
+    'Unknown',
   ];
 
   Widget _field(
@@ -1406,73 +1343,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
                 onSelected: (_) => setState(() => controller.text = opt),
               );
             }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _segmentedField(
-    String label,
-    TextEditingController controller,
-    List<String> options,
-  ) {
-    final current = controller.text.trim();
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr(label),
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colorScheme.outlineVariant),
-            ),
-            child: Row(
-              children: options.map((opt) {
-                final selected = current == opt;
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => controller.text = opt),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      decoration: BoxDecoration(
-                        color:
-                            selected ? colorScheme.primary : Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Text(
-                        tr(opt),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? Colors.white
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
           ),
         ],
       ),
@@ -1609,19 +1479,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
                   ),
                 ],
               ),
-              _field(
-                'Weight (kg)',
-                _weightKgCtrl,
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return null;
-                  final n = int.tryParse(v.trim());
-                  if (n == null || n < 25 || n > 250) {
-                    return 'Enter weight between 25 and 250 kg';
-                  }
-                  return null;
-                },
-              ),
               _choiceChipsField('Marital Status', _maritalStatusCtrl, const [
                 'Never Married',
                 'Divorced',
@@ -1653,9 +1510,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _timePickerField('Time of Birth', _timeOfBirthCtrl),
               _field('Place of Birth', _placeOfBirthCtrl),
               _dropdownField('Rashi', _rashiCtrl, _rashiOptions),
-              _segmentedField(
-                  'Manglik', _manglikCtrl, const ['Yes', 'No', 'Not sure']),
-              _field('Graha Details', _grahaDetailsCtrl, maxLines: 2),
             ]),
             _section('4. Education & Career', [
               _field('Qualification', _educationCtrl),
@@ -1680,35 +1534,7 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
             ]),
             _section('5. Family', [
               _field('Father', _fatherCtrl),
-              _field(
-                "Father's Age",
-                _fatherAgeCtrl,
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  final t = (v ?? '').trim();
-                  if (t.isEmpty) return null;
-                  final n = int.tryParse(t);
-                  if (n == null || n < 18 || n > 120) {
-                    return 'Enter a valid age (18-120)';
-                  }
-                  return null;
-                },
-              ),
               _field('Mother', _motherCtrl),
-              _field(
-                "Mother's Age",
-                _motherAgeCtrl,
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  final t = (v ?? '').trim();
-                  if (t.isEmpty) return null;
-                  final n = int.tryParse(t);
-                  if (n == null || n < 18 || n > 120) {
-                    return 'Enter a valid age (18-120)';
-                  }
-                  return null;
-                },
-              ),
               _field(
                 'Brothers',
                 _brothersCtrl,
@@ -1740,34 +1566,13 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               ),
               _field('Sister Details', _sisterDetailsCtrl, maxLines: 2),
             ]),
-            _section('6. Lifestyle & Location', [
-              _segmentedField('Diet', _dietCtrl,
-                  const ['Vegetarian', 'Eggetarian', 'Non-veg']),
-              _segmentedField(
-                  'Smoking', _smokingCtrl, const ['No', 'Sometimes', 'Yes']),
-              _segmentedField(
-                  'Drinking', _drinkingCtrl, const ['No', 'Sometimes', 'Yes']),
+            _section('6. Contact & Address', [
+              _field('Address', _addressCtrl, maxLines: 2),
               _field('City', _cityCtrl),
               _field('State', _stateCtrl),
               _field('Country', _countryCtrl),
             ]),
-            _section('7. Contact & Address', [
-              _field(
-                'Email',
-                _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                validator: (v) {
-                  final t = (v ?? '').trim();
-                  if (t.isEmpty) return null;
-                  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
-                    return 'Enter a valid email address';
-                  }
-                  return null;
-                },
-              ),
-              _field('Address', _addressCtrl, maxLines: 2),
-            ]),
-            _section('8. Social Profiles', [
+            _section('7. Social Profiles', [
               _field(
                 'Instagram Profile Link',
                 _instagramCtrl,

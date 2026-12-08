@@ -268,7 +268,12 @@ def list_profiles(
             | (Profile.profile_code.ilike(like))
             | (Profile.contact_number.ilike(like))
         )
-    profiles = query.order_by(Profile.created_at.desc()).offset(skip).limit(limit).all()
+    profiles = (
+        query.order_by(func.lower(Profile.full_name).asc(), Profile.id.asc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     for p in profiles:
         _attach_admin_fields(p)
     return profiles
@@ -994,17 +999,15 @@ async def ocr_biodata(
         '  "religion": "",\n'
         '  "caste": "",\n'
         '  "gotra": "",\n'
-        '  "rashi": "",\n'
+        '  "rashi": "One of: Mesha (Aries), Vrishabha (Taurus), Mithuna (Gemini), Karka (Cancer), Simha (Leo), Kanya (Virgo), Tula (Libra), Vrishchika (Scorpio), Dhanu (Sagittarius), Makara (Capricorn), Kumbha (Aquarius), Meena (Pisces), or Unknown if not mentioned",\n'
         '  "education": "",\n'
         '  "occupation": "",\n'
         '  "annual_income": "",\n'
         '  "marital_status": "",\n'
         '  "father_name": "",\n'
         '  "father_occupation": "",\n'
-        '  "father_age": "",\n'
         '  "mother_name": "",\n'
         '  "mother_occupation": "",\n'
-        '  "mother_age": "",\n'
         '  "brothers": "number of brothers as digits if mentioned, else empty string",\n'
         '  "brother_details": "names/marital/occupation details of brothers if mentioned",\n'
         '  "sisters": "number of sisters as digits if mentioned, else empty string",\n'
@@ -1050,6 +1053,9 @@ async def ocr_biodata(
         parsed = json.loads(text)
         if not isinstance(parsed, dict):
             raise ValueError("Invalid JSON structure")
+        raw_rashi = str(parsed.get("rashi") or "").strip()
+        if not raw_rashi:
+            parsed["rashi"] = "Unknown"
         return parsed
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="ignore")

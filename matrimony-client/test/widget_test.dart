@@ -21,9 +21,8 @@ ProfileModel _sampleProfile({required String fullName}) {
     motherTongue: 'Telugu',
     knownLanguages: 'Marathi, Hindi, English',
     nativePlace: 'Solapur',
-    currentLocation: 'Pune',
+    city: 'Pune',
     phone: '9876543210',
-    email: 'test@example.com',
     education: 'B.Tech',
     institution: 'COEP',
     occupation: 'Software Engineer',
@@ -31,9 +30,7 @@ ProfileModel _sampleProfile({required String fullName}) {
     workLocation: 'Pune',
     annualIncome: '1200000',
     fatherName: 'Father Name',
-    fatherAge: '55',
     motherName: 'Mother Name',
-    motherAge: '50',
     brothers: '1',
     sisters: '0',
     familyType: 'Nuclear',
@@ -43,7 +40,6 @@ ProfileModel _sampleProfile({required String fullName}) {
     partnerEducation: 'Graduate',
     partnerLocation: 'Pune',
     aboutMe: 'About me',
-    hobbies: 'Reading',
     avatarColor: Colors.blue,
   );
 }

@@ -373,13 +373,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ],
                 ),
                 if (p.occupation.isNotEmpty ||
-                    p.city.isNotEmpty ||
-                    p.currentLocation.isNotEmpty) ...[
+                    p.city.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
                     [
                       p.occupation,
-                      p.city.isNotEmpty ? p.city : p.currentLocation,
+                      p.city,
                     ].where((e) => e.trim().isNotEmpty).join(' • '),
                     style: const TextStyle(
                       fontSize: 13,
@@ -547,7 +546,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('Gender', p.role == UserRole.bride ? 'Bride' : 'Groom'),
               ('Date of Birth', p.dob.isNotEmpty ? '${p.dob} (${p.age} yrs)' : '${p.age} yrs'),
               ('Height', _displayVal(p.height)),
-              ('Weight', _displayVal(p.weight)),
               ('Marital Status', _displayVal(p.maritalStatus)),
               ('Mother Tongue', _displayVal(p.motherTongue)),
               ('Known Languages', _displayVal(p.knownLanguages)),
@@ -569,8 +567,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               ('Time of Birth', _displayVal(p.timeOfBirth)),
               ('Place of Birth', _displayVal(p.placeOfBirth)),
               ('Rashi', _displayVal(p.rashi)),
-              ('Manglik', _displayVal(p.manglik)),
-              ('Graha Details', _displayVal(p.grahaDetails)),
             ],
           ),
           _SectionCard(
@@ -588,9 +584,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
             icon: Icons.family_restroom_outlined,
             rows: [
               ('Father', _displayVal(p.fatherName)),
-              ("Father's Age", _displayVal(p.fatherAge)),
               ('Mother', _displayVal(p.motherName)),
-              ("Mother's Age", _displayVal(p.motherAge)),
               ('Brothers', _displayVal(p.brothers)),
               ('Brother Details', _displayVal(p.brotherDetails)),
               ('Sisters', _displayVal(p.sisters)),
@@ -598,26 +592,15 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
             ],
           ),
           _SectionCard(
-            title: '6. Lifestyle & Location',
-            icon: Icons.location_on_outlined,
-            rows: [
-              ('Diet', _displayVal(p.diet)),
-              ('Smoking', _displayVal(p.smoking)),
-              ('Drinking', _displayVal(p.drinking)),
-              ('Hobbies', _displayVal(p.hobbies)),
-              ('City', _displayVal(p.city.isNotEmpty ? p.city : p.currentLocation)),
-              ('State', _displayVal(p.state)),
-              ('Country', _displayVal(p.country)),
-            ],
-          ),
-          _SectionCard(
-            title: '7. Contact & Address',
+            title: '6. Contact & Address',
             icon: Icons.contact_phone_outlined,
             rows: [
               ('Mobile Number', _displayVal(p.phone)),
               ('WhatsApp Number', _displayVal(p.whatsappNumber)),
-              ('Email', _displayVal(p.email)),
               ('Address', _displayVal(p.addressLine)),
+              ('City', _displayVal(p.city)),
+              ('State', _displayVal(p.state)),
+              ('Country', _displayVal(p.country)),
             ],
           ),
           _SocialLinksDetailCard(
