@@ -14,8 +14,6 @@ class DashboardScreen extends StatelessWidget {
     required this.currentUser,
     required this.grooms,
     required this.requests,
-    required this.onNavigateToBrowseOrAssigned,
-    required this.onNavigateToRequests,
     required this.onSendRequest,
     required this.onRespondRequest,
   });
@@ -24,10 +22,9 @@ class DashboardScreen extends StatelessWidget {
   final ProfileModel currentUser;
   final List<ProfileModel> grooms;
   final List<MatchRequestModel> requests;
-  final VoidCallback onNavigateToBrowseOrAssigned;
-  final VoidCallback onNavigateToRequests;
-  final void Function(ProfileModel groom) onSendRequest;
-  final void Function(String requestId, RequestStatus status) onRespondRequest;
+  final Future<void> Function(ProfileModel groom) onSendRequest;
+  final Future<void> Function(String requestId, RequestStatus status)
+      onRespondRequest;
 
   RequestStatus? _requestStatusForProfile(String profileCode) {
     for (final req in requests) {
@@ -142,7 +139,7 @@ class _BrideDashboardTabs extends StatelessWidget {
   final List<ProfileModel> grooms;
   final List<MatchRequestModel> requests;
   final RequestStatus? Function(String profileCode) statusLookup;
-  final void Function(ProfileModel groom) onSendRequest;
+  final Future<void> Function(ProfileModel groom) onSendRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +226,7 @@ class _BrideDashboardTabs extends StatelessWidget {
                   heading: tr('Available Grooms'),
                   emptyMessage: tr('No groom profiles added yet.'),
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+                  showLoadMoreFromServer: true,
                   onReviewTap: openGroomDetail,
                 ),
                 _PaginatedProfileGrid(
@@ -260,6 +258,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
     required this.onReviewTap,
     this.heading,
     this.statusLookup,
+    this.showLoadMoreFromServer = false,
     this.shrinkWrap = false,
     this.padding = EdgeInsets.zero,
   });
@@ -269,6 +268,7 @@ class _PaginatedProfileGrid extends StatefulWidget {
   final void Function(ProfileModel profile) onReviewTap;
   final String? heading;
   final RequestStatus? Function(String profileCode)? statusLookup;
+  final bool showLoadMoreFromServer;
   final bool shrinkWrap;
   final EdgeInsetsGeometry padding;
 
@@ -279,6 +279,14 @@ class _PaginatedProfileGrid extends StatefulWidget {
 class _PaginatedProfileGridState extends State<_PaginatedProfileGrid> {
   static const int _pageSize = 4;
   int _currentPage = 0;
+
+  @override
+  void didUpdateWidget(covariant _PaginatedProfileGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profiles.length != widget.profiles.length) {
+      _currentPage = 0;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -389,6 +397,29 @@ class _PaginatedProfileGridState extends State<_PaginatedProfileGrid> {
                   const SizedBox(height: 12),
                 ],
                 grid,
+                if (widget.showLoadMoreFromServer &&
+                    ClientStore.instance.hasMoreGrooms) ...[
+                  const SizedBox(height: 14),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: ClientStore.instance.isLoadingMoreGrooms
+                          ? null
+                          : () => ClientStore.instance.loadMoreGrooms(),
+                      icon: ClientStore.instance.isLoadingMoreGrooms
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.expand_more_rounded, size: 18),
+                      label: Text(
+                        ClientStore.instance.isLoadingMoreGrooms
+                            ? tr('Loading...')
+                            : tr('Load More'),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

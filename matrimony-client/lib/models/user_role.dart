@@ -70,9 +70,9 @@ class ProfileModel {
     required this.workLocation,
     required this.annualIncome,
     required this.fatherName,
-    required this.fatherOccupation,
+    required this.fatherAge,
     required this.motherName,
-    required this.motherOccupation,
+    required this.motherAge,
     required this.brothers,
     this.brotherDetails = '',
     required this.sisters,
@@ -138,9 +138,9 @@ class ProfileModel {
   final String annualIncome;
 
   final String fatherName;
-  final String fatherOccupation;
+  final String fatherAge;
   final String motherName;
-  final String motherOccupation;
+  final String motherAge;
   final String brothers;
   final String brotherDetails;
   final String sisters;
@@ -168,8 +168,10 @@ class ProfileModel {
   }
 
   String get initials {
-    final parts = fullName.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '?';
+    final trimmed = fullName.trim();
+    if (trimmed.isEmpty) return '?';
+    final parts = trimmed.split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts[0].isEmpty) return '?';
     if (parts.length == 1) return parts[0][0].toUpperCase();
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
@@ -225,9 +227,9 @@ class ProfileModel {
       workLocation: workLocation ?? this.workLocation,
       annualIncome: annualIncome ?? this.annualIncome,
       fatherName: fatherName,
-      fatherOccupation: fatherOccupation,
+      fatherAge: fatherAge,
       motherName: motherName,
-      motherOccupation: motherOccupation,
+      motherAge: motherAge,
       brothers: brothers,
       brotherDetails: brotherDetails,
       sisters: sisters,

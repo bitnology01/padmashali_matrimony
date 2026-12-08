@@ -51,13 +51,29 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
   @override
   void initState() {
     super.initState();
-    ui.decodeImageFromList(widget.bytes, (img) {
+    _decodeImage();
+  }
+
+  Future<void> _decodeImage() async {
+    try {
+      final codec = await ui.instantiateImageCodec(widget.bytes);
+      final frame = await codec.getNextFrame();
+      codec.dispose();
       if (mounted) {
-        setState(() => _image = img);
+        setState(() => _image = frame.image);
       } else {
-        img.dispose();
+        frame.image.dispose();
       }
-    });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not decode selected image. Please choose another file.'),
+          ),
+        );
+        Navigator.of(context).pop(null);
+      }
+    }
   }
 
   @override

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +30,8 @@ class ClientApiClient {
   static const _keyUsername = 'client_username';
   static const _keyRole = 'client_role';
   static const _keyUserId = 'client_user_id';
+
+  static const _secureStorage = FlutterSecureStorage();
 
   String _baseUrl = _defaultBaseUrl();
   String? _accessToken;
@@ -67,8 +70,25 @@ class ClientApiClient {
     if (savedUrl != null && savedUrl.trim().isNotEmpty) {
       _baseUrl = _normalizeUrl(savedUrl);
     }
-    _accessToken = prefs.getString(_keyAccessToken);
-    _refreshToken = prefs.getString(_keyRefreshToken);
+    _accessToken = await _secureStorage.read(key: _keyAccessToken);
+    _refreshToken = await _secureStorage.read(key: _keyRefreshToken);
+    // Migrate legacy plaintext tokens from SharedPreferences if present.
+    if (_accessToken == null) {
+      final legacyAccess = prefs.getString(_keyAccessToken);
+      if (legacyAccess != null) {
+        _accessToken = legacyAccess;
+        await _secureStorage.write(key: _keyAccessToken, value: legacyAccess);
+        await prefs.remove(_keyAccessToken);
+      }
+    }
+    if (_refreshToken == null) {
+      final legacyRefresh = prefs.getString(_keyRefreshToken);
+      if (legacyRefresh != null) {
+        _refreshToken = legacyRefresh;
+        await _secureStorage.write(key: _keyRefreshToken, value: legacyRefresh);
+        await prefs.remove(_keyRefreshToken);
+      }
+    }
     _username = prefs.getString(_keyUsername);
     final roleStr = prefs.getString(_keyRole);
     if (roleStr == 'BRIDE') _role = UserRole.bride;
@@ -77,18 +97,25 @@ class ClientApiClient {
     _initialized = true;
   }
 
+  bool _isLocalHost(String host) {
+    final lower = host.toLowerCase();
+    return lower.startsWith('localhost') ||
+        lower.startsWith('127.0.0.1') ||
+        lower.startsWith('10.0.2.2');
+  }
+
   String _normalizeUrl(String url) {
     var trimmed = url.trim();
     while (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
     }
     if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-      trimmed = trimmed.contains('onrender.com')
-          ? 'https://$trimmed'
-          : 'http://$trimmed';
-    } else if (trimmed.startsWith('http://') &&
-        trimmed.contains('onrender.com')) {
-      trimmed = 'https://${trimmed.substring(7)}';
+      trimmed = _isLocalHost(trimmed) ? 'http://$trimmed' : 'https://$trimmed';
+    } else if (trimmed.startsWith('http://')) {
+      final withoutScheme = trimmed.substring(7);
+      if (!_isLocalHost(withoutScheme)) {
+        trimmed = 'https://$withoutScheme';
+      }
     }
     return trimmed;
   }
@@ -112,9 +139,11 @@ class ClientApiClient {
     _username = username;
     _role = role;
     _userId = userId;
+    await _secureStorage.write(key: _keyAccessToken, value: accessToken);
+    await _secureStorage.write(key: _keyRefreshToken, value: refreshToken);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAccessToken, accessToken);
-    await prefs.setString(_keyRefreshToken, refreshToken);
+    await prefs.remove(_keyAccessToken);
+    await prefs.remove(_keyRefreshToken);
     await prefs.setString(_keyUsername, username);
     await prefs.setString(_keyRole, role == UserRole.bride ? 'BRIDE' : 'GROOM');
     await prefs.setInt(_keyUserId, userId);
@@ -127,6 +156,8 @@ class ClientApiClient {
     _role = null;
     _userId = null;
     _requiresConsent = false;
+    await _secureStorage.delete(key: _keyAccessToken);
+    await _secureStorage.delete(key: _keyRefreshToken);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyAccessToken);
     await prefs.remove(_keyRefreshToken);

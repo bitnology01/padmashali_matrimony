@@ -103,48 +103,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _showServerSettingsDialog() async {
-    final controller =
-        TextEditingController(text: ClientApiClient.instance.baseUrl);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Server URL'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Backend Base URL',
-            hintText: 'http://127.0.0.1:8000',
-          ),
-          keyboardType: TextInputType.url,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (saved == true && controller.text.trim().isNotEmpty) {
-      await ClientApiClient.instance.setBaseUrl(controller.text.trim());
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Server URL updated to ${ClientApiClient.instance.baseUrl}',
-            ),
-          ),
-        );
-      }
-    }
-    controller.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     const navyColor = Color(0xFF1B2778);

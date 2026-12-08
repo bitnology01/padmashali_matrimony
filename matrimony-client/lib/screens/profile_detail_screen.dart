@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import '../utils/url_helper.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
   const ProfileDetailScreen({
@@ -22,8 +22,8 @@ class ProfileDetailScreen extends StatefulWidget {
   final RequestStatus? requestStatus;
   final String? requestDate;
   final String? responseDate;
-  final VoidCallback? onSendRequest;
-  final void Function(RequestStatus status)? onRespond;
+  final Future<void> Function()? onSendRequest;
+  final Future<void> Function(RequestStatus status)? onRespond;
 
   @override
   State<ProfileDetailScreen> createState() => _ProfileDetailScreenState();
@@ -34,6 +34,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   late RequestStatus? _status;
   String? _requestDate;
   String? _responseDate;
+  bool _isActionBusy = false;
 
   @override
   void initState() {
@@ -44,8 +45,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     _responseDate = widget.responseDate;
   }
 
-  void _confirmSendRequest() {
-    showDialog<void>(
+  Future<void> _confirmSendRequest() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Send Match Request')),
@@ -54,36 +55,47 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(ctx, false),
             child: Text(tr('Cancel')),
           ),
           FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                _status = RequestStatus.adminPending;
-                _requestDate = 'Just now';
-                _responseDate = null;
-              });
-              widget.onSendRequest?.call();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Request for ${widget.profile.fullName} sent to Admin for review',
-                  ),
-                ),
-              );
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             child: Text(tr('Send Request')),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isActionBusy = true);
+    try {
+      await widget.onSendRequest?.call();
+      if (!mounted) return;
+      setState(() {
+        _status = RequestStatus.adminPending;
+        _requestDate = 'Just now';
+        _responseDate = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Request for ${widget.profile.fullName} sent to Admin for review',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to send request: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isActionBusy = false);
+    }
   }
 
-  void _confirmRespond(RequestStatus decision) {
+  Future<void> _confirmRespond(RequestStatus decision) async {
     final actionLabel = decision == RequestStatus.accepted ? 'Accept' : 'Reject';
-    showDialog<void>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('$actionLabel Request'),
@@ -92,8 +104,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -101,26 +113,37 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ? Colors.green
                   : Colors.red,
             ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                _status = decision;
-                _responseDate = 'Just now';
-              });
-              widget.onRespond?.call(decision);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Request ${decision.label.toLowerCase()} for ${widget.profile.fullName}',
-                  ),
-                ),
-              );
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             child: Text(actionLabel),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isActionBusy = true);
+    try {
+      await widget.onRespond?.call(decision);
+      if (!mounted) return;
+      setState(() {
+        _status = decision;
+        _responseDate = 'Just now';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Request ${decision.label.toLowerCase()} for ${widget.profile.fullName}',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update request: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isActionBusy = false);
+    }
   }
 
   @override
@@ -171,6 +194,34 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         p.photos[_currentPhotoIndex % p.photos.length],
                         fit: BoxFit.contain,
                         alignment: Alignment.center,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return const Center(child: CircularProgressIndicator());
+                        },
+                        errorBuilder: (_, _, _) => Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              CircleAvatar(
+                                radius: 40,
+                                backgroundColor: p.avatarColor,
+                                child: Text(
+                                  p.initials,
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Image unavailable',
+                                style: TextStyle(color: Color(0xFF475569)),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
                     else if (p.photos.isNotEmpty &&
                         p.photos[_currentPhotoIndex % p.photos.length]
@@ -187,7 +238,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           children: [
                             CircleAvatar(
                               radius: 44,
-                              backgroundColor: Colors.white24,
+                              backgroundColor: p.avatarColor,
                               child: Text(
                                 p.initials,
                                 style: const TextStyle(
@@ -204,8 +255,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                       _currentPhotoIndex % p.photos.length]
                                   : 'No Photo',
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF475569),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -409,9 +460,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
             icon: Icons.family_restroom_outlined,
             rows: [
               ('Father', _displayVal(p.fatherName)),
-              ("Father's Age", _displayVal(p.fatherOccupation)),
+              ("Father's Age", _displayVal(p.fatherAge)),
               ('Mother', _displayVal(p.motherName)),
-              ("Mother's Age", _displayVal(p.motherOccupation)),
+              ("Mother's Age", _displayVal(p.motherAge)),
               ('Brothers', _displayVal(p.brothers)),
               ('Brother Details', _displayVal(p.brotherDetails)),
               ('Sisters', _displayVal(p.sisters)),
@@ -451,9 +502,20 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton.icon(
-            onPressed: _confirmSendRequest,
-            icon: const Icon(Icons.send_rounded),
-            label: const Text('Send Match Request'),
+            onPressed: _isActionBusy ? null : _confirmSendRequest,
+            icon: _isActionBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.send_rounded),
+            label: Text(
+              _isActionBusy ? tr('Sending...') : tr('Send Match Request'),
+            ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
@@ -488,7 +550,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: hasAcceptedRequest
+                      onPressed: (hasAcceptedRequest || _isActionBusy)
                           ? null
                           : () => _confirmRespond(RequestStatus.rejected),
                       icon: Icon(
@@ -512,7 +574,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: hasAcceptedRequest
+                      onPressed: (hasAcceptedRequest || _isActionBusy)
                           ? null
                           : () => _confirmRespond(RequestStatus.accepted),
                       icon: const Icon(Icons.check_rounded),
@@ -940,7 +1002,17 @@ class _ProfileFullViewPhotoPageState extends State<_ProfileFullViewPhotoPage> {
               maxScale: 4,
               child: (photos[index].startsWith('http://') ||
                       photos[index].startsWith('https://'))
-                  ? Image.network(photos[index], fit: BoxFit.contain)
+                  ? Image.network(
+                      photos[index],
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white70,
+                          size: 48,
+                        ),
+                      ),
+                    )
                   : photos[index].startsWith('assets/')
                       ? Image.asset(photos[index], fit: BoxFit.contain)
                       : Padding(
@@ -987,23 +1059,6 @@ class _ProfileFullViewPhotoPageState extends State<_ProfileFullViewPhotoPage> {
         },
       ),
     );
-  }
-}
-
-Future<void> _openSocialProfileUrl(BuildContext context, String rawUrl) async {
-  final trimmed = rawUrl.trim();
-  if (trimmed.isEmpty) return;
-  final normalized =
-      trimmed.startsWith('http://') || trimmed.startsWith('https://')
-          ? trimmed
-          : 'https://$trimmed';
-  final uri = Uri.tryParse(normalized);
-  if (uri == null || !(await launchUrl(uri, mode: LaunchMode.externalApplication))) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open profile link.')),
-      );
-    }
   }
 }
 
@@ -1078,7 +1133,7 @@ class _SocialLinksDetailCard extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         FilledButton.tonalIcon(
-          onPressed: () => _openSocialProfileUrl(context, url),
+          onPressed: () => openExternalProfileUrl(context, url),
           icon: const Icon(Icons.open_in_new, size: 16),
           label: Text(tr('Visit')),
           style: FilledButton.styleFrom(

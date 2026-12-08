@@ -28,7 +28,12 @@ class ClientStore extends ChangeNotifier {
   String subscriptionExpiry = '';
   int subscriptionDaysRemaining = 0;
 
-  String companyName = 'Venkatesh Narayan Donta';
+  bool hasMoreGrooms = false;
+  bool isLoadingMoreGrooms = false;
+  bool hasMoreNotifications = false;
+  bool isLoadingMoreNotifications = false;
+
+  String companyName = 'Padmashali Matrimony';
   String companyPhone = '9028724449';
   String companyAddress = 'Solapur';
   String companyEmail = '';
@@ -169,9 +174,7 @@ class ClientStore extends ChangeNotifier {
       final rawAddress = (comp['address'] ?? '').toString().trim();
       final rawTerms = (comp['terms_and_conditions'] ?? '').toString().trim();
       final rawPrivacy = (comp['privacy_policy'] ?? '').toString().trim();
-      companyName = rawName.isEmpty || rawName == 'Padmashali Matrimony'
-          ? 'Venkatesh Narayan Donta'
-          : rawName;
+      companyName = rawName.isEmpty ? 'Padmashali Matrimony' : rawName;
       companyEmail = (comp['contact_email'] ?? '').toString();
       companyPhone = rawPhone.isEmpty ? '9028724449' : rawPhone;
       companyAddress = rawAddress.isEmpty ? 'Solapur' : rawAddress;
@@ -188,9 +191,13 @@ class ClientStore extends ChangeNotifier {
         companyPrivacyPolicy = rawPrivacy;
       }
 
+      hasMoreNotifications =
+          ((results[3] as List?) ?? const []).length >= 50;
+
       // Role-specific data
       if (userRole == UserRole.bride) {
         final groomsRaw = (results[5] as List?) ?? const [];
+        hasMoreGrooms = groomsRaw.length >= 50;
         grooms = groomsRaw
             .map((e) => profileFromJson((e as Map).cast<String, dynamic>()))
             .toList();
@@ -201,18 +208,32 @@ class ClientStore extends ChangeNotifier {
         }
 
         final reqsRaw = (results[6] as List?) ?? const [];
+        final reqMaps = reqsRaw
+            .map((item) => (item as Map).cast<String, dynamic>())
+            .toList();
+        final missingGroomIds = reqMaps
+            .map((m) => (m['groom_profile_id'] as num?)?.toInt())
+            .whereType<int>()
+            .where((id) => !groomById.containsKey(id))
+            .toSet()
+            .toList();
+
+        if (missingGroomIds.isNotEmpty) {
+          await Future.wait(
+            missingGroomIds.map((groomId) async {
+              try {
+                final detail = await _api.get('/api/bride/grooms/$groomId');
+                groomById[groomId] =
+                    profileFromJson((detail as Map).cast<String, dynamic>());
+              } catch (_) {}
+            }),
+          );
+        }
+
         final builtReqs = <MatchRequestModel>[];
-        for (final item in reqsRaw) {
-          final m = (item as Map).cast<String, dynamic>();
+        for (final m in reqMaps) {
           final groomId = (m['groom_profile_id'] as num?)?.toInt();
-          var target = groomId != null ? groomById[groomId] : null;
-          if (target == null && groomId != null) {
-            try {
-              final detail = await _api.get('/api/bride/grooms/$groomId');
-              target =
-                  profileFromJson((detail as Map).cast<String, dynamic>());
-            } catch (_) {}
-          }
+          final target = groomId != null ? groomById[groomId] : null;
           if (target != null) {
             builtReqs.add(_requestFromJson(m, target));
           }
@@ -220,20 +241,25 @@ class ClientStore extends ChangeNotifier {
         requests = builtReqs;
       } else {
         final reqsRaw = (results[5] as List?) ?? const [];
-        final builtReqs = <MatchRequestModel>[];
-        for (final item in reqsRaw) {
-          final m = (item as Map).cast<String, dynamic>();
-          final brideId = (m['bride_profile_id'] as num?)?.toInt();
-          if (brideId == null) continue;
-          try {
-            final detail =
-                await _api.get('/api/groom/assigned-brides/$brideId');
-            final brideProfile =
-                profileFromJson((detail as Map).cast<String, dynamic>());
-            builtReqs.add(_requestFromJson(m, brideProfile));
-          } catch (_) {}
-        }
-        requests = builtReqs;
+        final reqMaps = reqsRaw
+            .map((item) => (item as Map).cast<String, dynamic>())
+            .toList();
+        final fetched = await Future.wait(
+          reqMaps.map((m) async {
+            final brideId = (m['bride_profile_id'] as num?)?.toInt();
+            if (brideId == null) return null;
+            try {
+              final detail =
+                  await _api.get('/api/groom/assigned-brides/$brideId');
+              final brideProfile =
+                  profileFromJson((detail as Map).cast<String, dynamic>());
+              return _requestFromJson(m, brideProfile);
+            } catch (_) {
+              return null;
+            }
+          }),
+        );
+        requests = fetched.whereType<MatchRequestModel>().toList();
       }
     } catch (e) {
       lastError = e.toString();
@@ -358,6 +384,62 @@ class ClientStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loadMoreGrooms() async {
+    if (isLoadingMoreGrooms || !hasMoreGrooms) return;
+    isLoadingMoreGrooms = true;
+    notifyListeners();
+    try {
+      final raw = await _api.get(
+        '/api/bride/grooms',
+        query: {'skip': grooms.length, 'limit': 50},
+      );
+      final list = (raw as List?) ?? const [];
+      hasMoreGrooms = list.length >= 50;
+      final existingIds =
+          grooms.map((g) => g.backendId).whereType<int>().toSet();
+      final next = list
+          .map((e) => profileFromJson((e as Map).cast<String, dynamic>()))
+          .where((p) => p.backendId == null || !existingIds.contains(p.backendId))
+          .toList();
+      grooms = [...grooms, ...next];
+    } catch (_) {
+    } finally {
+      isLoadingMoreGrooms = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMoreNotifications() async {
+    if (isLoadingMoreNotifications || !hasMoreNotifications) return;
+    isLoadingMoreNotifications = true;
+    notifyListeners();
+    try {
+      final raw = await _api.get(
+        '/api/notifications',
+        query: {'skip': notifications.length, 'limit': 50},
+      );
+      final list = (raw as List?) ?? const [];
+      hasMoreNotifications = list.length >= 50;
+      final existingIds = notifications.map((n) => n.id).toSet();
+      final next = list.map((item) {
+        final m = (item as Map).cast<String, dynamic>();
+        final dt = DateTime.tryParse('${m['created_at']}') ?? DateTime.now();
+        return NotificationModel(
+          id: '${m['id']}',
+          title: (m['title'] ?? '').toString(),
+          message: (m['message'] ?? '').toString(),
+          timeAgo: _timeAgo(dt),
+          isRead: m['is_read'] == true,
+        );
+      }).where((n) => !existingIds.contains(n.id));
+      notifications = [...notifications, ...next];
+    } catch (_) {
+    } finally {
+      isLoadingMoreNotifications = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> markNotificationRead(String id) async {
     await _api.patch('/api/notifications/$id/read');
     notifications = notifications
@@ -367,10 +449,15 @@ class ClientStore extends ChangeNotifier {
   }
 
   Future<void> markAllNotificationsRead() async {
-    for (final n in notifications.where((e) => !e.isRead)) {
-      try {
-        await _api.patch('/api/notifications/${n.id}/read');
-      } catch (_) {}
+    final unread = notifications.where((e) => !e.isRead).toList();
+    if (unread.isNotEmpty) {
+      await Future.wait(
+        unread.map((n) async {
+          try {
+            await _api.patch('/api/notifications/${n.id}/read');
+          } catch (_) {}
+        }),
+      );
     }
     notifications = notifications.map((n) => n.copyWith(isRead: true)).toList();
     notifyListeners();
@@ -502,9 +589,9 @@ class ClientStore extends ChangeNotifier {
       workLocation: (json['work_location'] ?? '').toString(),
       annualIncome: incomeStr,
       fatherName: (family['father'] ?? '').toString(),
-      fatherOccupation: (family['father_age'] ?? '').toString(),
+      fatherAge: (family['father_age'] ?? '').toString(),
       motherName: (family['mother'] ?? '').toString(),
-      motherOccupation: (family['mother_age'] ?? '').toString(),
+      motherAge: (family['mother_age'] ?? '').toString(),
       brothers: (family['brothers'] ?? '').toString(),
       brotherDetails: (family['brother_details'] ?? '').toString(),
       sisters: (family['sisters'] ?? '').toString(),

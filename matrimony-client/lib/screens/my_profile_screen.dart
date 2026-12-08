@@ -1,27 +1,27 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import '../utils/url_helper.dart';
+import '../widgets/full_screen_photo_page.dart';
 import '../widgets/image_crop_dialog.dart';
 
 class MyProfileScreen extends StatefulWidget {
   const MyProfileScreen({
     super.key,
     required this.profile,
-    required this.onUpdateProfile,
   });
 
   final ProfileModel profile;
-  final void Function(ProfileModel updated) onUpdateProfile;
 
   @override
   State<MyProfileScreen> createState() => _MyProfileScreenState();
 }
 
 class _MyProfileScreenState extends State<MyProfileScreen> {
+  static const int _maxImageBytes = 5 * 1024 * 1024;
   bool _isPhotoBusy = false;
 
   Future<void> _uploadPhoto() async {
@@ -38,6 +38,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null) return;
     final rawBytes = await file.xFile.readAsBytes();
+    if (rawBytes.length > _maxImageBytes) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Image exceeds 5 MB limit. Please choose a smaller file.'),
+          ),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     final cropped = await showImageCropDialog(
       context,
@@ -74,6 +84,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null) return;
     final rawBytes = await file.xFile.readAsBytes();
+    if (rawBytes.length > _maxImageBytes) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Image exceeds 5 MB limit. Please choose a smaller file.'),
+          ),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     final cropped = await showImageCropDialog(
       context,
@@ -251,14 +271,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () async {
-                      final updated = await Navigator.of(context).push<ProfileModel>(
+                      await Navigator.of(context).push<ProfileModel>(
                         MaterialPageRoute<ProfileModel>(
                           builder: (_) => _EditMyProfilePage(profile: p),
                         ),
                       );
-                      if (updated != null && mounted) {
-                        widget.onUpdateProfile(updated);
-                      }
                     },
                     icon: const Icon(Icons.edit_outlined, size: 18),
                     label: Text(tr('Edit')),
@@ -364,12 +381,134 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         ),
         const SizedBox(height: 16),
 
-        // My Photo Gallery (Max 4 photos: 1 Biodata, 1 Profile Image, 2 Personal Images)
+        // Separate Biodata Card Section (Slot 0)
+        Text(
+          tr('Biodata'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Builder(
+          builder: (context) {
+            final hasBiodata = p.photos.isNotEmpty;
+            final biodataUrl = hasBiodata ? p.photos[0] : '';
+            final isNet = biodataUrl.startsWith('http://') ||
+                biodataUrl.startsWith('https://');
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: hasBiodata
+                        ? () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => FullScreenPhotoPage(
+                                  photo: biodataUrl,
+                                  title: tr('Biodata'),
+                                  initials: p.initials,
+                                  color: p.avatarColor,
+                                  photoIndex: 1,
+                                  totalPhotos: p.photos.length,
+                                ),
+                              ),
+                            );
+                          }
+                        : null,
+                    child: Container(
+                      width: 68,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer
+                            .withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: hasBiodata && isNet
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                biodataUrl,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return const Center(
+                                    child: SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (_, _, _) => Icon(
+                                  Icons.description_outlined,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                            )
+                          : Icon(
+                              Icons.description_outlined,
+                              size: 30,
+                              color: colorScheme.primary,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('Biodata Document'),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          hasBiodata
+                              ? tr('Tap preview to view full screen')
+                              : tr('Upload your biodata card image'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: _isPhotoBusy
+                        ? null
+                        : () => hasBiodata ? _replacePhoto(0) : _uploadPhoto(),
+                    icon: Icon(
+                      hasBiodata ? Icons.edit_outlined : Icons.upload_rounded,
+                      size: 16,
+                    ),
+                    label: Text(hasBiodata ? tr('Replace') : tr('Upload')),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+
+        // My Photo Gallery (3 photo slots: Profile Image + 2 Personal Images)
         Row(
           children: [
             Expanded(
               child: Text(
-                'My Photo Gallery (${p.photos.length}/4)',
+                '${tr('My Photo Gallery')} (${(p.photos.length - 1).clamp(0, 3)}/3)',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -388,13 +527,14 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.add_a_photo_outlined, size: 18),
-              label: const Text('Add Photo'),
+              label: Text(tr('Add Photo')),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Row(
-          children: List.generate(4, (index) {
+          children: List.generate(3, (slotOffset) {
+            final index = slotOffset + 1;
             final hasPhoto = index < p.photos.length;
             final isPrimary = hasPhoto && index == p.primaryPhotoIndex;
             final slotName = _slotLabel(index);
@@ -402,7 +542,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
             return Expanded(
               child: Padding(
-                padding: EdgeInsets.only(right: index < 3 ? 8 : 0),
+                padding: EdgeInsets.only(right: slotOffset < 2 ? 8 : 0),
                 child: Column(
                   children: [
                     Container(
@@ -449,7 +589,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                     onTap: () {
                                       Navigator.of(context).push(
                                         MaterialPageRoute<void>(
-                                          builder: (_) => _FullScreenPhotoPage(
+                                          builder: (_) => FullScreenPhotoPage(
                                             photo: p.photos[index],
                                             title: slotName,
                                             initials: p.initials,
@@ -479,6 +619,27 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                                 width: double.infinity,
                                                 fit: BoxFit.cover,
                                                 alignment: Alignment.topCenter,
+                                                loadingBuilder: (context, child,
+                                                    progress) {
+                                                  if (progress == null) {
+                                                    return child;
+                                                  }
+                                                  return const Center(
+                                                    child: SizedBox(
+                                                      width: 18,
+                                                      height: 18,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                                errorBuilder: (_, _, _) => Icon(
+                                                  Icons.broken_image_outlined,
+                                                  size: 28,
+                                                  color: colorScheme.primary,
+                                                ),
                                               ),
                                             )
                                           : p.photos[index]
@@ -517,35 +678,30 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                                 color: colorScheme.primary,
                                               ),
                                             )
-                                          : index > 0
-                                              ? InkWell(
-                                                  onTap: () =>
-                                                      _setPrimaryPhoto(index),
-                                                  child: Text(
-                                                    tr('Set Primary'),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 10.5,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                                  ),
-                                                )
-                                              : const SizedBox.shrink(),
+                                          : InkWell(
+                                              onTap: () =>
+                                                  _setPrimaryPhoto(index),
+                                              child: Text(
+                                                tr('Set Primary'),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ),
                                     ),
-                                    if (index > 0)
-                                      InkWell(
-                                        onTap: () => _replacePhoto(index),
-                                        child: Icon(
-                                          Icons.edit_outlined,
-                                          size: 15,
-                                          color: colorScheme.primary,
-                                        ),
+                                    InkWell(
+                                      onTap: () => _replacePhoto(index),
+                                      child: Icon(
+                                        Icons.edit_outlined,
+                                        size: 15,
+                                        color: colorScheme.primary,
                                       ),
+                                    ),
                                     if (canDelete) ...[
                                       const SizedBox(width: 4),
                                       InkWell(
@@ -566,7 +722,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                             onTap: _isPhotoBusy ? null : _uploadPhoto,
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
-                              height: 112,
+                              height: 118,
                               decoration: BoxDecoration(
                                 color: colorScheme.surfaceContainerLow,
                                 borderRadius: BorderRadius.circular(12),
@@ -584,7 +740,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Add Photo',
+                                    tr('Add Photo'),
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: colorScheme.primary,
@@ -646,9 +802,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           title: '5. Family',
           items: [
             ('Father', _val(p.fatherName)),
-            ("Father's Age", _val(p.fatherOccupation)),
+            ("Father's Age", _val(p.fatherAge)),
             ('Mother', _val(p.motherName)),
-            ("Mother's Age", _val(p.motherOccupation)),
+            ("Mother's Age", _val(p.motherAge)),
             ('Brothers', _val(p.brothers)),
             ('Brother Details', _val(p.brotherDetails)),
             ('Sisters', _val(p.sisters)),
@@ -783,85 +939,6 @@ class _ProfileInfoBlock extends StatelessWidget {
   }
 }
 
-class _FullScreenPhotoPage extends StatelessWidget {
-  const _FullScreenPhotoPage({
-    required this.photo,
-    required this.title,
-    required this.initials,
-    required this.color,
-    required this.photoIndex,
-    required this.totalPhotos,
-  });
-
-  final String photo;
-  final String title;
-  final String initials;
-  final Color color;
-  final int photoIndex;
-  final int totalPhotos;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text('$title ($photoIndex/$totalPhotos)'),
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 1,
-          maxScale: 4,
-          child: (photo.startsWith('http://') || photo.startsWith('https://'))
-              ? Image.network(photo, fit: BoxFit.contain)
-              : photo.startsWith('assets/')
-                  ? Image.asset(photo, fit: BoxFit.contain)
-                  : Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: AspectRatio(
-                    aspectRatio: 3 / 4,
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            color,
-                            const Color(0xFF0C4A6E),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.person,
-                            size: 160,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            '$initials • $title',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
-}
-
 ImageProvider<Object>? _myAvatarImage(String? photo) {
   if (photo == null || photo.isEmpty) return null;
   if (photo.startsWith('http://') || photo.startsWith('https://')) {
@@ -969,9 +1046,9 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
     _workLocationCtrl = TextEditingController(text: p.workLocation);
     _incomeCtrl = TextEditingController(text: _incomeToNumericText(p.annualIncome));
     _fatherCtrl = TextEditingController(text: p.fatherName);
-    _fatherAgeCtrl = TextEditingController(text: p.fatherOccupation);
+    _fatherAgeCtrl = TextEditingController(text: p.fatherAge);
     _motherCtrl = TextEditingController(text: p.motherName);
-    _motherAgeCtrl = TextEditingController(text: p.motherOccupation);
+    _motherAgeCtrl = TextEditingController(text: p.motherAge);
     _brothersCtrl = TextEditingController(text: p.brothers);
     _brotherDetailsCtrl = TextEditingController(text: p.brotherDetails);
     _sistersCtrl = TextEditingController(text: p.sisters);
@@ -1573,16 +1650,77 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
                 'Annual Income (INR)',
                 _incomeCtrl,
                 keyboardType: TextInputType.number,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final n = int.tryParse(t);
+                  if (n == null || n < 0) {
+                    return 'Enter a valid non-negative income';
+                  }
+                  return null;
+                },
               ),
             ]),
             _section('5. Family', [
               _field('Father', _fatherCtrl),
-              _field("Father's Age", _fatherAgeCtrl),
+              _field(
+                "Father's Age",
+                _fatherAgeCtrl,
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final n = int.tryParse(t);
+                  if (n == null || n < 18 || n > 120) {
+                    return 'Enter a valid age (18-120)';
+                  }
+                  return null;
+                },
+              ),
               _field('Mother', _motherCtrl),
-              _field("Mother's Age", _motherAgeCtrl),
-              _field('Brothers', _brothersCtrl),
+              _field(
+                "Mother's Age",
+                _motherAgeCtrl,
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final n = int.tryParse(t);
+                  if (n == null || n < 18 || n > 120) {
+                    return 'Enter a valid age (18-120)';
+                  }
+                  return null;
+                },
+              ),
+              _field(
+                'Brothers',
+                _brothersCtrl,
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final n = int.tryParse(t);
+                  if (n == null || n < 0 || n > 20) {
+                    return 'Enter a valid count (0-20)';
+                  }
+                  return null;
+                },
+              ),
               _field('Brother Details', _brotherDetailsCtrl, maxLines: 2),
-              _field('Sisters', _sistersCtrl),
+              _field(
+                'Sisters',
+                _sistersCtrl,
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final n = int.tryParse(t);
+                  if (n == null || n < 0 || n > 20) {
+                    return 'Enter a valid count (0-20)';
+                  }
+                  return null;
+                },
+              ),
               _field('Sister Details', _sisterDetailsCtrl, maxLines: 2),
             ]),
             _section('6. Lifestyle & Location', [
@@ -1597,7 +1735,19 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
               _field('Country', _countryCtrl),
             ]),
             _section('7. Contact & Address', [
-              _field('Email', _emailCtrl, keyboardType: TextInputType.emailAddress),
+              _field(
+                'Email',
+                _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
+                    return 'Enter a valid email address';
+                  }
+                  return null;
+                },
+              ),
               _field('Address', _addressCtrl, maxLines: 2),
             ]),
             _section('8. Social Profiles', [
@@ -1605,11 +1755,37 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
                 'Instagram Profile Link',
                 _instagramCtrl,
                 keyboardType: TextInputType.url,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final uri = Uri.tryParse(
+                    t.startsWith('http://') || t.startsWith('https://')
+                        ? t
+                        : 'https://$t',
+                  );
+                  if (uri == null || uri.host.isEmpty || !uri.host.contains('.')) {
+                    return 'Enter a valid URL';
+                  }
+                  return null;
+                },
               ),
               _field(
                 'Facebook Profile Link',
                 _facebookCtrl,
                 keyboardType: TextInputType.url,
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final uri = Uri.tryParse(
+                    t.startsWith('http://') || t.startsWith('https://')
+                        ? t
+                        : 'https://$t',
+                  );
+                  if (uri == null || uri.host.isEmpty || !uri.host.contains('.')) {
+                    return 'Enter a valid URL';
+                  }
+                  return null;
+                },
               ),
             ]),
             const SizedBox(height: 8),
@@ -1622,23 +1798,6 @@ class _EditMyProfilePageState extends State<_EditMyProfilePage> {
         ),
       ),
     );
-  }
-}
-
-Future<void> _openSocialProfileUrl(BuildContext context, String rawUrl) async {
-  final trimmed = rawUrl.trim();
-  if (trimmed.isEmpty) return;
-  final normalized =
-      trimmed.startsWith('http://') || trimmed.startsWith('https://')
-          ? trimmed
-          : 'https://$trimmed';
-  final uri = Uri.tryParse(normalized);
-  if (uri == null || !(await launchUrl(uri, mode: LaunchMode.externalApplication))) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open profile link.')),
-      );
-    }
   }
 }
 
@@ -1707,7 +1866,7 @@ class _SocialLinkRow extends StatelessWidget {
         Expanded(
           child: hasUrl
               ? InkWell(
-                  onTap: () => _openSocialProfileUrl(context, url),
+                  onTap: () => openExternalProfileUrl(context, url),
                   child: Row(
                     children: [
                       Expanded(

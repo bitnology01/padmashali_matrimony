@@ -39,6 +39,7 @@ class _MainShellScreenState extends State<MainShellScreen>
     with WidgetsBindingObserver {
   int _selectedIndex = 0;
   Timer? _sessionCheckTimer;
+  DateTime _lastTabRefresh = DateTime.now();
 
   ClientStore get _store => ClientStore.instance;
 
@@ -51,7 +52,7 @@ class _MainShellScreenState extends State<MainShellScreen>
       _store.loadAll(widget.role);
     }
     _sessionCheckTimer = Timer.periodic(
-      const Duration(seconds: 10),
+      const Duration(seconds: 60),
       (_) => ClientApiClient.instance.verifySession(),
     );
   }
@@ -98,37 +99,23 @@ class _MainShellScreenState extends State<MainShellScreen>
       ];
 
   Future<void> _sendRequest(ProfileModel groom) async {
-    try {
-      await _store.sendMatchRequest(groom);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Match request sent to ${groom.fullName}.')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send request: $e')),
-        );
-      }
-    }
+    await _store.sendMatchRequest(groom);
   }
 
   Future<void> _respondRequest(String requestId, RequestStatus status) async {
-    try {
-      await _store.respondToRequest(requestId, status);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Request ${status.label.toLowerCase()}.')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update request: $e')),
-        );
-      }
-    }
+    await _store.respondToRequest(requestId, status);
+  }
+
+  Future<void> _backToLoginDirectly() async {
+    await ClientApiClient.instance.clearSession();
+    _store.clearAll();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => const LoginScreen(),
+      ),
+      (_) => false,
+    );
   }
 
   Future<void> _handleLogout() async {
@@ -269,7 +256,9 @@ class _MainShellScreenState extends State<MainShellScreen>
     setState(() => _selectedIndex = index);
     Navigator.of(context).pop();
     ClientApiClient.instance.verifySession();
-    if (!_store.isLoading) {
+    if (!_store.isLoading &&
+        DateTime.now().difference(_lastTabRefresh).inSeconds >= 30) {
+      _lastTabRefresh = DateTime.now();
       _store.loadAll(widget.role);
     }
   }
@@ -305,7 +294,7 @@ class _MainShellScreenState extends State<MainShellScreen>
                 ),
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: _handleLogout,
+                  onPressed: _backToLoginDirectly,
                   child: const Text('Back to Login'),
                 ),
               ],
@@ -326,17 +315,10 @@ class _MainShellScreenState extends State<MainShellScreen>
         currentUser: currentUser,
         grooms: _store.grooms,
         requests: _store.requests,
-        onNavigateToBrowseOrAssigned: () => setState(() => _selectedIndex = 2),
-        onNavigateToRequests: () => setState(() => _selectedIndex = 2),
         onSendRequest: _sendRequest,
         onRespondRequest: _respondRequest,
       ),
-      MyProfileScreen(
-        profile: currentUser,
-        onUpdateProfile: (updated) {
-          _store.updateMyProfile(updated);
-        },
-      ),
+      MyProfileScreen(profile: currentUser),
       PaymentScreen(currentUser: currentUser),
       InfoScreen(currentUser: currentUser),
     ];

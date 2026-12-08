@@ -1,8 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/user_role.dart';
@@ -38,8 +39,15 @@ class PaymentScreen extends StatelessWidget {
     final statusLabel = isActive
         ? tr('Active')
         : (statusUpper.isEmpty ? 'Inactive' : tr(statusUpper));
+    double totalDays = 180.0;
+    final startDt = _parseDisplayDate(store.subscriptionStart);
+    final expDt = _parseDisplayDate(store.subscriptionExpiry);
+    if (startDt != null && expDt != null) {
+      final span = expDt.difference(startDt).inDays;
+      if (span > 0) totalDays = span.toDouble();
+    }
     final progressValue = isActive
-        ? (1.0 - (store.subscriptionDaysRemaining / 180.0)).clamp(0.05, 1.0)
+        ? (1.0 - (store.subscriptionDaysRemaining / totalDays)).clamp(0.05, 1.0)
         : 0.0;
 
     return ListView(
@@ -317,6 +325,28 @@ class _BillRow extends StatelessWidget {
   }
 }
 
+DateTime? _parseDisplayDate(String raw) {
+  final parts = raw.trim().split(RegExp(r'\s+'));
+  if (parts.length != 3) return null;
+  const months = {
+    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+  };
+  final d = int.tryParse(parts[0]);
+  final m = months[parts[1].toLowerCase()];
+  final y = int.tryParse(parts[2]);
+  if (d == null || m == null || y == null) return null;
+  return DateTime(y, m, d);
+}
+
+Uint8List? _tryDecodeBase64(String dataUrl) {
+  try {
+    return base64Decode(dataUrl.split(';base64,').last.trim());
+  } catch (_) {
+    return null;
+  }
+}
+
 class _ClientDigitalBillScreen extends StatelessWidget {
   const _ClientDigitalBillScreen({
     required this.currentUser,
@@ -377,13 +407,10 @@ class _ClientDigitalBillScreen extends StatelessWidget {
     ];
     final todayStr =
         '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
-    final timeStr = TimeOfDay.fromDateTime(now).format(context);
-
     final qrPayload =
         'Receipt No: ${payment.receiptNumber}\n'
         'Amount Paid: ${payment.amount}\n'
         'Date: ${payment.paymentDate}\n'
-        'Time: $timeStr\n'
         'Receiver: Padmashali Matrimony (${store.companyName})\n'
         'Paid By: ${currentUser.fullName}\n'
         'Status: ${payment.status}';
@@ -421,15 +448,21 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                         bytes: bytes,
                       );
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              savedPath != null
-                                  ? 'Saved receipt to $savedPath'
-                                  : 'Downloaded ${payment.receiptNumber}.pdf (${bytes.length} bytes)',
+                        if (savedPath != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Saved receipt to $savedPath'),
                             ),
-                          ),
-                        );
+                          );
+                        } else if (kIsWeb) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Downloaded ${payment.receiptNumber}.pdf (${bytes.length} bytes)',
+                              ),
+                            ),
+                          );
+                        }
                       }
                     } catch (e) {
                       if (context.mounted) {
@@ -732,14 +765,24 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                                       ),
                                     )
                                   else if (sigUrl.startsWith('data:'))
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 4),
-                                      child: Image.memory(
-                                        base64Decode(
-                                            sigUrl.split(';base64,').last),
-                                        height: 40,
-                                        fit: BoxFit.contain,
-                                      ),
+                                    Builder(
+                                      builder: (context) {
+                                        final bytes = _tryDecodeBase64(sigUrl);
+                                        if (bytes == null) {
+                                          return const SizedBox(height: 28);
+                                        }
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 4),
+                                          child: Image.memory(
+                                            bytes,
+                                            height: 40,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, _, _) =>
+                                                const SizedBox(height: 28),
+                                          ),
+                                        );
+                                      },
                                     )
                                   else
                                     const SizedBox(height: 28),
