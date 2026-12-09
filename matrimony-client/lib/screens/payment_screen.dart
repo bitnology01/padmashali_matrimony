@@ -562,17 +562,23 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: _InfoBox(
-                                label: 'MEMBER PROFILE',
-                                title: store.companyName,
-                                subtitle: store.companyAddress,
+                                label: 'BILLED TO (MEMBER)',
+                                title: currentUser.fullName,
+                                subtitle: currentUser.displayLocation.isNotEmpty
+                                    ? '${currentUser.profileCode} • ${currentUser.displayLocation}'
+                                    : currentUser.profileCode,
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: _InfoBox(
-                                label: 'RECEIVED FROM',
-                                title: currentUser.fullName,
-                                subtitle: 'Payer / Customer',
+                                label: 'ISSUED BY',
+                                title: store.companyName.isNotEmpty
+                                    ? store.companyName
+                                    : 'Padmashali Matrimony',
+                                subtitle: store.companyAddress.isNotEmpty
+                                    ? store.companyAddress
+                                    : 'Solapur',
                               ),
                             ),
                           ],
@@ -706,11 +712,9 @@ class _ClientDigitalBillScreen extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                payment.status.toUpperCase() == 'PAID'
-                                    ? 'TOTAL PAID'
-                                    : 'AMOUNT DUE',
-                                style: const TextStyle(
+                              const Text(
+                                'TOTAL PAID',
+                                style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,

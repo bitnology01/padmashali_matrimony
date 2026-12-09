@@ -110,8 +110,9 @@ def generate_receipt_pdf(
     subscription_period: str,
     payment_status: str,
     contact_phone: str = "9028724449",
+    company_address: str = "Solapur",
     member_name: str | None = None,
-    member_address: str = "Solapur",
+    member_address: str = "",
     subscription_start: str = "",
     subscription_expiry: str = "",
     digital_signature_url: str | None = None,
@@ -158,33 +159,38 @@ def generate_receipt_pdf(
     gap = 14
     box_w = (content_w - gap) / 2
 
-    # Left Box: MEMBER PROFILE
+    # Left Box: BILLED TO (MEMBER)
     pdf.setFillColor(_LIGHT_BG)
     pdf.setStrokeColor(_BORDER)
     pdf.roundRect(margin, y - box_h, box_w, box_h, 8, stroke=1, fill=1)
     pdf.setFillColor(_MAROON)
     pdf.setFont("Helvetica-Bold", 8)
-    pdf.drawString(margin + 12, y - 16, "MEMBER PROFILE")
+    pdf.drawString(margin + 12, y - 16, "BILLED TO (MEMBER)")
     pdf.setFillColor(_TEXT_DARK)
     pdf.setFont("Helvetica-Bold", 11)
-    pdf.drawString(margin + 12, y - 34, member_name or company_name or "Padmashali Matrimony")
+    pdf.drawString(margin + 12, y - 34, member_name or customer_name)
     pdf.setFillColor(_TEXT_MUTED)
     pdf.setFont("Helvetica", 9.5)
-    pdf.drawString(margin + 12, y - 50, member_address or "Solapur")
+    member_sub = (
+        f"{profile_code} | {member_address}"
+        if (profile_code and profile_code != "N/A" and member_address)
+        else (profile_code if (profile_code and profile_code != "N/A") else (member_address or "Valued Member"))
+    )
+    pdf.drawString(margin + 12, y - 50, member_sub)
 
-    # Right Box: RECEIVED FROM
+    # Right Box: ISSUED BY
     rx = margin + box_w + gap
     pdf.setFillColor(_LIGHT_BG)
     pdf.roundRect(rx, y - box_h, box_w, box_h, 8, stroke=1, fill=1)
     pdf.setFillColor(_MAROON)
     pdf.setFont("Helvetica-Bold", 8)
-    pdf.drawString(rx + 12, y - 16, "RECEIVED FROM")
+    pdf.drawString(rx + 12, y - 16, "ISSUED BY")
     pdf.setFillColor(_TEXT_DARK)
     pdf.setFont("Helvetica-Bold", 11)
-    pdf.drawString(rx + 12, y - 34, customer_name)
+    pdf.drawString(rx + 12, y - 34, company_name or "Padmashali Matrimony")
     pdf.setFillColor(_TEXT_MUTED)
     pdf.setFont("Helvetica", 9.5)
-    pdf.drawString(rx + 12, y - 50, "Payer / Customer")
+    pdf.drawString(rx + 12, y - 50, company_address or "Solapur")
 
     # Description / Amount table header
     y -= box_h + 22
@@ -295,7 +301,7 @@ def generate_receipt_pdf(
 
     # QR Code (left side) + Signature Block (right side)
     y -= bar_h + 62
-    receiver_label = f"Padmashali Matrimony ({member_name or company_name or 'Venkatesh Narayan Donta'})"
+    receiver_label = company_name or "Padmashali Matrimony"
     date_disp = _format_display_date(payment_date)
     time_disp = payment_time or datetime.now().strftime("%I:%M %p")
     qr_payload = (

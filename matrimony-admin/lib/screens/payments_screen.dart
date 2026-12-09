@@ -1197,7 +1197,7 @@ class DigitalBillScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
-                                    'MEMBER PROFILE',
+                                    'BILLED TO (MEMBER)',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -1239,7 +1239,7 @@ class DigitalBillScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
-                                    'RECEIVED FROM',
+                                    'ISSUED BY',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -1249,7 +1249,9 @@ class DigitalBillScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    payment.customerName,
+                                    company.companyName.isNotEmpty
+                                        ? company.companyName
+                                        : 'Padmashali Matrimony',
                                     style: const TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
@@ -1257,9 +1259,11 @@ class DigitalBillScreen extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  const Text(
-                                    'Payer / Customer',
-                                    style: TextStyle(
+                                  Text(
+                                    company.address.isNotEmpty
+                                        ? company.address
+                                        : 'Solapur',
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,
                                     ),
