@@ -1041,6 +1041,8 @@ async def ocr_biodata(
         '  "sister_details": "names/marital/occupation details of sisters if mentioned",\n'
         '  "siblings": "summary of brothers and sisters if unsplit",\n'
         '  "native_place": "",\n'
+        '  "city": "",\n'
+        '  "state": "",\n'
         '  "family_type_and_location": "",\n'
         '  "family_notes": "maternal uncle (mama), grandfather, or other family details if mentioned",\n'
         '  "address_line": "",\n'

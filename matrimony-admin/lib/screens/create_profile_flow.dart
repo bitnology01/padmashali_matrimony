@@ -207,6 +207,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   List<ProfilePhoto> get _photos => _slotPhotos.whereType<ProfilePhoto>().toList();
   List<({Uint8List bytes, String filename})> get _photoFiles =>
       _slotFiles.whereType<({Uint8List bytes, String filename})>().toList();
+  ({Uint8List bytes, String filename})? _kundliFile;
   final _scrollController = ScrollController();
   bool _submitting = false;
 
@@ -317,7 +318,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   }
 
   void _applyHeightFromText(String raw) {
-    final text = raw.trim().toLowerCase();
+    final text = raw.trim().toLowerCase().replaceAll('’', "'").replaceAll('”', '"');
     if (text.isEmpty) return;
     final ftInMatch =
         RegExp(r'(\d+)\s*(?:ft|feet|\x27)\s*(\d+)?').firstMatch(text);
@@ -326,6 +327,17 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           .clamp(3, 8);
       final inch =
           (int.tryParse(ftInMatch.group(2) ?? '') ?? 0).clamp(0, 11);
+      _heightFeet = ft;
+      _heightInches = inch;
+      _height.text = '$_heightFeet ft $_heightInches in';
+      return;
+    }
+    final decMatch = RegExp(r'^(\d)\s*\.\s*(\d{1,2})\b').firstMatch(text);
+    if (decMatch != null) {
+      final ft = (int.tryParse(decMatch.group(1) ?? '') ?? _heightFeet)
+          .clamp(3, 8);
+      final inch =
+          (int.tryParse(decMatch.group(2) ?? '') ?? 0).clamp(0, 11);
       _heightFeet = ft;
       _heightInches = inch;
       _height.text = '$_heightFeet ft $_heightInches in';
@@ -442,11 +454,48 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       } else if (s('mother_occupation').isNotEmpty) {
         _motherOccupation.text = s('mother_occupation');
       }
-      if (s('brothers').isNotEmpty) _brothers.text = s('brothers');
+      final parsedBrothers = int.tryParse(
+        RegExp(r'\d+').firstMatch(s('brothers'))?.group(0) ?? '',
+      );
+      if (parsedBrothers != null) {
+        _brothersCount = parsedBrothers.clamp(0, 10);
+        _brothers.text = '$_brothersCount';
+      } else if (s('siblings').isNotEmpty) {
+        final broMatch = RegExp(
+          r'(\d+)\s*(?:brother|brothers|bro)',
+          caseSensitive: false,
+        ).firstMatch(s('siblings'));
+        if (broMatch != null) {
+          final cnt = int.tryParse(broMatch.group(1) ?? '');
+          if (cnt != null) {
+            _brothersCount = cnt.clamp(0, 10);
+            _brothers.text = '$_brothersCount';
+          }
+        }
+      }
       if (s('brother_details').isNotEmpty) {
         _brotherDetails.text = s('brother_details');
       }
-      if (s('sisters').isNotEmpty) _sisters.text = s('sisters');
+
+      final parsedSisters = int.tryParse(
+        RegExp(r'\d+').firstMatch(s('sisters'))?.group(0) ?? '',
+      );
+      if (parsedSisters != null) {
+        _sistersCount = parsedSisters.clamp(0, 10);
+        _sisters.text = '$_sistersCount';
+      } else if (s('siblings').isNotEmpty) {
+        final sisMatch = RegExp(
+          r'(\d+)\s*(?:sister|sisters|sis)',
+          caseSensitive: false,
+        ).firstMatch(s('siblings'));
+        if (sisMatch != null) {
+          final cnt = int.tryParse(sisMatch.group(1) ?? '');
+          if (cnt != null) {
+            _sistersCount = cnt.clamp(0, 10);
+            _sisters.text = '$_sistersCount';
+          }
+        }
+      }
       if (s('sister_details').isNotEmpty) {
         _sisterDetails.text = s('sister_details');
       }
@@ -467,6 +516,35 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       }
       if (s('address_line').isNotEmpty) {
         _addressLine.text = s('address_line');
+      }
+      final cityCandidates = [
+        s('city'),
+        s('native_place'),
+        s('address_line'),
+      ].where((v) => v.isNotEmpty).join(' ').toLowerCase();
+      if (cityCandidates.isNotEmpty) {
+        bool matchedCity = false;
+        for (final entry in _stateCities.entries) {
+          for (final city in entry.value) {
+            if (city.toLowerCase() == 'other') continue;
+            if (cityCandidates.contains(city.toLowerCase())) {
+              _city.text = city;
+              _state.text = entry.key;
+              for (final cEntry in _countryStates.entries) {
+                if (cEntry.value.contains(entry.key)) {
+                  _country.text = cEntry.key;
+                  break;
+                }
+              }
+              matchedCity = true;
+              break;
+            }
+          }
+          if (matchedCity) break;
+        }
+        if (!matchedCity && s('city').isNotEmpty) {
+          _city.text = s('city');
+        }
       }
       if (s('contact_phone').isNotEmpty) {
         _contactNumber.text = s('contact_phone');
@@ -653,6 +731,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         subscriptionStartDate: subStart,
         subscriptionExpiryDate: subExpiry,
         photoFiles: _photoFiles,
+        kundliFile: _kundliFile,
       );
       if (!mounted) return;
       setState(() {
@@ -2040,7 +2119,12 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   final stateVal = stateOptions.contains(_state.text)
                       ? _state.text
                       : stateOptions.first;
-                  final cityOptions = _stateCities[stateVal] ?? const ['Other'];
+                  final baseCities = _stateCities[stateVal] ?? const ['Other'];
+                  final customCity = _city.text.trim();
+                  final cityOptions = (customCity.isNotEmpty &&
+                          !baseCities.contains(customCity))
+                      ? [customCity, ...baseCities]
+                      : baseCities;
                   final cityVal = cityOptions.contains(_city.text)
                       ? _city.text
                       : cityOptions.first;
@@ -2055,7 +2139,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         child: LabeledField(
                           label: 'City',
                           child: DropdownButtonFormField<String>(
-                            initialValue: cityVal,
+                            value: cityVal,
                             isExpanded: true,
                             decoration: skyInputDecoration('City'),
                             items: cityOptions
@@ -2075,7 +2159,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         child: LabeledField(
                           label: 'State',
                           child: DropdownButtonFormField<String>(
-                            initialValue: stateVal,
+                            value: stateVal,
                             isExpanded: true,
                             decoration: skyInputDecoration('State'),
                             items: stateOptions
@@ -2100,7 +2184,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         child: LabeledField(
                           label: 'Country',
                           child: DropdownButtonFormField<String>(
-                            initialValue: countryVal,
+                            value: countryVal,
                             isExpanded: true,
                             decoration: skyInputDecoration('Country'),
                             items: _countryStates.keys
@@ -2521,6 +2605,108 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700),
                               ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: _kundliFile != null
+                                ? Image.memory(
+                                    _kundliFile!.bytes,
+                                    fit: BoxFit.cover,
+                                  )
+                                : const Icon(
+                                    Icons.auto_awesome_outlined,
+                                    color: AppColors.primary,
+                                    size: 28,
+                                  ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr('Kundli Image (Optional)'),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _kundliFile != null
+                                      ? _kundliFile!.filename
+                                      : tr('Upload Kundli / Patrika image if available'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_kundliFile != null)
+                            IconButton(
+                              tooltip: tr('Remove Kundli'),
+                              onPressed: () =>
+                                  setState(() => _kundliFile = null),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final file = await FilePicker.pickFile(
+                                type: FileType.image,
+                              );
+                              if (file == null) return;
+                              final rawBytes = await file.xFile.readAsBytes();
+                              if (!mounted) return;
+                              final cropped = await showImageCropDialog(
+                                context,
+                                bytes: rawBytes,
+                                filename: file.name,
+                                title: 'Crop Kundli Image',
+                              );
+                              if (cropped == null || !mounted) return;
+                              setState(() {
+                                _kundliFile = (
+                                  bytes: cropped.bytes,
+                                  filename: cropped.filename,
+                                );
+                              });
+                            },
+                            icon: const Icon(Icons.upload_rounded, size: 17),
+                            label: Text(
+                              _kundliFile == null
+                                  ? tr('Upload')
+                                  : tr('Replace'),
                             ),
                           ),
                         ],

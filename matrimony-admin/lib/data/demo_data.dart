@@ -422,6 +422,7 @@ class DemoStore extends ChangeNotifier {
     DateTime? subscriptionStartDate,
     DateTime? subscriptionExpiryDate,
     List<({Uint8List bytes, String filename})> photoFiles = const [],
+    ({Uint8List bytes, String filename})? kundliFile,
   }) async {
     final body = <String, dynamic>{
       'gender': profile.gender == ProfileGender.bride ? 'BRIDE' : 'GROOM',
@@ -452,6 +453,19 @@ class DemoStore extends ChangeNotifier {
         );
       } catch (e) {
         uploadWarnings.add('Photo ${i + 1} (${file.filename}) failed: $e');
+      }
+    }
+
+    if (kundliFile != null) {
+      try {
+        await _api.uploadProfilePhoto(
+          profileId: createdProfileId,
+          bytes: kundliFile.bytes,
+          filename: kundliFile.filename,
+          photoType: 'kundli',
+        );
+      } catch (e) {
+        uploadWarnings.add('Kundli (${kundliFile.filename}) failed: $e');
       }
     }
 
