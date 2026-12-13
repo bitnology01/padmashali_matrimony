@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/demo_data.dart';
@@ -114,6 +115,26 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
 
     String? targetDir;
     if (!kIsWeb && selectedBrides.length > 1) {
+      if (Platform.isAndroid) {
+        const storageChannel =
+            MethodChannel('com.example.matrimony_admin/storage');
+        final granted = await storageChannel
+                .invokeMethod<bool>('requestStoragePermission') ??
+            false;
+        if (!granted) {
+          if (mounted) {
+            setState(() => _generating = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  tr('Storage permission is required to save multiple biodata images.'),
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      }
       targetDir = await FilePicker.getDirectoryPath(
         dialogTitle: tr('Select folder to save formatted biodata images'),
       );
