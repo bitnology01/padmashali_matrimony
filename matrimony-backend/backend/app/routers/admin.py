@@ -108,10 +108,10 @@ def get_dashboard(
         "total_grooms": db.query(Profile).filter(Profile.gender == "GROOM").count(),
         "active_profiles": db.query(Profile).filter(Profile.profile_status == ProfileStatus.ACTIVE).count(),
         "expired_subscriptions": db.query(Subscription).filter(Subscription.expiry_date < today).count(),
-        "total_requests": db.query(MatchRequest).count(),
-        "pending_requests": db.query(MatchRequest).filter(MatchRequest.status == MatchRequestStatus.PENDING).count(),
-        "accepted_requests": db.query(MatchRequest).filter(MatchRequest.status == MatchRequestStatus.ACCEPTED).count(),
-        "rejected_requests": db.query(MatchRequest).filter(MatchRequest.status == MatchRequestStatus.REJECTED).count(),
+        "total_requests": 0,
+        "pending_requests": 0,
+        "accepted_requests": 0,
+        "rejected_requests": 0,
     }
 
 
@@ -412,25 +412,13 @@ def delete_profile_completely(
         except Exception:
             pass
 
-    # 2. Remove match requests referencing this profile
-    db.query(MatchRequest).filter(
-        (MatchRequest.bride_profile_id == profile_id)
-        | (MatchRequest.groom_profile_id == profile_id)
-    ).delete(synchronize_session=False)
+    # 2. Remove shared profiles referencing this profile
     db.query(SharedProfile).filter(
         (SharedProfile.shared_profile_id == profile_id)
         | (SharedProfile.recipient_profile_id == profile_id)
     ).delete(synchronize_session=False)
 
-    # 3. Remove receipts, payments, subscriptions, notifications, and devices for this user
-    payment_ids = [
-        p.id for p in db.query(Payment.id).filter(Payment.user_id == user_id).all()
-    ]
-    if payment_ids:
-        db.query(Receipt).filter(Receipt.payment_id.in_(payment_ids)).delete(
-            synchronize_session=False
-        )
-    db.query(Payment).filter(Payment.user_id == user_id).delete(synchronize_session=False)
+    # 3. Remove subscriptions, notifications, and devices for this user
     db.query(Subscription).filter(Subscription.user_id == user_id).delete(synchronize_session=False)
     db.query(Notification).filter(Notification.user_id == user_id).delete(synchronize_session=False)
     db.query(UserDevice).filter(UserDevice.user_id == user_id).delete(synchronize_session=False)
@@ -515,8 +503,8 @@ def monitor_requests(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Monitor all Bride-to-Groom requests across the platform."""
-    query = db.query(MatchRequest)
+    """Match requests are deprecated; return empty list."""
+    return []
     if status_filter:
         query = query.filter(MatchRequest.status == status_filter)
     requests = (
@@ -726,8 +714,8 @@ def list_payments(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """List all payment records."""
-    return db.query(Payment).order_by(Payment.payment_date.desc()).offset(skip).limit(limit).all()
+    """Payments are deprecated; return empty list."""
+    return []
 
 
 @router.patch("/payments/{payment_id}/status", response_model=PaymentOut)

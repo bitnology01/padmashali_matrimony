@@ -158,12 +158,5 @@ def get_my_sent_requests(
     current_user: User = Depends(require_bride),
     db: Session = Depends(get_db),
 ):
-    """Return the logged-in Bride's own sent requests."""
-    bride_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
-    if not bride_profile:
-        return []
-
-    query = db.query(MatchRequest).filter(MatchRequest.bride_profile_id == bride_profile.id)
-    if status_filter:
-        query = query.filter(MatchRequest.status == status_filter)
-    return query.order_by(MatchRequest.request_date.desc()).all()
+    """Match requests are deprecated; return empty list."""
+    return []

@@ -116,27 +116,8 @@ def get_assigned_brides(
     current_user: User = Depends(require_groom),
     db: Session = Depends(get_db),
 ):
-    """List incoming Bride requests addressed to the logged-in Groom."""
-    groom_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
-    if not groom_profile:
-        return []
-
-    if status_filter == MatchRequestStatus.ADMIN_PENDING:
-        return []
-
-    query = db.query(MatchRequest).filter(
-        MatchRequest.groom_profile_id == groom_profile.id,
-        (
-            MatchRequest.status.in_([MatchRequestStatus.PENDING, MatchRequestStatus.ACCEPTED])
-            | (
-                (MatchRequest.status == MatchRequestStatus.REJECTED)
-                & (MatchRequest.responded_by == current_user.id)
-            )
-        ),
-    )
-    if status_filter:
-        query = query.filter(MatchRequest.status == status_filter)
-    return query.order_by(MatchRequest.request_date.desc()).all()
+    """Match requests are deprecated; return empty list."""
+    return []
 
 
 @router.get("/api/groom/assigned-brides/{bride_profile_id}", response_model=ProfilePublicOut)

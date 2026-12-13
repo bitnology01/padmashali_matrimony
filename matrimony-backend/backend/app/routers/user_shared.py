@@ -340,8 +340,8 @@ def get_my_payments(
     current_user: User = Depends(require_bride_or_groom),
     db: Session = Depends(get_db),
 ):
-    """Return the logged-in user's payment history (read-only)."""
-    return db.query(Payment).filter(Payment.user_id == current_user.id).order_by(Payment.id.desc()).all()
+    """Payments are deprecated; return empty list."""
+    return []
 
 
 def _build_receipt_pdf_response(receipt: Receipt, current_user: User, db: Session) -> Response:
