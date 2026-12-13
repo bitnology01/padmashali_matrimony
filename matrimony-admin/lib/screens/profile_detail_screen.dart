@@ -9,7 +9,7 @@ import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/image_crop_dialog.dart';
-import 'payments_screen.dart';
+import 'shared_profiles_screen.dart';
 
 class ProfileDetailScreen extends StatefulWidget {
   final String profileId;
@@ -66,9 +66,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     'We couldn\'t find this profile. It may have been removed.'))),
           );
         }
-
-        final payments = store.paymentsForProfile(profile.id);
-        final requests = store.requestsForProfile(profile.id);
 
         return Scaffold(
           appBar: AppBar(
@@ -166,7 +163,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                profile.id,
+                                profile.uniqueId.trim().isNotEmpty
+                                    ? profile.uniqueId
+                                    : '—',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13,
@@ -250,53 +249,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                               ),
                               const SizedBox(width: 16),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      profile.fullName,
-                                      style: const TextStyle(
-                                        fontSize: 17.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 8),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.background,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border:
-                                            Border.all(color: AppColors.border),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          _heroTableRow(
-                                            'Role',
-                                            profile.gender == ProfileGender.bride
-                                                ? 'Bride'
-                                                : 'Groom',
-                                          ),
-                                          _heroTableRow(
-                                              'Age', '${profile.age} yrs'),
-                                          if (profile.height.isNotEmpty)
-                                            _heroTableRow(
-                                                'Height', profile.height),
-                                          if (profile.maritalStatus.isNotEmpty)
-                                            _heroTableRow(
-                                                'Status', profile.maritalStatus),
-                                          if (profile.occupation.isNotEmpty)
-                                            _heroTableRow(
-                                                'Work', profile.occupation),
-                                          if (profile.displayLocation.isNotEmpty)
-                                            _heroTableRow('Location',
-                                                profile.displayLocation),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  profile.fullName,
+                                  style: const TextStyle(
+                                    fontSize: 17.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -304,12 +263,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  _CredentialsCard(
-                    username: profile.contactNumber.isNotEmpty
-                        ? profile.contactNumber
-                        : profile.username,
                   ),
                   const SizedBox(height: 12),
 
@@ -677,112 +630,40 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             ),
                           ),
                             const SizedBox(height: 12),
-                            SectionCard(
-                              title: 'Biodata',
-                              trailing: TextButton.icon(
-                                onPressed: () => _pickAndReplaceBiodata(
-                                  context,
-                                  store,
-                                  profile,
-                                  biodataPhoto,
-                                ),
-                                icon: Icon(
-                                  biodataPhoto != null
-                                      ? Icons.edit_outlined
-                                      : Icons.upload_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  biodataPhoto != null
-                                      ? tr('Replace Biodata')
-                                      : tr('Upload Biodata'),
-                                ),
-                              ),
-                              child: (biodataPhoto == null ||
-                                      biodataPhoto.imageUrl == null ||
-                                      biodataPhoto.imageUrl!.isEmpty)
-                                  ? Text(
-                                      tr('No biodata uploaded yet.'),
-                                      style: const TextStyle(
-                                          color: AppColors.textSecondary),
-                                    )
-                                  : InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: () => _openFullScreenGallery(
-                                        context,
-                                        imageUrls: [biodataPhoto.imageUrl!],
-                                        title:
-                                            '${profile.fullName} • Biodata',
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(10),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.background,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          border: Border.all(
-                                              color: AppColors.border),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              child: Image.network(
-                                                biodataPhoto.imageUrl!,
-                                                width: 68,
-                                                height: 88,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) =>
-                                                    Container(
-                                                  width: 68,
-                                                  height: 88,
-                                                  color: AppColors
-                                                      .primaryContainer,
-                                                  child: const Icon(
-                                                    Icons.description_outlined,
-                                                    color: AppColors.primary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 14),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    tr('Biodata Document'),
-                                                    style: const TextStyle(
-                                                      fontSize: 14.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color:
-                                                          AppColors.textPrimary,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    tr('Tap to view full screen'),
-                                                    style: const TextStyle(
-                                                      fontSize: 12.5,
-                                                      color: AppColors
-                                                          .textSecondary,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            const Icon(
-                                              Icons.open_in_full_rounded,
-                                              size: 18,
-                                              color: AppColors.primary,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                            LayoutBuilder(
+                              builder: (context, docConstraints) {
+                                final biodataCard = _buildDocumentCard(
+                                  context: context,
+                                  store: store,
+                                  profile: profile,
+                                  docPhoto: biodataPhoto,
+                                  isKundli: false,
+                                );
+                                final kundliCard = _buildDocumentCard(
+                                  context: context,
+                                  store: store,
+                                  profile: profile,
+                                  docPhoto: profile.kundliPhoto,
+                                  isKundli: true,
+                                );
+                                if (docConstraints.maxWidth >= 640) {
+                                  return Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(child: biodataCard),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: kundliCard),
+                                    ],
+                                  );
+                                }
+                                return Column(
+                                  children: [
+                                    biodataCard,
+                                    const SizedBox(height: 12),
+                                    kundliCard,
+                                  ],
+                                );
+                              },
                             ),
                         ],
                       );
@@ -795,6 +676,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     title: '1. BASIC',
                     child: _buildKvRows([
                       ('Name', profile.fullName),
+                      ('Unique ID', profile.uniqueId),
                       (
                         'Gender',
                         profile.gender == ProfileGender.bride
@@ -866,288 +748,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Payment History
-                  SectionCard(
-                    title: 'Payment History (${payments.length})',
-                    trailing: IconButton.filled(
-                      tooltip: 'Add Payment',
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => RecordPaymentDialog(
-                            initialProfileId: profile.id,
-                          ),
-                        );
-                      },
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(30, 30),
-                        fixedSize: const Size(30, 30),
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                    ),
-                    child: payments.isEmpty
-                        ? const Text('No payments recorded.',
-                            style: TextStyle(color: AppColors.textSecondary))
-                        : Column(
-                            children: payments
-                                .map(
-                                  (pay) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(12),
-                                      onTap: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) => PaymentDetailScreen(
-                                                paymentId: pay.id),
-                                          ),
-                                        );
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.all(14),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.background,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          border: Border.all(
-                                              color: AppColors.border),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    pay.receiptNumber,
-                                                    style: const TextStyle(
-                                                      fontSize: 13.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color:
-                                                          AppColors.textPrimary,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    '${paymentModeLabel(pay.paymentMode)} • ${formatDate(pay.paymentDate)}',
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color: AppColors
-                                                          .textSecondary,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.end,
-                                              children: [
-                                                Text(
-                                                  '₹${pay.amount.toStringAsFixed(0)}',
-                                                  style: const TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: AppColors.primary,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                StatusBadge.payment(pay.status),
-                                              ],
-                                            ),
-                                            const SizedBox(width: 6),
-                                            const Icon(
-                                              Icons.chevron_right_rounded,
-                                              size: 20,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Request History
-                  SectionCard(
-                    title: 'Match Request History (${requests.length})',
-                    child: requests.isEmpty
-                        ? const Text('No match requests yet.',
-                            style: TextStyle(color: AppColors.textSecondary))
-                        : Column(
-                            children: requests.map((r) {
-                              final bride = store.getProfileById(r.brideId);
-                              final groom = store.getProfileById(r.groomId);
-
-                              final isAdminPending =
-                                  r.status == MatchRequestStatus.adminPending;
-                              final isCancelled =
-                                  r.status == MatchRequestStatus.cancelled;
-                              final isAdminRejected =
-                                  r.adminAction == 'REJECTED';
-
-                              final Color line1Color;
-                              final Color line2Color;
-                              final Color adminColor;
-                              final IconData adminIcon;
-                              final String adminLabel;
-                              final String adminSubtitle;
-                              final Color groomRingColor;
-                              final String groomSubtitle;
-                              final Color groomSubtitleColor;
-
-                              if (isAdminPending) {
-                                line1Color = AppColors.warning;
-                                line2Color = AppColors.border;
-                                adminColor = AppColors.warning;
-                                adminIcon = Icons.hourglass_top_rounded;
-                                adminLabel = 'Admin Review';
-                                adminSubtitle = 'Pending';
-                                groomRingColor = AppColors.border;
-                                groomSubtitle = 'Awaiting';
-                                groomSubtitleColor = AppColors.textSecondary;
-                              } else if (isAdminRejected) {
-                                final adminDate =
-                                    r.adminActionDate ?? r.responseDate;
-                                line1Color = AppColors.danger;
-                                line2Color = AppColors.border;
-                                adminColor = AppColors.danger;
-                                adminIcon = Icons.close_rounded;
-                                adminLabel = 'Admin Rejected';
-                                adminSubtitle = adminDate != null
-                                    ? formatDate(adminDate)
-                                    : 'Rejected';
-                                groomRingColor = AppColors.border;
-                                groomSubtitle = '—';
-                                groomSubtitleColor = AppColors.textSecondary;
-                              } else if (isCancelled) {
-                                line1Color = AppColors.border;
-                                line2Color = AppColors.border;
-                                adminColor = AppColors.textSecondary;
-                                adminIcon = Icons.block_rounded;
-                                adminLabel = r.adminAction == 'ACCEPTED'
-                                    ? 'Admin Accepted'
-                                    : 'Cancelled';
-                                adminSubtitle = r.adminActionDate != null
-                                    ? formatDate(r.adminActionDate!)
-                                    : 'Cancelled';
-                                groomRingColor = AppColors.border;
-                                groomSubtitle = 'Cancelled';
-                                groomSubtitleColor = AppColors.textSecondary;
-                              } else {
-                                final adminDate = r.adminActionDate ??
-                                    r.responseDate ??
-                                    r.requestDate;
-                                line1Color = AppColors.success;
-                                line2Color =
-                                    r.status == MatchRequestStatus.accepted
-                                        ? AppColors.success
-                                        : r.status == MatchRequestStatus.rejected
-                                            ? AppColors.danger
-                                            : AppColors.primary;
-                                adminColor = AppColors.success;
-                                adminIcon = Icons.check_rounded;
-                                adminLabel = 'Admin Accepted';
-                                adminSubtitle = formatDate(adminDate);
-                                groomRingColor = line2Color;
-                                groomSubtitle = r.responseDate != null
-                                    ? formatDate(r.responseDate!)
-                                    : 'Pending';
-                                groomSubtitleColor =
-                                    r.status == MatchRequestStatus.pending
-                                        ? AppColors.primary
-                                        : AppColors.textSecondary;
-                              }
-
-                              return Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 10),
-                                child: Column(
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 24),
-                                      child: Row(
-                                        children: [
-                                          _ringCircle(
-                                            profile: bride,
-                                            fallbackName: r.brideName,
-                                            ringColor: AppColors.success,
-                                          ),
-                                          Expanded(
-                                            child: Container(
-                                              height: 2.5,
-                                              color: line1Color,
-                                            ),
-                                          ),
-                                          _adminStatusCircle(
-                                            color: adminColor,
-                                            icon: adminIcon,
-                                            filled: !isAdminPending,
-                                          ),
-                                          Expanded(
-                                            child: Container(
-                                              height: 2.5,
-                                              color: line2Color,
-                                            ),
-                                          ),
-                                          _ringCircle(
-                                            profile: groom,
-                                            fallbackName: r.groomName,
-                                            ringColor: groomRingColor,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: _nodeLabels(
-                                            name: r.brideName,
-                                            subtitle: formatDate(r.requestDate),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: _nodeLabels(
-                                            name: adminLabel,
-                                            subtitle: adminSubtitle,
-                                            subtitleColor: adminColor,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: _nodeLabels(
-                                            name: r.groomName,
-                                            subtitle: groomSubtitle,
-                                            subtitleColor: groomSubtitleColor,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                  ),
-                  const SizedBox(height: 12),
-
                   // Account Actions
                   SectionCard(
                     title: 'Account Actions',
@@ -1178,6 +778,27 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                     ),
                     child: Column(
                       children: [
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => SendProfileSelectScreen(
+                                    recipientProfile: profile,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.send_rounded, size: 18),
+                            label: Text(
+                              tr('Send Profile'),
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
@@ -1288,7 +909,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           ],
         ),
         content: Text(
-          'Permanently delete ${profile.fullName} (${profile.id}) along with their account, photos, payments, and match requests from the database? This cannot be undone.',
+          'Permanently delete ${profile.fullName} (${profile.uniqueId.trim().isNotEmpty ? profile.uniqueId.trim() : '—'}) along with their account, photos, and shared records from the database? This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -1446,12 +1067,121 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     });
   }
 
-  Future<void> _pickAndReplaceBiodata(
+  Widget _buildDocumentCard({
+    required BuildContext context,
+    required DemoStore store,
+    required Profile profile,
+    required ProfilePhoto? docPhoto,
+    required bool isKundli,
+  }) {
+    final title = isKundli ? 'Kundli' : 'Biodata';
+    final docTitle = isKundli ? 'Kundli Image' : 'Biodata Document';
+    final emptyMsg =
+        isKundli ? 'No kundli uploaded yet.' : 'No biodata uploaded yet.';
+    final replaceLabel = isKundli ? 'Replace Kundli' : 'Replace Biodata';
+    final uploadLabel = isKundli ? 'Upload Kundli' : 'Upload Biodata';
+    final hasImage =
+        docPhoto != null && docPhoto.imageUrl != null && docPhoto.imageUrl!.isNotEmpty;
+
+    return SectionCard(
+      title: title,
+      trailing: TextButton.icon(
+        onPressed: () => _pickAndReplaceDocument(
+          context,
+          store,
+          profile,
+          docPhoto,
+          isKundli: isKundli,
+        ),
+        icon: Icon(
+          docPhoto != null ? Icons.edit_outlined : Icons.upload_rounded,
+          size: 18,
+        ),
+        label: Text(docPhoto != null ? tr(replaceLabel) : tr(uploadLabel)),
+      ),
+      child: !hasImage
+          ? Text(
+              tr(emptyMsg),
+              style: const TextStyle(color: AppColors.textSecondary),
+            )
+          : InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _openFullScreenGallery(
+                context,
+                imageUrls: [docPhoto.imageUrl!],
+                title: '${profile.fullName} • $title',
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        docPhoto.imageUrl!,
+                        width: 68,
+                        height: 88,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 68,
+                          height: 88,
+                          color: AppColors.primaryContainer,
+                          child: const Icon(
+                            Icons.description_outlined,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(docTitle),
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tr('Tap to view full screen'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.open_in_full_rounded,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Future<void> _pickAndReplaceDocument(
     BuildContext context,
     DemoStore store,
     Profile profile,
-    ProfilePhoto? biodataPhoto,
-  ) async {
+    ProfilePhoto? docPhoto, {
+    required bool isKundli,
+  }) async {
+    final docName = isKundli ? 'kundli' : 'biodata';
     final file = await FilePicker.pickFile(
       type: FileType.image,
     );
@@ -1462,15 +1192,15 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       context,
       bytes: rawBytes,
       filename: file.name,
-      title: 'Crop Biodata Image',
+      title: isKundli ? 'Crop Kundli Image' : 'Crop Biodata Image',
     );
     if (cropped == null || !context.mounted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(tr('Save Biodata Changes?')),
-        content: Text(tr('Are you sure you want to save this biodata image?')),
+        title: Text(tr(isKundli ? 'Save Kundli Changes?' : 'Save Biodata Changes?')),
+        content: Text(tr('Are you sure you want to save this $docName image?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -1488,12 +1218,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     try {
       await runWithSkyBlurLoader(
         context: context,
-        message: 'Saving biodata...\nPlease wait',
+        message: 'Saving $docName...\nPlease wait',
         task: () async {
-          if (biodataPhoto != null && biodataPhoto.backendId != null) {
+          if (docPhoto != null && docPhoto.backendId != null) {
             await store.replacePhotoRemote(
               profile,
-              biodataPhoto,
+              docPhoto,
               cropped.bytes,
               cropped.filename,
             );
@@ -1502,19 +1232,26 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               profile,
               cropped.bytes,
               cropped.filename,
+              photoType: isKundli ? 'kundli' : 'biodata',
             );
           }
         },
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Biodata updated successfully.'))),
+          SnackBar(
+            content: Text(
+              tr(isKundli
+                  ? 'Kundli updated successfully.'
+                  : 'Biodata updated successfully.'),
+            ),
+          ),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update biodata: $e')),
+          SnackBar(content: Text('Failed to update $docName: $e')),
         );
       }
     }
@@ -1812,6 +1549,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // Basic
   late final TextEditingController _name =
       TextEditingController(text: widget.profile.fullName);
+  late final TextEditingController _uniqueId =
+      TextEditingController(text: widget.profile.uniqueId);
   late final TextEditingController _height =
       TextEditingController(text: widget.profile.height);
   late int _heightFeet = _parseFeet(widget.profile.height);
@@ -1913,6 +1652,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void dispose() {
     for (final c in [
       _name,
+      _uniqueId,
       _height,
       _maritalStatus,
       _motherTongue,
@@ -1985,6 +1725,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _saving = true);
     final updated = widget.profile.copyWith(
       fullName: _name.text.trim(),
+      uniqueId: _uniqueId.text.trim(),
       height: _height.text.trim(),
       maritalStatus: _maritalStatus.text.trim(),
       motherTongue: _motherTongue.text.trim(),
@@ -2068,6 +1809,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Column(
                   children: [
                     _editField(_name, 'Name'),
+                    const SizedBox(height: 12),
+                    _editField(_uniqueId, 'Unique ID'),
                     const SizedBox(height: 12),
                     Row(
                       children: [

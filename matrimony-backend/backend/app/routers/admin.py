@@ -21,6 +21,7 @@ from app.models import (
     ProfileImage,
     ProfileStatus,
     Receipt,
+    SharedProfile,
     Subscription,
     SubscriptionStatus,
     User,
@@ -41,6 +42,8 @@ from app.schemas.schemas import (
     PaymentOut,
     PaymentStatusUpdate,
     ProfileStatusUpdate,
+    SharedProfileCreate,
+    SharedProfileOut,
     SubscriptionOut,
 )
 from app.services.audit_service import log_admin_action
@@ -143,6 +146,19 @@ def create_account_and_profile(
                     )
 
         profile_code = _next_profile_code(db, payload.gender)
+        unique_id_val = (payload.profile.unique_id or "").strip() or None
+        if unique_id_val:
+            dup_uid = (
+                db.query(Profile.id)
+                .filter(func.lower(Profile.unique_id) == unique_id_val.lower())
+                .first()
+            )
+            if dup_uid:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A user with this Unique ID already exists.",
+                )
+
         username = profile_code.lower()
         temp_password = (
             payload.profile.date_of_birth.strftime("%d-%m-%Y")
@@ -164,6 +180,7 @@ def create_account_and_profile(
         db.flush()
 
         profile_data = payload.profile.model_dump()
+        profile_data["unique_id"] = unique_id_val
         profile = Profile(
             user_id=user.id,
             profile_code=profile_code,
@@ -176,9 +193,12 @@ def create_account_and_profile(
         db.flush()
 
         app_settings = db.query(AppSetting).first()
-        sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
-        start_date = payload.payment_date or ist_today()
-        expiry_date = start_date + timedelta(days=sub_days)
+        start_date = payload.subscription_start_date or payload.payment_date or ist_today()
+        if payload.subscription_expiry_date is not None:
+            expiry_date = payload.subscription_expiry_date
+        else:
+            sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
+            expiry_date = start_date + timedelta(days=sub_days)
 
         initial_sub_status = (
             SubscriptionStatus.CANCELLED
@@ -195,23 +215,6 @@ def create_account_and_profile(
         db.flush()
 
         receipt_number = None
-        if payload.amount is not None:
-            payment = Payment(
-                user_id=user.id,
-                subscription_id=subscription.id,
-                amount=payload.amount,
-                payment_date=start_date,
-                payment_mode=payload.payment_mode,
-                transaction_reference=payload.transaction_reference,
-                payment_status=payload.payment_status,
-                admin_remarks=payload.admin_remarks,
-                created_by=current_user.id,
-            )
-            db.add(payment)
-            db.flush()
-
-            receipt_number = f"RCPT-{start_date.strftime('%Y%m%d')}-{payment.id:05d}"
-            db.add(Receipt(payment_id=payment.id, receipt_number=receipt_number))
 
         log_admin_action(
             db,
@@ -304,8 +307,34 @@ def update_profile(
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if "unique_id" in updates:
+        uid_val = (updates["unique_id"] or "").strip() or None
+        if uid_val:
+            dup_uid = (
+                db.query(Profile.id)
+                .filter(
+                    func.lower(Profile.unique_id) == uid_val.lower(),
+                    Profile.id != profile_id,
+                )
+                .first()
+            )
+            if dup_uid:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A user with this Unique ID already exists.",
+                )
+        updates["unique_id"] = uid_val
+
+    for field, value in updates.items():
         setattr(profile, field, value)
+
+    if "date_of_birth" in updates and updates["date_of_birth"] is not None:
+        linked_user = db.get(User, profile.user_id)
+        if linked_user and linked_user.role != UserRole.ADMIN:
+            dob_pass = updates["date_of_birth"].strftime("%d-%m-%Y")
+            linked_user.password_hash = hash_password(dob_pass)
+            linked_user.admin_encrypted_password = encrypt_admin_password(dob_pass)
 
     log_admin_action(db, current_user.id, "UPDATE_PROFILE", profile.profile_code)
     db.commit()
@@ -387,6 +416,10 @@ def delete_profile_completely(
     db.query(MatchRequest).filter(
         (MatchRequest.bride_profile_id == profile_id)
         | (MatchRequest.groom_profile_id == profile_id)
+    ).delete(synchronize_session=False)
+    db.query(SharedProfile).filter(
+        (SharedProfile.shared_profile_id == profile_id)
+        | (SharedProfile.recipient_profile_id == profile_id)
     ).delete(synchronize_session=False)
 
     # 3. Remove receipts, payments, subscriptions, notifications, and devices for this user
@@ -1069,3 +1102,132 @@ async def ocr_biodata(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Please proceed with manual entry, currently OCR extraction is not working.",
         )
+
+
+@router.get("/shared-profiles", response_model=list[SharedProfileOut])
+def list_shared_profiles(
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """List all profiles shared by Admin (sender/shared -> recipient)."""
+    shares = db.query(SharedProfile).order_by(SharedProfile.shared_at.desc()).all()
+    if not shares:
+        return []
+
+    profile_ids = {s.shared_profile_id for s in shares} | {s.recipient_profile_id for s in shares}
+    profiles_by_id = {
+        p.id: _attach_signed_urls(p)
+        for p in db.query(Profile)
+        .options(joinedload(Profile.images))
+        .filter(Profile.id.in_(profile_ids))
+        .all()
+    }
+
+    out: list[SharedProfileOut] = []
+    for s in shares:
+        sp = profiles_by_id.get(s.shared_profile_id)
+        rp = profiles_by_id.get(s.recipient_profile_id)
+        if not sp or not rp:
+            continue
+        out.append(
+            SharedProfileOut(
+                id=s.id,
+                shared_profile_id=s.shared_profile_id,
+                recipient_profile_id=s.recipient_profile_id,
+                shared_at=s.shared_at,
+                shared_profile=AdminProfileOut.model_validate(sp) if False else sp,
+                recipient_profile=rp,
+            )
+        )
+    return out
+
+
+@router.post("/shared-profiles", response_model=SharedProfileOut, status_code=status.HTTP_201_CREATED)
+def share_profile_with_user(
+    payload: SharedProfileCreate,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Unidirectionally share `shared_profile_id` (A) with `recipient_profile_id` (B)."""
+    if payload.shared_profile_id == payload.recipient_profile_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot share a profile with itself")
+
+    shared_profile = (
+        db.query(Profile)
+        .options(joinedload(Profile.images))
+        .filter(Profile.id == payload.shared_profile_id)
+        .first()
+    )
+    recipient_profile = (
+        db.query(Profile)
+        .options(joinedload(Profile.images))
+        .filter(Profile.id == payload.recipient_profile_id)
+        .first()
+    )
+    if not shared_profile or not recipient_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    if shared_profile.gender == recipient_profile.gender:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Shared profile and recipient must be opposite genders",
+        )
+
+    existing = (
+        db.query(SharedProfile)
+        .filter(
+            SharedProfile.shared_profile_id == payload.shared_profile_id,
+            SharedProfile.recipient_profile_id == payload.recipient_profile_id,
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This profile has already been shared with this user",
+        )
+
+    share = SharedProfile(
+        shared_profile_id=payload.shared_profile_id,
+        recipient_profile_id=payload.recipient_profile_id,
+        shared_by=current_user.id,
+    )
+    db.add(share)
+    create_notification(
+        db,
+        user_id=recipient_profile.user_id,
+        title="Profile Shared by Admin",
+        message=f"Admin shared {shared_profile.full_name}'s profile with you. Open Admin Shared to view full details.",
+        notification_type="ADMIN_SHARED_PROFILE",
+    )
+    log_admin_action(
+        db,
+        current_user.id,
+        "SHARE_PROFILE",
+        f"{shared_profile.profile_code} -> {recipient_profile.profile_code}",
+    )
+    db.commit()
+    db.refresh(share)
+
+    return SharedProfileOut(
+        id=share.id,
+        shared_profile_id=share.shared_profile_id,
+        recipient_profile_id=share.recipient_profile_id,
+        shared_at=share.shared_at,
+        shared_profile=_attach_signed_urls(shared_profile),
+        recipient_profile=_attach_signed_urls(recipient_profile),
+    )
+
+
+@router.delete("/shared-profiles/{share_id}")
+def delete_shared_profile(
+    share_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    share = db.get(SharedProfile, share_id)
+    if not share:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share record not found")
+    db.delete(share)
+    db.commit()
+    return {"message": "Share record removed"}

@@ -199,17 +199,29 @@ class BackendMapper {
     final lifestyle = (json['lifestyle_details'] as Map?)?.cast<String, dynamic>() ?? {};
 
     final imagesRaw = (json['images'] as List?) ?? const [];
-    final photos = imagesRaw.map((img) {
+    ProfilePhoto? kundliPhoto;
+    final photos = <ProfilePhoto>[];
+    for (final img in imagesRaw) {
       final m = (img as Map).cast<String, dynamic>();
-      return ProfilePhoto(
+      final displayOrder = (m['display_order'] as num?)?.toInt() ?? 1;
+      final photo = ProfilePhoto(
         id: m['id'].toString(),
         backendId: (m['id'] as num?)?.toInt(),
-        label: (m['is_primary'] == true) ? 'Primary' : 'Photo ${m['display_order'] ?? ''}',
+        label: displayOrder == 99
+            ? 'Kundli'
+            : (m['is_primary'] == true)
+                ? 'Primary'
+                : 'Photo ${m['display_order'] ?? ''}',
         imageUrl: m['image_url']?.toString(),
         cloudinaryPublicId: m['cloudinary_public_id']?.toString(),
         isPrimary: m['is_primary'] == true,
       );
-    }).toList();
+      if (displayOrder == 99) {
+        kundliPhoto = photo;
+      } else {
+        photos.add(photo);
+      }
+    }
 
     final createdAt = parseDate(json['created_at']);
     final subStart = subscriptionJson != null
@@ -225,6 +237,7 @@ class BackendMapper {
 
     return Profile(
       id: profileCode,
+      uniqueId: (json['unique_id'] ?? '').toString(),
       backendId: (json['id'] as num?)?.toInt(),
       userId: (json['user_id'] as num?)?.toInt(),
       gender: gender,
@@ -287,6 +300,7 @@ class BackendMapper {
       otherDetails: (json['other_details'] ?? '').toString(),
       adminRemarks: (json['admin_remarks'] ?? '').toString(),
       photos: photos,
+      kundliPhoto: kundliPhoto,
     );
   }
 
@@ -304,6 +318,7 @@ class BackendMapper {
 
     return {
       'full_name': p.fullName.trim(),
+      'unique_id': nonEmpty(p.uniqueId),
       'date_of_birth': toIsoDate(p.dateOfBirth),
       'height_cm': parseHeightToCm(p.height),
       'marital_status': nonEmpty(p.maritalStatus),

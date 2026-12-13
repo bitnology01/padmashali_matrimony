@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models import MatchRequestStatus, PaymentMode, PaymentStatus, ProfileStatus, SubscriptionStatus, UserRole
 
@@ -51,26 +51,30 @@ class ProfileImageOut(BaseModel):
     display_order: int
 
 
+_DISALLOWED_FAMILY_KEYS = {"family_type_and_location", "family_notes"}
+
+
+def _sanitize_family_details(value: dict[str, Any] | None) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    return {k: v for k, v in value.items() if k not in _DISALLOWED_FAMILY_KEYS}
+
+
 class ProfileBase(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
+    unique_id: str | None = Field(default=None, max_length=80)
     date_of_birth: date | None = None
     height_cm: int | None = Field(default=None, ge=100, le=250)
     marital_status: str | None = None
     religion: str | None = None
     caste: str | None = None
     gotra: str | None = None
-    community_details: str | None = None
     mother_tongue: str | None = None
     known_languages: str | None = None
-    native_place: str | None = None
     contact_number: str | None = None
     whatsapp_number: str | None = None
     education: str | None = None
-    institution: str | None = None
-    education_field: str | None = None
     occupation: str | None = None
-    employer_or_business: str | None = None
-    work_location: str | None = None
     income: Decimal | None = None
     address: dict[str, Any] | None = None
     horoscope_details: dict[str, Any] | None = None
@@ -79,6 +83,11 @@ class ProfileBase(BaseModel):
     partner_preferences: dict[str, Any] | None = None
     about_me: str | None = None
     other_details: str | None = None
+
+    @field_validator("family_details")
+    @classmethod
+    def strip_family_extra_keys(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _sanitize_family_details(value)
 
 
 class UserProfileUpdate(BaseModel):
@@ -89,22 +98,21 @@ class UserProfileUpdate(BaseModel):
     religion: str | None = None
     caste: str | None = None
     gotra: str | None = None
-    community_details: str | None = None
     mother_tongue: str | None = None
     known_languages: str | None = None
-    native_place: str | None = None
     education: str | None = None
-    institution: str | None = None
-    education_field: str | None = None
     occupation: str | None = None
-    employer_or_business: str | None = None
-    work_location: str | None = None
     income: Decimal | None = None
     address: dict[str, Any] | None = None
     horoscope_details: dict[str, Any] | None = None
     family_details: dict[str, Any] | None = None
     lifestyle_details: dict[str, Any] | None = None
     other_details: str | None = None
+
+    @field_validator("family_details")
+    @classmethod
+    def strip_family_extra_keys(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _sanitize_family_details(value)
 
 
 class ProfilePublicOut(ProfileBase):
@@ -150,6 +158,8 @@ class AdminCreateAccountRequest(BaseModel):
     transaction_reference: str | None = None
     payment_status: PaymentStatus = PaymentStatus.PAID
     subscription_days: int | None = Field(default=None, ge=1, le=3650)
+    subscription_start_date: date | None = None
+    subscription_expiry_date: date | None = None
 
 
 class AdminCreateAccountResponse(BaseModel):
@@ -197,6 +207,8 @@ class PaymentCreate(BaseModel):
     transaction_reference: str | None = None
     payment_status: PaymentStatus = PaymentStatus.PAID
     subscription_days: int | None = Field(default=None, ge=1, le=3650)
+    subscription_start_date: date | None = None
+    subscription_expiry_date: date | None = None
     admin_remarks: str | None = None
 
 
@@ -281,3 +293,19 @@ class CompanyDetailOut(BaseModel):
     privacy_policy: str | None = None
     digital_signature_url: str | None = None
     bitnology_website_url: str = "https://bitnology.in"
+
+
+class SharedProfileCreate(BaseModel):
+    shared_profile_id: int
+    recipient_profile_id: int
+
+
+class SharedProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    shared_profile_id: int
+    recipient_profile_id: int
+    shared_at: datetime
+    shared_profile: ProfilePublicOut | None = None
+    recipient_profile: ProfilePublicOut | None = None

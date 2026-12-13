@@ -74,7 +74,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? <Profile>[]
             : profiles.where((p) {
                 final q = _query.toLowerCase();
-                return p.id.toLowerCase().contains(q) ||
+                return p.uniqueId.toLowerCase().contains(q) ||
+                    p.id.toLowerCase().contains(q) ||
                     p.fullName.toLowerCase().contains(q) ||
                     p.contactNumber.toLowerCase().contains(q);
               }).toList();

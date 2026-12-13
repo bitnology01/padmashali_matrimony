@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from sqlalchemy import or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -16,7 +16,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models import AppSetting, CompanyDetail, User, UserDevice, UserRole
+from app.models import AppSetting, CompanyDetail, Profile, User, UserDevice, UserRole
 from app.schemas.schemas import (
     ChangePasswordRequest,
     CompanyDetailOut,
@@ -33,11 +33,37 @@ limiter = Limiter(key_func=get_remote_address)
 @router.post("/api/auth/login", response_model=TokenResponse)
 @limiter.limit("10/minute")
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate Admin, Bride, or Groom and return JWT tokens + role."""
+    """Authenticate Admin (username/password) or Bride/Groom (unique_id/birthdate)."""
     identifier = payload.username.strip()
-    user = db.query(User).filter(or_(User.username == identifier, User.mobile_number == identifier)).first()
-    if not user or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
+    secret = payload.password.strip()
+
+    matched_profile = (
+        db.query(Profile)
+        .filter(func.lower(Profile.unique_id) == identifier.lower())
+        .first()
+    )
+    if matched_profile:
+        user = db.get(User, matched_profile.user_id)
+        dob_matches = (
+            matched_profile.date_of_birth is not None
+            and matched_profile.date_of_birth.strftime("%d-%m-%Y") == secret
+        )
+        if not user or not (dob_matches or verify_password(secret, user.password_hash)):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid Unique ID or Birth Date",
+            )
+    else:
+        user = (
+            db.query(User)
+            .filter(User.username == identifier, User.role == UserRole.ADMIN)
+            .first()
+        )
+        if not user or not verify_password(payload.password, user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid Unique ID or Birth Date",
+            )
 
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is suspended or deactivated")

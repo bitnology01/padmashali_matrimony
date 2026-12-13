@@ -41,6 +41,7 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
           if (_query.trim().isNotEmpty) {
             final q = _query.toLowerCase();
             return p.fullName.toLowerCase().contains(q) ||
+                p.uniqueId.toLowerCase().contains(q) ||
                 p.id.toLowerCase().contains(q) ||
                 p.contactNumber.toLowerCase().contains(q);
           }

@@ -357,9 +357,12 @@ class ApiClient {
     required int profileId,
     required Uint8List bytes,
     required String filename,
+    String? photoType,
   }) =>
       _uploadImage(
-        path: '/api/profiles/$profileId/images',
+        path: photoType != null
+            ? '/api/profiles/$profileId/images?photo_type=$photoType'
+            : '/api/profiles/$profileId/images',
         bytes: bytes,
         filename: filename,
       );

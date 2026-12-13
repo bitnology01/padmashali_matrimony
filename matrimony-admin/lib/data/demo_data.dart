@@ -14,6 +14,7 @@ class DemoStore extends ChangeNotifier {
   final List<Profile> _profiles = [];
   final List<PaymentRecord> _payments = [];
   final List<MatchRequest> _requests = [];
+  final List<SharedProfileRecord> _sharedProfiles = [];
   final List<AdminNotification> _notifications = [];
   final List<ActivityLogEntry> _activityLogs = [];
   DashboardStats _dashboardStats = const DashboardStats();
@@ -45,6 +46,8 @@ class DemoStore extends ChangeNotifier {
       _profiles.where((p) => p.gender == ProfileGender.groom).toList();
   List<PaymentRecord> get payments => List.unmodifiable(_payments);
   List<MatchRequest> get requests => List.unmodifiable(_requests);
+  List<SharedProfileRecord> get sharedProfiles =>
+      List.unmodifiable(_sharedProfiles);
   List<AdminNotification> get notifications =>
       List.unmodifiable(_notifications);
   List<ActivityLogEntry> get activityLogs => List.unmodifiable(_activityLogs);
@@ -98,6 +101,7 @@ class DemoStore extends ChangeNotifier {
     _profiles.clear();
     _payments.clear();
     _requests.clear();
+    _sharedProfiles.clear();
     _notifications.clear();
     _activityLogs.clear();
     _dashboardStats = const DashboardStats();
@@ -121,6 +125,7 @@ class DemoStore extends ChangeNotifier {
         _api.get('/api/admin/settings'),
         _api.get('/api/company-details'),
         _api.get('/api/notifications', query: {'limit': 100}),
+        _api.get('/api/admin/shared-profiles').catchError((_) => <dynamic>[]),
       ]);
 
       // 1. Dashboard stats
@@ -256,6 +261,32 @@ class DemoStore extends ChangeNotifier {
           );
         }));
 
+      // 5b. Admin shared profiles
+      final sharedRaw = (results.length > 9 ? results[9] as List? : null) ?? const [];
+      _sharedProfiles
+        ..clear()
+        ..addAll(sharedRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          final spId = (m['shared_profile_id'] as num?)?.toInt() ?? 0;
+          final rpId = (m['recipient_profile_id'] as num?)?.toInt() ?? 0;
+          final spJson = m['shared_profile'] as Map?;
+          final rpJson = m['recipient_profile'] as Map?;
+          return SharedProfileRecord(
+            id: (m['id'] as num?)?.toInt() ?? 0,
+            sharedProfileId: spId,
+            recipientProfileId: rpId,
+            sharedAt: BackendMapper.parseDate(m['shared_at']),
+            sharedProfile: getProfileByBackendId(spId) ??
+                (spJson != null
+                    ? BackendMapper.profileFromJson(spJson.cast<String, dynamic>())
+                    : null),
+            recipientProfile: getProfileByBackendId(rpId) ??
+                (rpJson != null
+                    ? BackendMapper.profileFromJson(rpJson.cast<String, dynamic>())
+                    : null),
+          );
+        }));
+
       // 6. Activity logs
       final logsRaw = (results[5] as List?) ?? const [];
       _activityLogs
@@ -360,6 +391,8 @@ class DemoStore extends ChangeNotifier {
     required Profile profile,
     PaymentRecord? payment,
     int? subscriptionDays,
+    DateTime? subscriptionStartDate,
+    DateTime? subscriptionExpiryDate,
     List<({Uint8List bytes, String filename})> photoFiles = const [],
   }) async {
     final body = <String, dynamic>{
@@ -370,15 +403,10 @@ class DemoStore extends ChangeNotifier {
           ? null
           : profile.adminRemarks.trim(),
       if (subscriptionDays != null) 'subscription_days': subscriptionDays,
-      if (payment != null) ...{
-        'amount': payment.amount,
-        'payment_date': BackendMapper.toIsoDate(payment.paymentDate),
-        'payment_mode': BackendMapper.paymentModeToApi(payment.paymentMode),
-        'transaction_reference': payment.transactionReference.trim().isEmpty
-            ? null
-            : payment.transactionReference.trim(),
-        'payment_status': BackendMapper.paymentStatusToApi(payment.status),
-      },
+      if (subscriptionStartDate != null)
+        'subscription_start_date': BackendMapper.toIsoDate(subscriptionStartDate),
+      if (subscriptionExpiryDate != null)
+        'subscription_expiry_date': BackendMapper.toIsoDate(subscriptionExpiryDate),
     };
 
     final resp =
@@ -478,11 +506,31 @@ class DemoStore extends ChangeNotifier {
     await loadAllFromBackend();
   }
 
+  Future<void> shareProfileRemote({
+    required Profile sharedProfile,
+    required Profile recipientProfile,
+  }) async {
+    if (sharedProfile.backendId == null || recipientProfile.backendId == null) {
+      throw const ApiException('Missing backend profile ID');
+    }
+    await _api.post('/api/admin/shared-profiles', body: {
+      'shared_profile_id': sharedProfile.backendId,
+      'recipient_profile_id': recipientProfile.backendId,
+    });
+    await loadAllFromBackend();
+  }
+
+  Future<void> deleteSharedProfileRemote(int shareId) async {
+    await _api.delete('/api/admin/shared-profiles/$shareId');
+    await loadAllFromBackend();
+  }
+
   Future<void> uploadPhotoRemote(
     Profile profile,
     Uint8List bytes,
-    String filename,
-  ) async {
+    String filename, {
+    String? photoType,
+  }) async {
     if (profile.backendId == null) {
       throw const ApiException('Missing backend profile ID');
     }
@@ -490,6 +538,7 @@ class DemoStore extends ChangeNotifier {
       profileId: profile.backendId!,
       bytes: bytes,
       filename: filename,
+      photoType: photoType,
     );
     await loadAllFromBackend();
   }

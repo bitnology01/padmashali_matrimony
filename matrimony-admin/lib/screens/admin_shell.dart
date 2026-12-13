@@ -9,8 +9,7 @@ import 'dashboard_screen.dart';
 import 'general_screens.dart';
 import 'login_screen.dart';
 import 'operations_screens.dart';
-import 'payments_screen.dart';
-import 'requests_screen.dart';
+import 'shared_profiles_screen.dart';
 
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
@@ -20,7 +19,7 @@ class AdminShell extends StatefulWidget {
 }
 
 class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
-  int _selectedIndex = 1;
+  int _selectedIndex = 0;
   DateTime _lastTabRefresh = DateTime.now();
 
   @override
@@ -47,8 +46,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
   static const List<({String label, IconData icon})> _navItems = [
     (label: 'Dashboard', icon: Icons.dashboard_outlined),
-    (label: 'Connections', icon: Icons.favorite_border_rounded),
-    (label: 'Payments', icon: Icons.receipt_long_outlined),
+    (label: 'Profiles Shared', icon: Icons.send_and_archive_outlined),
     (label: 'Subscriptions', icon: Icons.card_membership_outlined),
     (label: 'Reports', icon: Icons.bar_chart_rounded),
     (label: 'Settings', icon: Icons.settings_outlined),
@@ -70,16 +68,14 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       case 0:
         return DashboardScreen(onNavigateTab: _selectIndex);
       case 1:
-        return const RequestsScreen();
+        return const SharedProfilesScreen();
       case 2:
-        return const PaymentsScreen();
-      case 3:
         return const SubscriptionsScreen();
-      case 4:
+      case 3:
         return const ReportsScreen();
-      case 5:
+      case 4:
         return const SettingsScreen();
-      case 6:
+      case 5:
         return const AboutUsScreen();
       default:
         return DashboardScreen(onNavigateTab: _selectIndex);
@@ -327,51 +323,103 @@ class _SidebarContent extends StatelessWidget {
               ),
             ),
             const Divider(height: 1, color: AppColors.border),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                  ),
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(tr('Confirm Logout')),
-                        content: Text(
-                          tr('Are you sure you want to logout from the Admin portal?'),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: Text(tr('Cancel')),
-                          ),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.danger,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: Text(tr('Logout')),
-                          ),
-                        ],
+            AnimatedBuilder(
+              animation: AppLanguage.instance,
+              builder: (context, _) {
+                final isMr = AppLanguage.instance.code == 'mr';
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                  child: ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    leading: const Icon(
+                      Icons.language_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    title: Text(
+                      tr('Language'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
                       ),
-                    );
-                    if (confirmed != true || !context.mounted) return;
-                    await ApiClient.instance.logout();
-                    DemoStore.instance.clearAll();
-                    if (!context.mounted) return;
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (_) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.logout_rounded, size: 18),
-                  label: Text(tr('Logout')),
+                    ),
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        isMr ? 'मराठी' : 'English',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    onTap: () => AppLanguage.instance
+                        .setLanguage(isMr ? 'en' : 'mr'),
+                  ),
+                );
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
+              child: ListTile(
+                dense: true,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
+                leading: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.danger,
+                  size: 20,
+                ),
+                title: Text(
+                  tr('Logout'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.danger,
+                  ),
+                ),
+                onTap: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(tr('Confirm Logout')),
+                      content: Text(
+                        tr('Are you sure you want to logout from the Admin portal?'),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text(tr('Cancel')),
+                        ),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.danger,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text(tr('Logout')),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !context.mounted) return;
+                  await ApiClient.instance.logout();
+                  DemoStore.instance.clearAll();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (_) => false,
+                  );
+                },
               ),
             ),
           ],

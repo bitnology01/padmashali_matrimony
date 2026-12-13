@@ -96,6 +96,7 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
           if (!p.isLoggedIn || p.userId == null) return false;
           if (q.isEmpty) return true;
           return p.fullName.toLowerCase().contains(q) ||
+              p.uniqueId.toLowerCase().contains(q) ||
               p.id.toLowerCase().contains(q) ||
               p.username.toLowerCase().contains(q) ||
               p.contactNumber.toLowerCase().contains(q);
@@ -261,7 +262,9 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            p.id,
+                                            p.uniqueId.trim().isNotEmpty
+                                                ? p.uniqueId.trim()
+                                                : '—',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(

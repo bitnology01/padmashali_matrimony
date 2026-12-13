@@ -105,6 +105,7 @@ class Profile(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), unique=True, nullable=False, index=True)
     profile_code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
+    unique_id: Mapped[str | None] = mapped_column(String(80), unique=True, nullable=True, index=True)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
     gender: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # BRIDE / GROOM
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -279,3 +280,16 @@ class CompanyDetail(Base):
     privacy_policy: Mapped[str | None] = mapped_column(Text, nullable=True)
     digital_signature_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class SharedProfile(Base):
+    __tablename__ = "shared_profiles"
+    __table_args__ = (
+        UniqueConstraint("shared_profile_id", "recipient_profile_id", name="uq_shared_recipient"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    shared_profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    shared_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    shared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)

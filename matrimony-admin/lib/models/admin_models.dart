@@ -64,6 +64,7 @@ class ProfilePhoto {
 
 class Profile {
   final String id; // e.g., BRD1001, GRM1001
+  final String uniqueId; // Admin-assigned login Unique ID
   final int? backendId;
   final int? userId;
   final ProfileGender gender;
@@ -137,9 +138,11 @@ class Profile {
   // Photos (max 3)
   final String? avatarAsset;
   final List<ProfilePhoto> photos;
+  final ProfilePhoto? kundliPhoto;
 
   const Profile({
     required this.id,
+    this.uniqueId = '',
     this.backendId,
     this.userId,
     required this.gender,
@@ -197,6 +200,7 @@ class Profile {
     this.adminRemarks = '',
     this.avatarAsset,
     this.photos = const [],
+    this.kundliPhoto,
   });
 
   String get displayLocation =>
@@ -242,6 +246,7 @@ class Profile {
   }
 
   Profile copyWith({
+    String? uniqueId,
     int? backendId,
     int? userId,
     bool? isLoggedIn,
@@ -296,9 +301,11 @@ class Profile {
     String? adminRemarks,
     String? avatarAsset,
     List<ProfilePhoto>? photos,
+    ProfilePhoto? kundliPhoto,
   }) {
     return Profile(
       id: id,
+      uniqueId: uniqueId ?? this.uniqueId,
       backendId: backendId ?? this.backendId,
       userId: userId ?? this.userId,
       gender: gender,
@@ -359,6 +366,7 @@ class Profile {
       adminRemarks: adminRemarks ?? this.adminRemarks,
       avatarAsset: avatarAsset ?? this.avatarAsset,
       photos: photos ?? this.photos,
+      kundliPhoto: kundliPhoto ?? this.kundliPhoto,
     );
   }
 }
@@ -632,4 +640,22 @@ class CompanyDetailsData {
       digitalSignatureUrl: digitalSignatureUrl ?? this.digitalSignatureUrl,
     );
   }
+}
+
+class SharedProfileRecord {
+  final int id;
+  final int sharedProfileId;
+  final int recipientProfileId;
+  final DateTime sharedAt;
+  final Profile? sharedProfile;
+  final Profile? recipientProfile;
+
+  const SharedProfileRecord({
+    required this.id,
+    required this.sharedProfileId,
+    required this.recipientProfileId,
+    required this.sharedAt,
+    this.sharedProfile,
+    this.recipientProfile,
+  });
 }

@@ -44,6 +44,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
 
   // 1. BASIC
   final _fullName = TextEditingController();
+  final _uniqueId = TextEditingController();
   DateTime _dob = DateTime(1999, 6, 15);
   int _heightFeet = 5;
   int _heightInches = 5;
@@ -209,25 +210,16 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _scrollController = ScrollController();
   bool _submitting = false;
 
-  // Payment
-  bool _recordPayment = true;
-  final _amount = TextEditingController(text: '2500');
-  final _partialAmount = TextEditingController(text: '1500');
-  final _pendingAmount = TextEditingController(text: '1000');
+  // Subscription
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime(
     DateTime.now().year + 1,
     DateTime.now().month,
     DateTime.now().day,
   );
-  PaymentMode _paymentMode = PaymentMode.upi;
-  final _txRef = TextEditingController();
-  PaymentStatus _paymentStatus = PaymentStatus.paid;
-  final _paymentRemarks = TextEditingController();
 
   // Creation result
   Profile? _createdProfile;
-  PaymentRecord? _createdPayment;
   String _tempPassword = '';
 
   @override
@@ -271,6 +263,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     _scrollController.dispose();
     for (final c in [
       _fullName,
+      _uniqueId,
       _height,
       _religion,
       _caste,
@@ -317,11 +310,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _aboutMe,
       _otherDetails,
       _adminRemarks,
-      _amount,
-      _partialAmount,
-      _pendingAmount,
-      _txRef,
-      _paymentRemarks,
     ]) {
       c.dispose();
     }
@@ -574,6 +562,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
 
     final profile = Profile(
       id: id,
+      uniqueId: _uniqueId.text.trim(),
       gender: _gender,
       username: username.isEmpty ? id.toLowerCase() : username,
       accountStatus: AccountStatus.active,
@@ -656,48 +645,19 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       photos: List.from(_photos),
     );
 
-    PaymentRecord? payment;
-    if (_recordPayment) {
-      final isPartial = _paymentStatus == PaymentStatus.partial;
-      final amt = isPartial
-          ? (double.tryParse(_partialAmount.text.trim()) ?? 0)
-          : (double.tryParse(_amount.text.trim()) ?? 0);
-      final pendingText = _pendingAmount.text.trim();
-      final baseRemarks = _paymentRemarks.text.trim();
-      final remarks = isPartial && pendingText.isNotEmpty
-          ? (baseRemarks.isEmpty
-              ? 'Pending: ₹$pendingText'
-              : '$baseRemarks • Pending: ₹$pendingText')
-          : baseRemarks;
-      payment = PaymentRecord(
-        id: 'PAY-${DateTime.now().millisecondsSinceEpoch}',
-        receiptNumber: store.nextReceiptNumber(),
-        profileId: id,
-        customerName: name,
-        amount: amt,
-        paymentDate: now,
-        paymentMode: _paymentMode,
-        transactionReference: _txRef.text.trim(),
-        subscriptionStart: subStart,
-        subscriptionExpiry: subExpiry,
-        status: _paymentStatus,
-        adminRemarks: remarks,
-      );
-    }
-
     final subDays = subExpiry.difference(subStart).inDays.clamp(1, 3650);
     try {
       final result = await store.createAccountRemote(
         profile: profile,
-        payment: payment,
         subscriptionDays: subDays,
+        subscriptionStartDate: subStart,
+        subscriptionExpiryDate: subExpiry,
         photoFiles: _photoFiles,
       );
       if (!mounted) return;
       setState(() {
         _submitting = false;
         _createdProfile = result.profile;
-        _createdPayment = result.payment;
         _tempPassword = result.tempPassword;
         _step = 5;
       });
@@ -1312,6 +1272,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     final missing = <String>[];
     if (_formSubStep == 0) {
       if (_fullName.text.trim().length < 2) missing.add('Full name');
+      if (_uniqueId.text.trim().isEmpty) missing.add('Unique ID');
       if (_maritalStatus.trim().isEmpty) missing.add('Marital status');
       if (_religion.text.trim().isEmpty) missing.add('Religion');
       if (_caste.text.trim().isEmpty) missing.add('Caste');
@@ -1400,6 +1361,15 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 child: TextField(
                   controller: _fullName,
                   decoration: skyInputDecoration('Enter full name'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              LabeledField(
+                label: 'Unique ID',
+                isRequired: true,
+                child: TextField(
+                  controller: _uniqueId,
+                  decoration: skyInputDecoration('Enter login unique ID'),
                 ),
               ),
               const SizedBox(height: 14),
@@ -2600,7 +2570,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Payment & Subscription\nEntry',
+                          'Subscription\nDetails',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -2610,7 +2580,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Offline Collection',
+                          'Set membership start and end date',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,
@@ -2626,50 +2596,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _aboveLabel('Amount (₹) ', requiredMark: true),
-                                const SizedBox(height: 6),
-                                TextField(
-                                  controller: _amount,
-                                  keyboardType: TextInputType.number,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _aboveLabel('Payment Mode'),
-                                const SizedBox(height: 6),
-                                DropdownButtonFormField<PaymentMode>(
-                                  initialValue: _paymentMode,
-                                  isExpanded: true,
-                                  items: PaymentMode.values
-                                      .map((m) => DropdownMenuItem(
-                                            value: m,
-                                            child: Text(paymentModeLabel(m)),
-                                          ))
-                                      .toList(),
-                                  onChanged: (v) {
-                                    if (v != null) {
-                                      setState(() => _paymentMode = v);
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _aboveLabel('Starting Date'),
+                                _aboveLabel('Starting Date', requiredMark: true),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: () async {
@@ -2680,7 +2607,12 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                       lastDate: DateTime(2035),
                                     );
                                     if (picked != null) {
-                                      setState(() => _startDate = picked);
+                                      setState(() {
+                                        _startDate = picked;
+                                        if (_endDate.isBefore(_startDate)) {
+                                          _endDate = _startDate;
+                                        }
+                                      });
                                     }
                                   },
                                   child: InputDecorator(
@@ -2706,7 +2638,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _aboveLabel('Ending Date'),
+                                _aboveLabel('Ending Date', requiredMark: true),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: () async {
@@ -2741,83 +2673,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 14),
-                      _aboveLabel('Payment Status'),
-                      const SizedBox(height: 6),
-                      DropdownButtonFormField<PaymentStatus>(
-                        initialValue: _paymentStatus,
-                        isExpanded: true,
-                        items: [
-                          DropdownMenuItem(
-                              value: PaymentStatus.paid,
-                              child: Text(tr('Paid'))),
-                          DropdownMenuItem(
-                              value: PaymentStatus.partial,
-                              child: Text(tr('Partial'))),
-                          DropdownMenuItem(
-                              value: PaymentStatus.unpaid,
-                              child: Text(tr('Unpaid'))),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setState(() => _paymentStatus = v);
-                        },
-                      ),
-                      if (_paymentStatus == PaymentStatus.partial) ...[
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _aboveLabel('Partial Paid (₹) ',
-                                      requiredMark: true),
-                                  const SizedBox(height: 6),
-                                  TextField(
-                                    controller: _partialAmount,
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _aboveLabel('Pending (₹) ',
-                                      requiredMark: true),
-                                  const SizedBox(height: 6),
-                                  TextField(
-                                    controller: _pendingAmount,
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      _aboveLabel('Transaction Reference ',
-                          optionalLabel: '(Optional)'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _txRef,
-                        decoration: const InputDecoration(
-                          hintText: 'Enter reference number',
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _aboveLabel('Admin Payment Remarks ',
-                          optionalLabel: '(Optional)'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _paymentRemarks,
-                        decoration: const InputDecoration(
-                          hintText: 'Add a note for this payment',
-                        ),
                       ),
                       const SizedBox(height: 16),
                       Container(
@@ -2932,18 +2787,16 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
 
   Widget _buildSuccessStep() {
     final p = _createdProfile!;
-    final pay = _createdPayment;
-    final displayUsername =
-        p.contactNumber.isNotEmpty ? p.contactNumber : p.username;
+    final displayUniqueId =
+        p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—';
     final appDownloadLink = DemoStore.instance.settings.appDownloadLink.trim().isEmpty
         ? 'https://padmashalimatrimony.in/app'
         : DemoStore.instance.settings.appDownloadLink.trim();
     final credentialsMessage =
         'Namaste ${p.fullName},\n'
         'Welcome to Padmashali Matrimony! Your account has been created successfully.\n\n'
-        'Profile ID: ${p.id}\n'
-        'Username: $displayUsername\n'
-        'Password: $_tempPassword\n\n'
+        'Unique ID: $displayUniqueId\n'
+        'Birth Date: $_tempPassword\n\n'
         'You can download the application\n'
         'Here is the application link $appDownloadLink\n\n'
         'Warm regards,\n'
@@ -3006,26 +2859,26 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   child: Column(
                     children: [
                       _copyBoxRow(
-                        label: 'USERNAME',
-                        value: displayUsername,
+                        label: 'UNIQUE ID',
+                        value: displayUniqueId,
                         onCopy: () {
                           Clipboard.setData(
-                              ClipboardData(text: displayUsername));
+                              ClipboardData(text: displayUniqueId));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(tr('Username copied.'))),
+                            SnackBar(content: Text(tr('Unique ID copied.'))),
                           );
                         },
                       ),
                       const Divider(height: 20, color: AppColors.border),
                       _copyBoxRow(
-                        label: 'TEMPORARY PASSWORD',
+                        label: 'BIRTH DATE',
                         value: _tempPassword,
                         isBold: true,
                         onCopy: () {
                           Clipboard.setData(ClipboardData(text: _tempPassword));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                                content: Text(tr('Temporary password copied.'))),
+                                content: Text(tr('Birth date copied.'))),
                           );
                         },
                       ),
@@ -3053,39 +2906,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 const Divider(height: 20, color: AppColors.border),
                 _detailRow(
                     'Subscription Expiry', formatDate(p.subscriptionExpiry)),
-                if (pay != null) ...[
-                  const Divider(height: 20, color: AppColors.border),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Digital Receipt',
-                        style: TextStyle(
-                            color: AppColors.textSecondary, fontSize: 13.5),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            pay.receiptNumber,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            '₹${pay.amount.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
                 const Divider(height: 20, color: AppColors.border),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

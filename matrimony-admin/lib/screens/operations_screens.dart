@@ -10,6 +10,7 @@ import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import 'bride_biodata_export_screen.dart';
 import 'payments_screen.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
@@ -309,7 +310,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final sheet = excel[sheetName];
 
     final headers = [
-      'Profile ID',
+      'Unique ID',
       'Gender',
       'Username',
       'Full Name',
@@ -356,7 +357,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     for (final p in list) {
       sheet.appendRow([
-        TextCellValue(p.id),
+        TextCellValue(p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'),
         TextCellValue(p.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
         TextCellValue(p.username),
         TextCellValue(p.fullName),
@@ -427,79 +428,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  Future<void> _exportPaymentsExcel(
-    BuildContext context,
-    DemoStore store,
-  ) async {
-    final payments = store.payments;
-    if (payments.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('No payment records available to export.'))),
-      );
-      return;
-    }
-
-    final excel = Excel.createExcel();
-    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-    final sheet = excel[sheetName];
-
-    final headers = [
-      'Receipt Number',
-      'Profile ID',
-      'Customer Name',
-      'Amount (INR)',
-      'Payment Date',
-      'Payment Mode',
-      'Transaction Reference',
-      'Status',
-      'Subscription Start',
-      'Subscription Expiry',
-    ];
-    sheet.appendRow(headers.map((h) => TextCellValue(h)).toList());
-
-    for (final pay in payments) {
-      sheet.appendRow([
-        TextCellValue(pay.receiptNumber),
-        TextCellValue(pay.profileId),
-        TextCellValue(pay.customerName),
-        DoubleCellValue(pay.amount),
-        TextCellValue(formatDate(pay.paymentDate)),
-        TextCellValue(paymentModeLabel(pay.paymentMode)),
-        TextCellValue(
-            pay.transactionReference.isEmpty ? 'N/A' : pay.transactionReference),
-        TextCellValue(pay.status.name.toUpperCase()),
-        TextCellValue(formatDate(pay.subscriptionStart)),
-        TextCellValue(formatDate(pay.subscriptionExpiry)),
-      ]);
-    }
-
-    final encoded = excel.encode();
-    if (encoded == null) return;
-    final fileName = 'payment_report_${_reportTimestamp()}.xlsx';
-    final savedPath = await FilePicker.saveFile(
-      dialogTitle: tr('Save Payment Excel Report'),
-      fileName: fileName,
-      bytes: Uint8List.fromList(encoded),
-    );
-    if (context.mounted) {
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Saved {file} to {path}',
-                {'file': fileName, 'path': savedPath.toString()})),
-          ),
-        );
-      } else if (kIsWeb) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Exported {count} payment(s) to {file}.',
-                {'count': '${payments.length}', 'file': fileName})),
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _saveExcelFile(
     BuildContext context, {
     required Excel excel,
@@ -548,7 +476,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final now = DateTime.now();
 
     sheet.appendRow([
-      TextCellValue('Profile ID'),
+      TextCellValue('Unique ID'),
       TextCellValue('Full Name'),
       TextCellValue('Gender'),
       TextCellValue('Contact Number'),
@@ -562,7 +490,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for (final p in profiles) {
       final daysRemaining = p.subscriptionExpiry.difference(now).inDays;
       sheet.appendRow([
-        TextCellValue(p.id),
+        TextCellValue(p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'),
         TextCellValue(p.fullName),
         TextCellValue(p.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
         TextCellValue(p.contactNumber),
@@ -585,14 +513,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Future<void> _exportConnectionsExcel(
+  Future<void> _exportSharedProfilesExcel(
     BuildContext context,
     DemoStore store,
   ) async {
-    final requests = store.requests;
-    if (requests.isEmpty) {
+    final shared = store.sharedProfiles;
+    if (shared.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('No connection records available to export.'))),
+        SnackBar(content: Text(tr('No shared profile records available to export.'))),
       );
       return;
     }
@@ -602,40 +530,45 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final sheet = excel[sheetName];
 
     sheet.appendRow([
-      TextCellValue('Request ID'),
-      TextCellValue('Bride ID'),
-      TextCellValue('Bride Name'),
-      TextCellValue('Groom ID'),
-      TextCellValue('Groom Name'),
-      TextCellValue('Status'),
-      TextCellValue('Request Date'),
-      TextCellValue('Response Date'),
-      TextCellValue('Flagged Unusual'),
+      TextCellValue('Shared Unique ID'),
+      TextCellValue('Shared Profile Name'),
+      TextCellValue('Shared Profile Gender'),
+      TextCellValue('Shared To Unique ID'),
+      TextCellValue('Shared To Name'),
+      TextCellValue('Shared To Gender'),
+      TextCellValue('Shared Date'),
     ]);
 
-    for (final r in requests) {
+    for (final s in shared) {
+      final sp = s.sharedProfile;
+      final rp = s.recipientProfile;
       sheet.appendRow([
-        TextCellValue(r.id),
-        TextCellValue(r.brideId),
-        TextCellValue(r.brideName),
-        TextCellValue(r.groomId),
-        TextCellValue(r.groomName),
-        TextCellValue(r.status.name.toUpperCase()),
-        TextCellValue(formatDateTime(r.requestDate)),
+        TextCellValue(sp != null && sp.uniqueId.trim().isNotEmpty ? sp.uniqueId.trim() : '—'),
+        TextCellValue(sp?.fullName ?? 'Profile #${s.sharedProfileId}'),
         TextCellValue(
-            r.responseDate != null ? formatDateTime(r.responseDate!) : '—'),
-        TextCellValue(r.flaggedUnusual ? 'Yes' : 'No'),
+          sp == null
+              ? '—'
+              : (sp.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+        ),
+        TextCellValue(rp != null && rp.uniqueId.trim().isNotEmpty ? rp.uniqueId.trim() : '—'),
+        TextCellValue(rp?.fullName ?? 'Profile #${s.recipientProfileId}'),
+        TextCellValue(
+          rp == null
+              ? '—'
+              : (rp.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+        ),
+        TextCellValue(formatDate(s.sharedAt)),
       ]);
     }
 
-    final fileName = 'connection_report_${_reportTimestamp()}.xlsx';
+    final fileName = 'profiles_shared_report_${_reportTimestamp()}.xlsx';
     await _saveExcelFile(
       context,
       excel: excel,
-      dialogTitle: tr('Save Connection Excel Report'),
+      dialogTitle: tr('Save Profiles Shared Excel Report'),
       fileName: fileName,
-      fallbackMessage: trArgs('Exported {count} connection(s) to {file}.',
-          {'count': '${requests.length}', 'file': fileName}),
+      fallbackMessage: trArgs('Exported {count} shared profile(s) to {file}.',
+          {'count': '${shared.length}', 'file': fileName}),
     );
   }
 
@@ -645,30 +578,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) {
-        final allPayments = store.payments;
-        final allRequests = store.requests;
-
-        final totalRevenue = allPayments
-            .where((p) => p.status != PaymentStatus.refunded)
-            .fold<double>(0, (sum, p) => sum + p.amount);
-        final paidCount = allPayments
-            .where((p) => p.status == PaymentStatus.paid)
+        final activeSubscriptions = store.profiles
+            .where((p) => p.subscriptionStatus == SubscriptionStatus.active)
             .length;
-        final accepted = allRequests
-            .where((r) => r.status == MatchRequestStatus.accepted)
-            .length;
-        final pending = allRequests
-            .where((r) =>
-                r.status == MatchRequestStatus.pending ||
-                r.status == MatchRequestStatus.adminPending)
-            .length;
-        final rejected = allRequests
-            .where((r) => r.status == MatchRequestStatus.rejected)
-            .length;
-
         final totalProfiles = store.profiles.length;
-        final totalPayments = allPayments.length;
-        final totalRequests = allRequests.length;
 
         return Column(
           children: [
@@ -693,7 +606,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
                   child: Text(
-                    tr('Registrations, revenue, matches & Excel exports.'),
+                    tr('Registrations, subscriptions, shared profiles & Excel exports.'),
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
@@ -726,8 +639,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _kpiTile(
-                        label: tr('Net Revenue'),
-                        value: '₹${totalRevenue.toStringAsFixed(0)}',
+                        label: tr('Active Subscriptions'),
+                        value: '$activeSubscriptions',
                         color: AppColors.success,
                       ),
                     ),
@@ -738,16 +651,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   children: [
                     Expanded(
                       child: _kpiTile(
-                        label: tr('Paid Receipts'),
-                        value: '$paidCount',
+                        label: tr('Brides Registered'),
+                        value: '${store.brides.length}',
                         color: const Color(0xFF0284C7),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _kpiTile(
-                        label: tr('Accepted Matches'),
-                        value: '$accepted',
+                        label: tr('Grooms Registered'),
+                        value: '${store.grooms.length}',
                         color: AppColors.warning,
                       ),
                     ),
@@ -888,13 +801,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                             const SizedBox(height: 10),
                             _reportDownloadTile(
-                              icon: Icons.receipt_long_outlined,
-                              title: tr('Payment report'),
-                              subtitle: tr('All payments and receipts'),
-                              onTap: () => _exportPaymentsExcel(context, store),
-                            ),
-                            const SizedBox(height: 10),
-                            _reportDownloadTile(
                               icon: Icons.desktop_windows_outlined,
                               title: tr('Subscription status report'),
                               subtitle:
@@ -904,11 +810,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                             const SizedBox(height: 10),
                             _reportDownloadTile(
-                              icon: Icons.share_outlined,
-                              title: tr('Connection report'),
-                              subtitle: tr('Connections between profiles'),
+                              icon: Icons.send_and_archive_outlined,
+                              title: tr('Profiles shared report'),
+                              subtitle: tr('Shared profiles with shared date'),
                               onTap: () =>
-                                  _exportConnectionsExcel(context, store),
+                                  _exportSharedProfilesExcel(context, store),
                             ),
                           ],
                         ),
@@ -918,131 +824,112 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // 2. Registrations Summary
-                _summarySectionShell(
-                  title: tr('Registrations Summary'),
-                  badge: tr('Overall'),
+                // 2. Formatted Biodata (Separate Card)
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _heroMetricBox(
-                        label: tr('Total Profiles'),
-                        value: '$totalProfiles',
-                        icon: Icons.groups_outlined,
-                        backgroundColor: AppColors.primaryContainer.withValues(alpha: 0.28),
-                        borderColor: AppColors.border,
-                        valueColor: AppColors.textPrimary,
-                        iconBgColor: AppColors.primaryContainer.withValues(alpha: 0.75),
-                        iconColor: AppColors.primary,
-                      ),
-                      const SizedBox(height: 12),
-                      IntrinsicHeight(
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer.withValues(alpha: 0.45),
+                          border: const Border(
+                            bottom: BorderSide(color: AppColors.border),
+                          ),
+                        ),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: _miniMetricCard(
-                                dotColor: const Color(0xFFB83B77),
-                                label: tr('Brides Registered'),
-                                value: '${store.brides.length}',
-                                progress: totalProfiles == 0
-                                    ? 0
-                                    : store.brides.length / totalProfiles,
-                                caption: totalProfiles == 0
-                                    ? '0% of profiles'
-                                    : '${((store.brides.length / totalProfiles) * 100).round()}% of profiles',
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr('Formatted Biodata'),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tr('Printable biodata image for offline distribution'),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _miniMetricCard(
-                                dotColor: const Color(0xFF3F46B5),
-                                label: tr('Grooms Registered'),
-                                value: '${store.grooms.length}',
-                                progress: totalProfiles == 0
-                                    ? 0
-                                    : store.grooms.length / totalProfiles,
-                                caption: totalProfiles == 0
-                                    ? '0% of profiles'
-                                    : '${((store.grooms.length / totalProfiles) * 100).round()}% of profiles',
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppColors.border),
                               ),
+                              child: const Text(
+                                '.png',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          children: [
+                            _reportDownloadTile(
+                              icon: Icons.badge_outlined,
+                              title: tr('Formatted Biodata (Bride)'),
+                              subtitle: tr(
+                                  'Select brides & download printable biodata image'),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const BrideBiodataExportScreen(
+                                      gender: ProfileGender.bride,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            _reportDownloadTile(
+                              icon: Icons.badge_outlined,
+                              title: tr('Formatted Biodata (Groom)'),
+                              subtitle: tr(
+                                  'Select grooms & download printable biodata image'),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const BrideBiodataExportScreen(
+                                      gender: ProfileGender.groom,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
-
-                // 3. Payments & Revenue
-                _summarySectionShell(
-                  title: tr('Payments & Revenue'),
-                  badge: tr('Overall'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _heroMetricBox(
-                        label: tr('Net Collected Revenue'),
-                        value: '₹${totalRevenue.toStringAsFixed(0)}',
-                        icon: Icons.currency_rupee_rounded,
-                        backgroundColor: AppColors.successBg,
-                        borderColor: AppColors.success.withValues(alpha: 0.25),
-                        valueColor: AppColors.success,
-                        iconBgColor: AppColors.success.withValues(alpha: 0.16),
-                        iconColor: AppColors.success,
-                      ),
-                      const SizedBox(height: 12),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _miniMetricCard(
-                                dotColor: AppColors.success,
-                                label: tr('Paid Receipts'),
-                                value: '$paidCount',
-                                progress: totalPayments == 0
-                                    ? 0
-                                    : paidCount / totalPayments,
-                                caption: totalPayments > 0 &&
-                                        paidCount == totalPayments
-                                    ? tr('All transactions paid')
-                                    : totalPayments == 0
-                                        ? '0% paid'
-                                        : '${((paidCount / totalPayments) * 100).round()}% paid',
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _miniMetricCard(
-                                dotColor: AppColors.info,
-                                label: tr('Total Transactions'),
-                                value: '$totalPayments',
-                                progress: totalPayments == 0 ? 0 : 1,
-                                caption: tr('Overall'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // 4. Matchmaking Activity
-                _reportSectionCard(
-                  title: tr('Matchmaking Activity'),
-                  badge: tr('Overall'),
-                  children: [
-                    _barRow(tr('Accepted'), accepted,
-                        totalRequests == 0 ? 1 : totalRequests, AppColors.success),
-                    _barRow(tr('Pending'), pending,
-                        totalRequests == 0 ? 1 : totalRequests, AppColors.warning),
-                    _barRow(tr('Rejected'), rejected,
-                        totalRequests == 0 ? 1 : totalRequests, AppColors.danger),
-                  ],
                 ),
               ],
                   ),

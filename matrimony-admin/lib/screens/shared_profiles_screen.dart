@@ -1,0 +1,591 @@
+import 'package:flutter/material.dart';
+
+import '../data/demo_data.dart';
+import '../models/admin_models.dart';
+import '../services/app_language.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
+import 'profile_detail_screen.dart';
+
+class SharedProfilesScreen extends StatefulWidget {
+  const SharedProfilesScreen({super.key});
+
+  @override
+  State<SharedProfilesScreen> createState() => _SharedProfilesScreenState();
+}
+
+class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
+  String _search = '';
+  bool _deleting = false;
+
+  Future<void> _confirmDeleteShare(
+    BuildContext context,
+    SharedProfileRecord item,
+  ) async {
+    if (_deleting) return;
+    final sharedName =
+        item.sharedProfile?.fullName ?? 'Profile #${item.sharedProfileId}';
+    final recipientName =
+        item.recipientProfile?.fullName ?? 'Profile #${item.recipientProfileId}';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Remove Shared Profile?')),
+        content: Text(
+          'Remove $sharedName shared with $recipientName? $recipientName will no longer see full profile details.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      await DemoStore.instance.deleteSharedProfileRemote(item.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Shared profile removed.'))),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to remove shared profile: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  Widget _miniProfileCard(BuildContext context, Profile? profile, String fallbackLabel) {
+    final imageUrl = profile?.primaryImageUrl;
+    final name = profile?.fullName ?? fallbackLabel;
+    final uid = profile?.uniqueId.trim() ?? '';
+    final code = uid.isNotEmpty ? uid : '—';
+
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: profile == null
+            ? null
+            : () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ProfileDetailScreen(profileId: profile.id),
+                  ),
+                );
+              },
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: AppColors.primaryContainer,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: imageUrl != null && imageUrl.isNotEmpty
+                    ? Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.person_outline,
+                          color: AppColors.primary,
+                          size: 22,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.person_outline,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (code.isNotEmpty)
+                      Text(
+                        code,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DemoStore.instance;
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) {
+        final q = _search.trim().toLowerCase();
+        final list = store.sharedProfiles.where((item) {
+          if (q.isEmpty) return true;
+          final sName = item.sharedProfile?.fullName.toLowerCase() ?? '';
+          final sId = item.sharedProfile?.id.toLowerCase() ?? '';
+          final sUid = item.sharedProfile?.uniqueId.toLowerCase() ?? '';
+          final rName = item.recipientProfile?.fullName.toLowerCase() ?? '';
+          final rId = item.recipientProfile?.id.toLowerCase() ?? '';
+          final rUid = item.recipientProfile?.uniqueId.toLowerCase() ?? '';
+          return sName.contains(q) ||
+              sId.contains(q) ||
+              sUid.contains(q) ||
+              rName.contains(q) ||
+              rId.contains(q) ||
+              rUid.contains(q);
+        }).toList();
+
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFBEE7FB),
+                    Color(0xFFE0F2FE),
+                  ],
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
+                ),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        tr('Profiles shared directly by Admin with users'),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF0C4A6E),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        onChanged: (v) => setState(() => _search = v),
+                        decoration: InputDecoration(
+                          hintText: tr('Search by name or profile ID...'),
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => store.loadAllFromBackend(),
+                child: list.isEmpty
+                    ? ListView(
+                        children: [
+                          const SizedBox(height: 80),
+                          Center(
+                            child: Text(
+                              tr('No profiles shared yet.'),
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                        itemCount: list.length,
+                        itemBuilder: (context, idx) {
+                          final item = list[idx];
+                          return Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              child: Card(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: const BorderSide(color: AppColors.border),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          _miniProfileCard(
+                                            context,
+                                            item.sharedProfile,
+                                            'Profile #${item.sharedProfileId}',
+                                          ),
+                                          const Padding(
+                                            padding: EdgeInsets.symmetric(horizontal: 8),
+                                            child: Column(
+                                              children: [
+                                                Icon(
+                                                  Icons.arrow_forward_rounded,
+                                                  color: AppColors.primary,
+                                                  size: 22,
+                                                ),
+                                                SizedBox(height: 2),
+                                                Text(
+                                                  'Shared to',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          _miniProfileCard(
+                                            context,
+                                            item.recipientProfile,
+                                            'Profile #${item.recipientProfileId}',
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Shared on ${formatDate(item.sharedAt)}',
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                          TextButton.icon(
+                                            onPressed: _deleting
+                                                ? null
+                                                : () => _confirmDeleteShare(
+                                                    context, item),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: AppColors.danger,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4),
+                                              minimumSize: Size.zero,
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 16,
+                                            ),
+                                            label: Text(
+                                              tr('Delete'),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class SendProfileSelectScreen extends StatefulWidget {
+  final Profile recipientProfile;
+
+  const SendProfileSelectScreen({super.key, required this.recipientProfile});
+
+  @override
+  State<SendProfileSelectScreen> createState() => _SendProfileSelectScreenState();
+}
+
+class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
+  String _search = '';
+  bool _sending = false;
+
+  Future<void> _confirmAndShare(Profile candidate) async {
+    if (_sending) return;
+    final candUid = candidate.uniqueId.trim().isNotEmpty
+        ? candidate.uniqueId.trim()
+        : '—';
+    final recUid = widget.recipientProfile.uniqueId.trim().isNotEmpty
+        ? widget.recipientProfile.uniqueId.trim()
+        : '—';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Share Profile?')),
+        content: Text(
+          'Share ${candidate.fullName} ($candUid) with ${widget.recipientProfile.fullName} ($recUid)?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Share')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _sending = true);
+    try {
+      await DemoStore.instance.shareProfileRemote(
+        sharedProfile: candidate,
+        recipientProfile: widget.recipientProfile,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Shared ${candidate.fullName} with ${widget.recipientProfile.fullName}.',
+          ),
+        ),
+      );
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to share profile: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DemoStore.instance;
+    final isRecipientGroom = widget.recipientProfile.gender == ProfileGender.groom;
+    final targetGenderLabel = isRecipientGroom ? 'Bride' : 'Groom';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('Select $targetGenderLabel')),
+      ),
+      body: AnimatedBuilder(
+        animation: store,
+        builder: (context, _) {
+          final pool = isRecipientGroom ? store.brides : store.grooms;
+          final alreadySharedIds = store.sharedProfiles
+              .where((s) => s.recipientProfileId == widget.recipientProfile.backendId)
+              .map((s) => s.sharedProfileId)
+              .toSet();
+
+          final q = _search.trim().toLowerCase();
+          final filtered = pool.where((p) {
+            if (p.accountStatus != AccountStatus.active) return false;
+            if (q.isEmpty) return true;
+            return p.fullName.toLowerCase().contains(q) ||
+                p.id.toLowerCase().contains(q) ||
+                p.uniqueId.toLowerCase().contains(q) ||
+                p.city.toLowerCase().contains(q) ||
+                p.occupation.toLowerCase().contains(q);
+          }).toList();
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: TextField(
+                      onChanged: (v) => setState(() => _search = v),
+                      decoration: InputDecoration(
+                        hintText: tr('Search $targetGenderLabel by name, ID, city...'),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          tr('No matching profiles found.'),
+                          style: const TextStyle(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, idx) {
+                          final p = filtered[idx];
+                          final isShared =
+                              p.backendId != null && alreadySharedIds.contains(p.backendId);
+                          final imgUrl = p.primaryImageUrl;
+                          return Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              child: Card(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: const BorderSide(color: AppColors.border),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 52,
+                                        height: 52,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(12),
+                                          color: AppColors.primaryContainer,
+                                        ),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: imgUrl != null && imgUrl.isNotEmpty
+                                            ? Image.network(
+                                                imgUrl,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, _, _) => const Icon(
+                                                  Icons.person_outline,
+                                                  color: AppColors.primary,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.person_outline,
+                                                color: AppColors.primary,
+                                              ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              p.fullName,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'} • ${p.age} yrs${p.city.isNotEmpty ? ' • ${p.city}' : ''}',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton.icon(
+                                        onPressed: (_sending || isShared)
+                                            ? null
+                                            : () => _confirmAndShare(p),
+                                        icon: Icon(
+                                          isShared
+                                              ? Icons.check_rounded
+                                              : Icons.share_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(isShared ? tr('Shared') : tr('Share')),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

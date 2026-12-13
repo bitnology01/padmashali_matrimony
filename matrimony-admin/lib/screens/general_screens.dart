@@ -476,61 +476,6 @@ class SettingsScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     children: [
 
-                // 0. App Language
-                _sectionCard(
-                  title: tr('App Language'),
-                  children: [
-                    _settingRow(
-                      title: tr('App Language'),
-                      subtitle: tr(
-                          'Choose between English and Marathi for the Admin portal'),
-                      trailing: _pillDropdown<String>(
-                        value: AppLanguage.instance.code,
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'en',
-                            child: Text('English'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'mr',
-                            child: Text('मराठी (Marathi)'),
-                          ),
-                        ],
-                        onChanged: (v) async {
-                          if (v == null || v == AppLanguage.instance.code) {
-                            return;
-                          }
-                          final targetLabel =
-                              v == 'mr' ? 'मराठी (Marathi)' : 'English';
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(tr('Change Language?')),
-                              content: Text(
-                                '${tr('Are you sure you want to change the app language to')} $targetLabel?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: Text(tr('Cancel')),
-                                ),
-                                ElevatedButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: Text(tr('Confirm')),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed == true) {
-                            await AppLanguage.instance.setLanguage(v);
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
                 // 1. App Configuration
                 _sectionCard(
                   title: tr('App Configuration'),

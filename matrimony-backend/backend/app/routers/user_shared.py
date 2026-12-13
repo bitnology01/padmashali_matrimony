@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.deps import get_current_active_user, require_bride_or_groom
@@ -11,6 +11,7 @@ from app.models import (
     Profile,
     ProfileImage,
     Receipt,
+    SharedProfile,
     Subscription,
     User,
     UserDevice,
@@ -22,6 +23,7 @@ from app.schemas.schemas import (
     PaymentOut,
     ProfileImageOut,
     ProfilePublicOut,
+    SharedProfileOut,
     SubscriptionOut,
     UserProfileUpdate,
 )
@@ -100,7 +102,21 @@ def update_my_profile(
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
 
-    protected_fields = {"full_name", "date_of_birth", "contact_number", "whatsapp_number"}
+    protected_fields = {
+        "full_name",
+        "date_of_birth",
+        "contact_number",
+        "whatsapp_number",
+        "lifestyle_details",
+        "weight_kg",
+        "native_place",
+        "current_location",
+        "community_details",
+        "institution",
+        "education_field",
+        "employer_or_business",
+        "work_location",
+    }
     for field, value in payload.model_dump(exclude_unset=True).items():
         if field in protected_fields:
             continue
@@ -116,10 +132,11 @@ async def upload_photo(
     profile_id: int,
     file: UploadFile = File(...),
     replace_image_id: int | None = None,
+    photo_type: str = Query(default="gallery", pattern="^(biodata|gallery|kundli)$"),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    """Upload a profile photo (max 3 per profile), or overwrite an existing photo if replace_image_id is given."""
+    """Upload a profile photo (max 4 standard + 1 optional kundli), or overwrite an existing photo."""
     profile = db.get(Profile, profile_id)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
@@ -139,18 +156,50 @@ async def upload_photo(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image to replace not found")
         return _overwrite_profile_image(db, profile, existing_img, file_bytes, current_user.id)
 
+    folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}"
+
+    if photo_type == "kundli":
+        existing_kundli = (
+            db.query(ProfileImage)
+            .filter(ProfileImage.profile_id == profile_id, ProfileImage.display_order == 99)
+            .first()
+        )
+        if existing_kundli:
+            return _overwrite_profile_image(db, profile, existing_kundli, file_bytes, current_user.id)
+        public_id, url = upload_profile_image(file_bytes, folder)
+        img = ProfileImage(
+            profile_id=profile.id,
+            cloudinary_public_id=public_id,
+            image_url=url,
+            is_primary=False,
+            display_order=99,
+            uploaded_by=current_user.id,
+        )
+        db.add(img)
+        db.commit()
+        db.refresh(img)
+        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+        return img
+
     max_photos = 4
 
-    existing_count = db.query(ProfileImage).filter(ProfileImage.profile_id == profile_id).count()
+    existing_count = (
+        db.query(ProfileImage)
+        .filter(ProfileImage.profile_id == profile_id, ProfileImage.display_order != 99)
+        .count()
+    )
     if existing_count >= max_photos:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Maximum {max_photos} photos allowed per profile")
 
-    folder = f"{profile.gender.lower()}_profiles/{profile.profile_code}"
     public_id, url = upload_profile_image(file_bytes, folder)
 
     has_primary = (
         db.query(ProfileImage)
-        .filter(ProfileImage.profile_id == profile_id, ProfileImage.is_primary.is_(True))
+        .filter(
+            ProfileImage.profile_id == profile_id,
+            ProfileImage.display_order != 99,
+            ProfileImage.is_primary.is_(True),
+        )
         .first()
         is not None
     )
@@ -327,7 +376,7 @@ def _build_receipt_pdf_response(receipt: Receipt, current_user: User, db: Sessio
         contact_phone=(company.contact_phone or "9028724449") if company else "9028724449",
         company_address=(company.address or "Solapur") if company else "Solapur",
         member_name=profile.full_name if profile else f"User #{payment.user_id}",
-        member_address=(profile.current_location or profile.native_place or "") if profile else "",
+        member_address=((profile.address or {}).get("city") or profile.current_location or profile.native_place or "") if profile else "",
         subscription_start=str(sub.start_date) if sub else "",
         subscription_expiry=str(sub.expiry_date) if sub else "",
         digital_signature_url=company.digital_signature_url if company else None,
@@ -432,3 +481,49 @@ def register_device_token(
         db.add(UserDevice(user_id=current_user.id, fcm_token=payload.fcm_token, platform=payload.platform))
     db.commit()
     return {"message": "Device token registered"}
+
+
+@router.get("/api/shared-profiles/me", response_model=list[SharedProfileOut])
+def get_my_shared_profiles(
+    current_user: User = Depends(require_bride_or_groom),
+    db: Session = Depends(get_db),
+):
+    """Return profiles explicitly shared by Admin with the logged-in Bride or Groom."""
+    my_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not my_profile:
+        return []
+
+    shares = (
+        db.query(SharedProfile)
+        .filter(SharedProfile.recipient_profile_id == my_profile.id)
+        .order_by(SharedProfile.shared_at.desc())
+        .all()
+    )
+    if not shares:
+        return []
+
+    shared_ids = [s.shared_profile_id for s in shares]
+    profiles_by_id = {
+        p.id: _attach_signed_urls(p)
+        for p in db.query(Profile)
+        .options(joinedload(Profile.images))
+        .filter(Profile.id.in_(shared_ids))
+        .all()
+    }
+
+    out: list[SharedProfileOut] = []
+    for s in shares:
+        target = profiles_by_id.get(s.shared_profile_id)
+        if not target:
+            continue
+        out.append(
+            SharedProfileOut(
+                id=s.id,
+                shared_profile_id=s.shared_profile_id,
+                recipient_profile_id=s.recipient_profile_id,
+                shared_at=s.shared_at,
+                shared_profile=ProfilePublicOut.model_validate(target),
+                recipient_profile=None,
+            )
+        )
+    return out

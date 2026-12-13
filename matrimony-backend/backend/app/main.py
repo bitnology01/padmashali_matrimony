@@ -22,6 +22,7 @@ _PROFILE_EXTRA_COLUMNS = [
     ("horoscope_details", "JSONB", "JSON"),
     ("lifestyle_details", "JSONB", "JSON"),
     ("known_languages", "VARCHAR(255)", "VARCHAR(255)"),
+    ("unique_id", "VARCHAR(80)", "VARCHAR(80)"),
 ]
 
 
