@@ -786,7 +786,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => SendProfileSelectScreen(
-                                    recipientProfile: profile,
+                                    sharedProfile: profile,
                                   ),
                                 ),
                               );

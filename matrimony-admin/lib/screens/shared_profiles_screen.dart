@@ -366,9 +366,9 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
 }
 
 class SendProfileSelectScreen extends StatefulWidget {
-  final Profile recipientProfile;
+  final Profile sharedProfile;
 
-  const SendProfileSelectScreen({super.key, required this.recipientProfile});
+  const SendProfileSelectScreen({super.key, required this.sharedProfile});
 
   @override
   State<SendProfileSelectScreen> createState() => _SendProfileSelectScreenState();
@@ -378,20 +378,20 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
   String _search = '';
   bool _sending = false;
 
-  Future<void> _confirmAndShare(Profile candidate) async {
+  Future<void> _confirmAndShare(Profile recipient) async {
     if (_sending) return;
-    final candUid = candidate.uniqueId.trim().isNotEmpty
-        ? candidate.uniqueId.trim()
+    final sourceUid = widget.sharedProfile.uniqueId.trim().isNotEmpty
+        ? widget.sharedProfile.uniqueId.trim()
         : '—';
-    final recUid = widget.recipientProfile.uniqueId.trim().isNotEmpty
-        ? widget.recipientProfile.uniqueId.trim()
+    final recUid = recipient.uniqueId.trim().isNotEmpty
+        ? recipient.uniqueId.trim()
         : '—';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Share Profile?')),
         content: Text(
-          'Share ${candidate.fullName} ($candUid) with ${widget.recipientProfile.fullName} ($recUid)?',
+          'Share ${widget.sharedProfile.fullName} ($sourceUid) with ${recipient.fullName} ($recUid)?',
         ),
         actions: [
           TextButton(
@@ -410,14 +410,14 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
     setState(() => _sending = true);
     try {
       await DemoStore.instance.shareProfileRemote(
-        sharedProfile: candidate,
-        recipientProfile: widget.recipientProfile,
+        sharedProfile: widget.sharedProfile,
+        recipientProfile: recipient,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Shared ${candidate.fullName} with ${widget.recipientProfile.fullName}.',
+            'Shared ${widget.sharedProfile.fullName} with ${recipient.fullName}.',
           ),
         ),
       );
@@ -435,8 +435,8 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
   @override
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
-    final isRecipientGroom = widget.recipientProfile.gender == ProfileGender.groom;
-    final targetGenderLabel = isRecipientGroom ? 'Bride' : 'Groom';
+    final isSourceGroom = widget.sharedProfile.gender == ProfileGender.groom;
+    final targetGenderLabel = isSourceGroom ? 'Bride' : 'Groom';
 
     return Scaffold(
       appBar: AppBar(
@@ -445,10 +445,10 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
       body: AnimatedBuilder(
         animation: store,
         builder: (context, _) {
-          final pool = isRecipientGroom ? store.brides : store.grooms;
+          final pool = isSourceGroom ? store.brides : store.grooms;
           final alreadySharedIds = store.sharedProfiles
-              .where((s) => s.recipientProfileId == widget.recipientProfile.backendId)
-              .map((s) => s.sharedProfileId)
+              .where((s) => s.sharedProfileId == widget.sharedProfile.backendId)
+              .map((s) => s.recipientProfileId)
               .toSet();
 
           final q = _search.trim().toLowerCase();
