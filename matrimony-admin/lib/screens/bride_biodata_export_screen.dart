@@ -501,7 +501,7 @@ class _FormattedBiodataSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        width: 150,
+                        width: 220,
                         child: Text(
                           r.$1,
                           style: const TextStyle(
@@ -637,44 +637,44 @@ class _FormattedBiodataSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          _section('1. Basic Details', [
-            ('Name', profile.fullName),
-            ('Gender', profile.gender == ProfileGender.bride ? 'Female' : 'Male'),
+          _section('1. Basic Details / मूलभूत माहिती', [
+            ('Name / नाव', profile.fullName),
+            ('Gender / लिंग', profile.gender == ProfileGender.bride ? 'Female' : 'Male'),
             (
-              'Date of Birth',
+              'Date of Birth / जन्मतारीख',
               '${formatDate(profile.dateOfBirth)} (${profile.age} yrs)',
             ),
-            ('Height', profile.height),
-            ('Marital Status', profile.maritalStatus),
-            ('Mother Tongue', profile.motherTongue),
-            ('Known Languages', profile.knownLanguages),
+            ('Height / उंची', profile.height),
+            ('Marital Status / वैवाहिक स्थिती', profile.maritalStatus),
+            ('Mother Tongue / मातृभाषा', profile.motherTongue),
+            ('Known Languages / अवगत भाषा', profile.knownLanguages),
           ]),
           const SizedBox(height: 12),
 
-          _section('2. Community', [
-            ('Religion', profile.religion),
-            ('Caste', profile.caste),
-            ('Gotra', profile.gotra),
+          _section('2. Community / समाज माहिती', [
+            ('Religion / धर्म', profile.religion),
+            ('Caste / जात', profile.caste),
+            ('Gotra / गोत्र', profile.gotra),
           ]),
           const SizedBox(height: 12),
 
-          _section('3. Horoscope', [
-            ('Time of Birth', profile.timeOfBirth),
-            ('Place of Birth', profile.placeOfBirth),
-            ('Rashi', profile.rashi),
+          _section('3. Horoscope / पत्रिका माहिती', [
+            ('Time of Birth / जन्म वेळ', profile.timeOfBirth),
+            ('Place of Birth / जन्म ठिकाण', profile.placeOfBirth),
+            ('Rashi / राशी', profile.rashi),
           ]),
           const SizedBox(height: 12),
 
-          _section('4. Education & Career', [
-            ('Qualification', profile.qualification),
-            ('Occupation', profile.occupation),
-            ('Annual Income', profile.annualIncome),
+          _section('4. Education & Career / शिक्षण व व्यवसाय', [
+            ('Qualification / शिक्षण', profile.qualification),
+            ('Occupation / व्यवसाय', profile.occupation),
+            ('Annual Income / वार्षिक उत्पन्न', profile.annualIncome),
           ]),
           const SizedBox(height: 12),
 
-          _section('5. Family', [
-            ('Father', profile.fatherNameAndOccupation),
-            ('Mother', profile.motherNameAndOccupation),
+          _section('5. Family / कौटुंबिक माहिती', [
+            ('Father / वडील', profile.fatherNameAndOccupation),
+            ('Mother / आई', profile.motherNameAndOccupation),
           ]),
 
           if (kundliBytes != null) ...[
@@ -694,7 +694,7 @@ class _FormattedBiodataSheet extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     color: const Color(0xFFE0F2FE),
                     child: const Text(
-                      'KUNDLI',
+                      'KUNDLI / कुंडली',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
