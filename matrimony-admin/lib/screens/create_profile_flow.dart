@@ -1272,7 +1272,26 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     final missing = <String>[];
     if (_formSubStep == 0) {
       if (_fullName.text.trim().length < 2) missing.add('Full name');
-      if (_uniqueId.text.trim().isEmpty) missing.add('Unique ID');
+      final uid = _uniqueId.text.trim();
+      if (uid.isEmpty) {
+        missing.add('Unique ID');
+      } else {
+        final dupUid = DemoStore.instance.profiles.any(
+          (p) =>
+              p.uniqueId.trim().isNotEmpty &&
+              p.uniqueId.trim().toLowerCase() == uid.toLowerCase(),
+        );
+        if (dupUid) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: AppColors.danger,
+              content: Text(
+                  'This Unique ID is already in use. Please enter a new Unique ID.'),
+            ),
+          );
+          return false;
+        }
+      }
       if (_maritalStatus.trim().isEmpty) missing.add('Marital status');
       if (_religion.text.trim().isEmpty) missing.add('Religion');
       if (_caste.text.trim().isEmpty) missing.add('Caste');

@@ -1722,6 +1722,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       return;
     }
+    final uid = _uniqueId.text.trim();
+    if (uid.isNotEmpty) {
+      final dupUid = DemoStore.instance.profiles.any(
+        (p) =>
+            p.id != widget.profile.id &&
+            p.uniqueId.trim().isNotEmpty &&
+            p.uniqueId.trim().toLowerCase() == uid.toLowerCase(),
+      );
+      if (dupUid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.danger,
+            content: Text(
+                'This Unique ID is already in use. Please enter a new Unique ID.'),
+          ),
+        );
+        return;
+      }
+    }
     setState(() => _saving = true);
     final updated = widget.profile.copyWith(
       fullName: _name.text.trim(),
