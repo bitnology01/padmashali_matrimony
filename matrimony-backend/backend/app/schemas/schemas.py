@@ -319,3 +319,8 @@ class AdvertisementOut(BaseModel):
     image_url: str
     display_order: int = 0
     created_at: datetime
+
+
+class AdminSubscriptionDatesUpdate(BaseModel):
+    start_date: date
+    expiry_date: date

@@ -824,6 +824,26 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () =>
+                                _editSubscriptionDates(context, store, profile),
+                            icon: const Icon(Icons.date_range_outlined, size: 17),
+                            label: Text(
+                              '${tr('Subscription')}: ${formatDate(profile.subscriptionStart)} → ${formatDate(profile.subscriptionExpiry)}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
@@ -862,6 +882,152 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         );
       },
     );
+  }
+
+  Future<void> _editSubscriptionDates(
+    BuildContext context,
+    DemoStore store,
+    Profile profile,
+  ) async {
+    DateTime startDate = profile.subscriptionStart;
+    DateTime endDate = profile.subscriptionExpiry.isAfter(startDate)
+        ? profile.subscriptionExpiry
+        : startDate.add(const Duration(days: 90));
+
+    final pickedDates = await showDialog<({DateTime start, DateTime end})>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(tr('Edit Subscription Dates')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_available_outlined,
+                    color: AppColors.primary),
+                title: Text(tr('Start Date')),
+                subtitle: Text(
+                  formatDate(startDate),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                trailing: TextButton(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: startDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                    );
+                    if (picked != null) {
+                      setDialogState(() {
+                        startDate = picked;
+                        if (!endDate.isAfter(startDate)) {
+                          endDate = startDate.add(const Duration(days: 90));
+                        }
+                      });
+                    }
+                  },
+                  child: Text(tr('Change')),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_busy_outlined,
+                    color: AppColors.primary),
+                title: Text(tr('End Date')),
+                subtitle: Text(
+                  formatDate(endDate),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                trailing: TextButton(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: endDate.isAfter(startDate)
+                          ? endDate
+                          : startDate.add(const Duration(days: 1)),
+                      firstDate: startDate.add(const Duration(days: 1)),
+                      lastDate: DateTime(2040),
+                    );
+                    if (picked != null) {
+                      setDialogState(() => endDate = picked);
+                    }
+                  },
+                  child: Text(tr('Change')),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (!endDate.isAfter(startDate)) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text(tr('End date must be after start date.')),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, (start: startDate, end: endDate));
+              },
+              child: Text(tr('Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (pickedDates == null || !context.mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Confirm Subscription Dates?')),
+        content: Text(
+          '${tr('Update subscription for')} ${profile.fullName}?\n\n'
+          '${tr('Start Date')}: ${formatDate(pickedDates.start)}\n'
+          '${tr('End Date')}: ${formatDate(pickedDates.end)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await store.updateProfileSubscriptionDatesRemote(
+        profile: profile,
+        startDate: pickedDates.start,
+        expiryDate: pickedDates.end,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Subscription dates updated successfully.')),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('Update failed')}: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _deleteAccount(

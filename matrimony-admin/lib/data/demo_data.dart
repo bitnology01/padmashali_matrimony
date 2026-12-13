@@ -836,4 +836,22 @@ class DemoStore extends ChangeNotifier {
     notifyListeners();
     await loadAllFromBackend();
   }
+
+  Future<void> updateProfileSubscriptionDatesRemote({
+    required Profile profile,
+    required DateTime startDate,
+    required DateTime expiryDate,
+  }) async {
+    if (profile.backendId == null) {
+      throw const ApiException('Missing backend profile ID.');
+    }
+    await _api.patch(
+      '/api/admin/profiles/${profile.backendId}/subscription',
+      body: {
+        'start_date': BackendMapper.toIsoDate(startDate),
+        'expiry_date': BackendMapper.toIsoDate(expiryDate),
+      },
+    );
+    await loadAllFromBackend();
+  }
 }

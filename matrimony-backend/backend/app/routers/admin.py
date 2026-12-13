@@ -35,6 +35,7 @@ from app.schemas.schemas import (
     AdminProfileOut,
     AdminProfileUpdate,
     AdminResetPasswordRequest,
+    AdminSubscriptionDatesUpdate,
     AdvertisementOut,
     AppSettingsOut,
     AppSettingsUpdate,
@@ -1360,3 +1361,57 @@ def delete_advertisement(
     if old_public_id:
         delete_profile_image(old_public_id)
     return {"message": "Advertisement deleted"}
+
+
+@router.patch("/profiles/{profile_id}/subscription", response_model=SubscriptionOut)
+def update_profile_subscription_dates(
+    profile_id: int,
+    payload: AdminSubscriptionDatesUpdate,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Update or create the latest subscription start and expiry dates for a profile."""
+    if payload.expiry_date <= payload.start_date:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="End date must be after start date",
+        )
+
+    profile = db.get(Profile, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    sub = (
+        db.query(Subscription)
+        .filter(Subscription.user_id == profile.user_id)
+        .order_by(Subscription.id.desc())
+        .first()
+    )
+    new_status = (
+        SubscriptionStatus.ACTIVE
+        if payload.expiry_date >= ist_today()
+        else SubscriptionStatus.EXPIRED
+    )
+    if sub:
+        sub.start_date = payload.start_date
+        sub.expiry_date = payload.expiry_date
+        sub.subscription_status = new_status
+        sub.expiry_reminder_sent_at = None
+    else:
+        sub = Subscription(
+            user_id=profile.user_id,
+            start_date=payload.start_date,
+            expiry_date=payload.expiry_date,
+            subscription_status=new_status,
+        )
+        db.add(sub)
+
+    log_admin_action(
+        db,
+        current_user.id,
+        "UPDATE_SUBSCRIPTION_DATES",
+        f"{profile.profile_code}: {payload.start_date} -> {payload.expiry_date}",
+    )
+    db.commit()
+    db.refresh(sub)
+    return sub
