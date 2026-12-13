@@ -579,76 +579,80 @@ class PaginationBar extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              totalItems == 0
-                  ? tr('0 results')
-                  : '$startItem–$endItem ${tr('of')} $totalItems',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
           _navArrow(
             icon: Icons.chevron_left_rounded,
             enabled: currentPage > 0,
             onTap: () => onPageChanged(currentPage - 1),
           ),
-          const SizedBox(width: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: tokens.map((index) {
-              if (index == null) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    '…',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                );
-              }
-              final isActive = index == currentPage;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: isActive ? null : () => onPageChanged(index),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isActive ? AppColors.primary : AppColors.background,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isActive ? AppColors.primary : AppColors.border,
+          const SizedBox(width: 8),
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: tokens.map((index) {
+                  if (index == null) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        '...',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    );
+                  }
+                  final isActive = index == currentPage;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: isActive ? null : () => onPageChanged(index),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        constraints:
+                            const BoxConstraints(minWidth: 32, minHeight: 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${index + 1}',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight:
+                                isActive ? FontWeight.w700 : FontWeight.w600,
+                            color: isActive
+                                ? Colors.white
+                                : AppColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ),
-                    child: Text(
-                      '${index + 1}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: isActive ? Colors.white : AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
+                  );
+                }).toList(),
+              ),
+            ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           _navArrow(
             icon: Icons.chevron_right_rounded,
             enabled: currentPage < totalPages - 1,
@@ -665,25 +669,20 @@ class PaginationBar extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(6),
       onTap: enabled ? onTap : null,
       child: Container(
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : AppColors.background,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: enabled
-                ? AppColors.border
-                : AppColors.border.withValues(alpha: 0.5),
-          ),
+          color: enabled ? const Color(0xFFF1F5F9) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(
           icon,
           size: 20,
           color: enabled
-              ? AppColors.primary
+              ? AppColors.textSecondary
               : AppColors.textSecondary.withValues(alpha: 0.4),
         ),
       ),
