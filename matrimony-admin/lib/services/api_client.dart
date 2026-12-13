@@ -390,6 +390,28 @@ class ApiClient {
         filename: filename,
       );
 
+  Future<Map<String, dynamic>> uploadAdvertisement({
+    required Uint8List bytes,
+    required String filename,
+  }) =>
+      _uploadImage(
+        path: '/api/admin/advertisements',
+        bytes: bytes,
+        filename: filename,
+      );
+
+  Future<Map<String, dynamic>> replaceAdvertisement({
+    required int adId,
+    required Uint8List bytes,
+    required String filename,
+  }) =>
+      _uploadImage(
+        path: '/api/admin/advertisements/$adId',
+        bytes: bytes,
+        filename: filename,
+        method: 'PUT',
+      );
+
   Future<Map<String, dynamic>> _uploadImage({
     required String path,
     required Uint8List bytes,

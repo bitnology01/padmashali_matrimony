@@ -728,6 +728,158 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
+
+                // 5. Advertisements (up to 10 images)
+                _sectionCard(
+                  title: tr('Advertisements'),
+                  badge: '${store.advertisements.length} / 10',
+                  children: [
+                    Text(
+                      tr('Upload up to 10 advertisement images (A4 or banner) to display on the user dashboard.'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: store.advertisements.length >= 10
+                            ? null
+                            : () async {
+                                final file = await FilePicker.pickFile(
+                                  type: FileType.image,
+                                );
+                                if (file == null) return;
+                                final bytes = await file.xFile.readAsBytes();
+                                if (!context.mounted) return;
+                                try {
+                                  await store.uploadAdvertisementRemote(
+                                      bytes, file.name);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(tr(
+                                            'Advertisement image uploaded successfully.')),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                            '${tr('Upload failed')}: $e'),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                        icon: const Icon(Icons.add_photo_alternate_outlined,
+                            size: 18),
+                        label: Text(
+                          store.advertisements.length >= 10
+                              ? tr('Maximum 10 Images Reached')
+                              : tr('Add Advertisement Image'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    if (store.advertisements.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      ...List.generate(store.advertisements.length, (index) {
+                        final ad = store.advertisements[index];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () =>
+                                    _openSignatureFullScreen(context, ad.imageUrl),
+                                child: Container(
+                                  width: 64,
+                                  height: 64,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: ad.imageUrl.startsWith('data:')
+                                      ? Image.memory(
+                                          base64Decode(ad.imageUrl
+                                              .split(';base64,')
+                                              .last),
+                                          fit: BoxFit.contain,
+                                        )
+                                      : Image.network(
+                                          ad.imageUrl,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, _, _) => const Icon(
+                                            Icons.broken_image_outlined,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${tr('Ad')} #${index + 1}',
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      tr('Tap image to preview'),
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: tr('Replace'),
+                                onPressed: () =>
+                                    _confirmReplaceAd(context, store, ad, index),
+                                icon: const Icon(
+                                  Icons.swap_horiz_rounded,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: tr('Delete'),
+                                onPressed: () =>
+                                    _confirmDeleteAd(context, store, ad, index),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
               ],
             ),
                   ),
@@ -737,6 +889,98 @@ class SettingsScreen extends StatelessWidget {
           );
       },
     );
+  }
+
+  Future<void> _confirmReplaceAd(
+    BuildContext context,
+    DemoStore store,
+    AdvertisementItem ad,
+    int index,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Replace Advertisement?')),
+        content: Text(
+          tr('Are you sure you want to replace Ad #${index + 1} with a new image?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Replace')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final bytes = await file.xFile.readAsBytes();
+    if (!context.mounted) return;
+    try {
+      await store.replaceAdvertisementRemote(ad.id, bytes, file.name);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Advertisement replaced successfully.'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('Replace failed')}: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteAd(
+    BuildContext context,
+    DemoStore store,
+    AdvertisementItem ad,
+    int index,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Delete Advertisement?')),
+        content: Text(
+          tr('Are you sure you want to delete Ad #${index + 1}?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await store.deleteAdvertisementRemote(ad.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Advertisement deleted.'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('Delete failed')}: $e')),
+        );
+      }
+    }
   }
 
   void _openSignatureFullScreen(BuildContext context, String sigUrl) {

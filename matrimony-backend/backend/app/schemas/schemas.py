@@ -309,3 +309,13 @@ class SharedProfileOut(BaseModel):
     shared_at: datetime
     shared_profile: ProfilePublicOut | None = None
     recipient_profile: ProfilePublicOut | None = None
+
+
+class AdvertisementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str | None = None
+    image_url: str
+    display_order: int = 0
+    created_at: datetime

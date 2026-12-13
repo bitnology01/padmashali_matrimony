@@ -1,5 +1,6 @@
 from app.models.models import (
     AdminActivityLog,
+    Advertisement,
     AppSetting,
     CompanyDetail,
     MatchRequest,
@@ -22,6 +23,7 @@ from app.models.models import (
 
 __all__ = [
     "AdminActivityLog",
+    "Advertisement",
     "AppSetting",
     "CompanyDetail",
     "MatchRequest",

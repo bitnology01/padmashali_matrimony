@@ -659,3 +659,19 @@ class SharedProfileRecord {
     this.recipientProfile,
   });
 }
+
+class AdvertisementItem {
+  final int id;
+  final String title;
+  final String imageUrl;
+  final int displayOrder;
+  final DateTime createdAt;
+
+  const AdvertisementItem({
+    required this.id,
+    this.title = '',
+    required this.imageUrl,
+    this.displayOrder = 0,
+    required this.createdAt,
+  });
+}

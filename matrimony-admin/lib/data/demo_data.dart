@@ -15,6 +15,7 @@ class DemoStore extends ChangeNotifier {
   final List<PaymentRecord> _payments = [];
   final List<MatchRequest> _requests = [];
   final List<SharedProfileRecord> _sharedProfiles = [];
+  final List<AdvertisementItem> _advertisements = [];
   final List<AdminNotification> _notifications = [];
   final List<ActivityLogEntry> _activityLogs = [];
   DashboardStats _dashboardStats = const DashboardStats();
@@ -48,6 +49,8 @@ class DemoStore extends ChangeNotifier {
   List<MatchRequest> get requests => List.unmodifiable(_requests);
   List<SharedProfileRecord> get sharedProfiles =>
       List.unmodifiable(_sharedProfiles);
+  List<AdvertisementItem> get advertisements =>
+      List.unmodifiable(_advertisements);
   List<AdminNotification> get notifications =>
       List.unmodifiable(_notifications);
   List<ActivityLogEntry> get activityLogs => List.unmodifiable(_activityLogs);
@@ -102,6 +105,7 @@ class DemoStore extends ChangeNotifier {
     _payments.clear();
     _requests.clear();
     _sharedProfiles.clear();
+    _advertisements.clear();
     _notifications.clear();
     _activityLogs.clear();
     _dashboardStats = const DashboardStats();
@@ -126,6 +130,7 @@ class DemoStore extends ChangeNotifier {
         _api.get('/api/company-details'),
         _api.get('/api/notifications', query: {'limit': 100}),
         _api.get('/api/admin/shared-profiles').catchError((_) => <dynamic>[]),
+        _api.get('/api/admin/advertisements').catchError((_) => <dynamic>[]),
       ]);
 
       // 1. Dashboard stats
@@ -357,6 +362,21 @@ class DemoStore extends ChangeNotifier {
             type: (m['notification_type'] ?? 'Info').toString(),
             timestamp: BackendMapper.parseDate(m['created_at']),
             isRead: m['is_read'] == true,
+          );
+        }));
+
+      // 10. Advertisements
+      final adsRaw = (results[10] as List?) ?? const [];
+      _advertisements
+        ..clear()
+        ..addAll(adsRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          return AdvertisementItem(
+            id: (m['id'] as num?)?.toInt() ?? 0,
+            title: (m['title'] ?? '').toString(),
+            imageUrl: (m['image_url'] ?? '').toString(),
+            displayOrder: (m['display_order'] as num?)?.toInt() ?? 0,
+            createdAt: BackendMapper.parseDate(m['created_at']),
           );
         }));
     } catch (e) {
@@ -762,5 +782,36 @@ class DemoStore extends ChangeNotifier {
     if (numericId != null) {
       await loadAllFromBackend();
     }
+  }
+
+  Future<void> uploadAdvertisementRemote(
+    Uint8List bytes,
+    String filename,
+  ) async {
+    if (_advertisements.length >= 10) {
+      throw const ApiException('Maximum 10 advertisement images are allowed.');
+    }
+    await _api.uploadAdvertisement(bytes: bytes, filename: filename);
+    await loadAllFromBackend();
+  }
+
+  Future<void> replaceAdvertisementRemote(
+    int adId,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    await _api.replaceAdvertisement(
+      adId: adId,
+      bytes: bytes,
+      filename: filename,
+    );
+    await loadAllFromBackend();
+  }
+
+  Future<void> deleteAdvertisementRemote(int adId) async {
+    await _api.delete('/api/admin/advertisements/$adId');
+    _advertisements.removeWhere((a) => a.id == adId);
+    notifyListeners();
+    await loadAllFromBackend();
   }
 }

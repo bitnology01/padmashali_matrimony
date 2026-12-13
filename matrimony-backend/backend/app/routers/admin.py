@@ -10,6 +10,7 @@ from app.core.deps import ist_today, require_admin
 from app.core.security import encrypt_admin_password, hash_password
 from app.models import (
     AdminActivityLog,
+    Advertisement,
     AppSetting,
     CompanyDetail,
     MatchRequest,
@@ -34,6 +35,7 @@ from app.schemas.schemas import (
     AdminProfileOut,
     AdminProfileUpdate,
     AdminResetPasswordRequest,
+    AdvertisementOut,
     AppSettingsOut,
     AppSettingsUpdate,
     CompanyDetailOut,
@@ -1224,3 +1226,135 @@ def delete_shared_profile(
     db.delete(share)
     db.commit()
     return {"message": "Share record removed"}
+
+
+MAX_ADVERTISEMENTS = 10
+
+
+def _serialize_advertisement(ad: Advertisement) -> AdvertisementOut:
+    url = ad.image_url
+    if ad.cloudinary_public_id:
+        try:
+            url = get_signed_image_url(ad.cloudinary_public_id)
+        except Exception:
+            url = ad.image_url
+    return AdvertisementOut(
+        id=ad.id,
+        title=ad.title,
+        image_url=url,
+        display_order=ad.display_order,
+        created_at=ad.created_at,
+    )
+
+
+async def _upload_ad_bytes(file: UploadFile) -> tuple[str, str]:
+    allowed = {"image/jpeg", "image/png", "image/webp"}
+    if (file.content_type or "").lower() not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only JPEG, PNG, or WEBP advertisement images are allowed",
+        )
+    raw = await file.read()
+    if not raw or len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Advertisement image must be non-empty and under 5 MB",
+        )
+
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if settings.IMAGEKIT_PRIVATE_KEY and settings.IMAGEKIT_URL_ENDPOINT:
+        public_id, url = upload_profile_image(
+            raw,
+            folder="advertisements",
+            is_private=True,
+        )
+        return public_id, url
+
+    content_type = (file.content_type or "image/png").lower()
+    b64 = base64.b64encode(raw).decode("ascii")
+    return "", f"data:{content_type};base64,{b64}"
+
+
+@router.get("/advertisements", response_model=list[AdvertisementOut])
+def list_advertisements(
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ads = (
+        db.query(Advertisement)
+        .order_by(Advertisement.display_order.asc(), Advertisement.id.asc())
+        .all()
+    )
+    return [_serialize_advertisement(ad) for ad in ads]
+
+
+@router.post("/advertisements", response_model=AdvertisementOut, status_code=status.HTTP_201_CREATED)
+async def upload_advertisement(
+    file: UploadFile = File(...),
+    title: str | None = Query(default=None, max_length=120),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    count = db.query(func.count(Advertisement.id)).scalar() or 0
+    if count >= MAX_ADVERTISEMENTS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Maximum {MAX_ADVERTISEMENTS} advertisement images are allowed",
+        )
+    public_id, url = await _upload_ad_bytes(file)
+    ad = Advertisement(
+        title=(title or "").strip() or None,
+        cloudinary_public_id=public_id,
+        image_url=url,
+        display_order=int(count),
+    )
+    db.add(ad)
+    log_admin_action(db, current_user.id, "UPLOAD_ADVERTISEMENT", file.filename or "ad_image")
+    db.commit()
+    db.refresh(ad)
+    return _serialize_advertisement(ad)
+
+
+@router.put("/advertisements/{ad_id}", response_model=AdvertisementOut)
+async def replace_advertisement(
+    ad_id: int,
+    file: UploadFile = File(...),
+    title: str | None = Query(default=None, max_length=120),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ad = db.get(Advertisement, ad_id)
+    if not ad:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Advertisement not found")
+    old_public_id = ad.cloudinary_public_id
+    public_id, url = await _upload_ad_bytes(file)
+    ad.cloudinary_public_id = public_id
+    ad.image_url = url
+    if title is not None:
+        ad.title = title.strip() or None
+    log_admin_action(db, current_user.id, "REPLACE_ADVERTISEMENT", f"ad:{ad_id}")
+    db.commit()
+    db.refresh(ad)
+    if old_public_id and old_public_id != public_id:
+        delete_profile_image(old_public_id)
+    return _serialize_advertisement(ad)
+
+
+@router.delete("/advertisements/{ad_id}")
+def delete_advertisement(
+    ad_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    ad = db.get(Advertisement, ad_id)
+    if not ad:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Advertisement not found")
+    old_public_id = ad.cloudinary_public_id
+    db.delete(ad)
+    log_admin_action(db, current_user.id, "DELETE_ADVERTISEMENT", f"ad:{ad_id}")
+    db.commit()
+    if old_public_id:
+        delete_profile_image(old_public_id)
+    return {"message": "Advertisement deleted"}

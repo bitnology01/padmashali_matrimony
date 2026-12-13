@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.deps import get_current_active_user, require_bride_or_groom
 from app.models import (
+    Advertisement,
     AppSetting,
     CompanyDetail,
     Notification,
@@ -18,6 +19,7 @@ from app.models import (
     UserRole,
 )
 from app.schemas.schemas import (
+    AdvertisementOut,
     DeviceTokenRequest,
     NotificationOut,
     PaymentOut,
@@ -524,6 +526,38 @@ def get_my_shared_profiles(
                 shared_at=s.shared_at,
                 shared_profile=ProfilePublicOut.model_validate(target),
                 recipient_profile=None,
+            )
+        )
+    return out
+
+
+@router.get("/api/advertisements", response_model=list[AdvertisementOut])
+def get_public_advertisements(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """Return active advertisement images (up to 10) for logged-in users."""
+    ads = (
+        db.query(Advertisement)
+        .order_by(Advertisement.display_order.asc(), Advertisement.id.asc())
+        .limit(10)
+        .all()
+    )
+    out: list[AdvertisementOut] = []
+    for ad in ads:
+        url = ad.image_url
+        if ad.cloudinary_public_id:
+            try:
+                url = get_signed_image_url(ad.cloudinary_public_id)
+            except Exception:
+                url = ad.image_url
+        out.append(
+            AdvertisementOut(
+                id=ad.id,
+                title=ad.title,
+                image_url=url,
+                display_order=ad.display_order,
+                created_at=ad.created_at,
             )
         )
     return out
