@@ -63,6 +63,11 @@ def _generate_temp_password(length: int = 10) -> str:
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
+def _attach_signed_urls(profile: Profile) -> Profile:
+    attach_signed_urls_to_profile(profile)
+    return profile
+
+
 def _attach_admin_fields(profile: Profile) -> Profile:
     attach_signed_urls_to_profile(profile)
     if profile.user:
@@ -1123,7 +1128,7 @@ def list_shared_profiles(
                 shared_profile_id=s.shared_profile_id,
                 recipient_profile_id=s.recipient_profile_id,
                 shared_at=s.shared_at,
-                shared_profile=AdminProfileOut.model_validate(sp) if False else sp,
+                shared_profile=sp,
                 recipient_profile=rp,
             )
         )
