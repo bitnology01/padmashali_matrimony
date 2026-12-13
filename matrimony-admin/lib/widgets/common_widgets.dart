@@ -554,8 +554,25 @@ class PaginationBar extends StatelessWidget {
     required this.onPageChanged,
   });
 
+  List<int?> _visiblePageTokens() {
+    if (totalPages <= 5) {
+      return List<int?>.generate(totalPages, (i) => i);
+    }
+    final tokens = <int?>[0];
+    final start = (currentPage - 1).clamp(1, totalPages - 3);
+    final end = (currentPage + 1).clamp(2, totalPages - 2);
+    if (start > 1) tokens.add(null); // ellipsis
+    for (int i = start; i <= end; i++) {
+      tokens.add(i);
+    }
+    if (end < totalPages - 2) tokens.add(null); // ellipsis
+    tokens.add(totalPages - 1);
+    return tokens;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tokens = _visiblePageTokens();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
@@ -584,44 +601,52 @@ class PaginationBar extends StatelessWidget {
             onTap: () => onPageChanged(currentPage - 1),
           ),
           const SizedBox(width: 6),
-          Flexible(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(totalPages, (index) {
-                  final isActive = index == currentPage;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: InkWell(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: tokens.map((index) {
+              if (index == null) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    '…',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                );
+              }
+              final isActive = index == currentPage;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: isActive ? null : () => onPageChanged(index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isActive ? AppColors.primary : AppColors.background,
                       borderRadius: BorderRadius.circular(8),
-                      onTap: isActive ? null : () => onPageChanged(index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 30,
-                        height: 30,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isActive ? AppColors.primary : AppColors.background,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isActive ? AppColors.primary : AppColors.border,
-                          ),
-                        ),
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: isActive ? Colors.white : AppColors.textPrimary,
-                          ),
-                        ),
+                      border: Border.all(
+                        color: isActive ? AppColors.primary : AppColors.border,
                       ),
                     ),
-                  );
-                }),
-              ),
-            ),
+                    child: Text(
+                      '${index + 1}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: isActive ? Colors.white : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
           const SizedBox(width: 6),
           _navArrow(

@@ -103,7 +103,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
 
   Widget _buildList(DemoStore store, SubscriptionStatus? statusFilter) {
     final items = store.profiles.where((p) {
-      if (store.paymentsForProfile(p.id).isEmpty) {
+      if (!store.hasSubscriptionForUser(p.userId)) {
         return false;
       }
       if (statusFilter != null &&

@@ -16,6 +16,7 @@ class DemoStore extends ChangeNotifier {
   final List<MatchRequest> _requests = [];
   final List<SharedProfileRecord> _sharedProfiles = [];
   final List<AdvertisementItem> _advertisements = [];
+  final Set<int> _subscribedUserIds = {};
   final List<AdminNotification> _notifications = [];
   final List<ActivityLogEntry> _activityLogs = [];
   DashboardStats _dashboardStats = const DashboardStats();
@@ -86,6 +87,9 @@ class DemoStore extends ChangeNotifier {
   List<PaymentRecord> paymentsForProfile(String profileId) =>
       _payments.where((p) => p.profileId == profileId).toList();
 
+  bool hasSubscriptionForUser(int? userId) =>
+      userId != null && _subscribedUserIds.contains(userId);
+
   List<MatchRequest> requestsForProfile(String profileId) => _requests
       .where((r) => r.brideId == profileId || r.groomId == profileId)
       .toList();
@@ -106,6 +110,7 @@ class DemoStore extends ChangeNotifier {
     _requests.clear();
     _sharedProfiles.clear();
     _advertisements.clear();
+    _subscribedUserIds.clear();
     _notifications.clear();
     _activityLogs.clear();
     _dashboardStats = const DashboardStats();
@@ -165,6 +170,9 @@ class DemoStore extends ChangeNotifier {
           }
         }
       }
+      _subscribedUserIds
+        ..clear()
+        ..addAll(latestSubByUser.keys);
 
       // 3. Profiles
       final profilesRaw = (results[1] as List?) ?? const [];
