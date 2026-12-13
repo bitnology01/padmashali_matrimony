@@ -269,7 +269,7 @@ class _SidebarContent extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      tr('Padmashali Matrimony'),
+                      tr('Namo Matrimony'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,

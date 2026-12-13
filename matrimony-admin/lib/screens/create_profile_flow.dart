@@ -2813,13 +2813,13 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         : DemoStore.instance.settings.appDownloadLink.trim();
     final credentialsMessage =
         'Namaste ${p.fullName},\n'
-        'Welcome to Padmashali Matrimony! Your account has been created successfully.\n\n'
+        'Welcome to Namo Matrimony! Your account has been created successfully.\n\n'
         'Unique ID: $displayUniqueId\n'
         'Birth Date: $_tempPassword\n\n'
         'You can download the application\n'
         'Here is the application link $appDownloadLink\n\n'
         'Warm regards,\n'
-        'Padmashali Matrimony';
+        'Namo Matrimony';
 
     return Center(
       child: ConstrainedBox(

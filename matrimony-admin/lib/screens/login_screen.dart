@@ -330,7 +330,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             const SizedBox(height: 162),
                             Text(
-                              tr('Padmashali Matrimony'),
+                              tr('Namo Matrimony'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 25,

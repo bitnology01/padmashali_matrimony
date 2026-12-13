@@ -21,12 +21,12 @@ class DemoStore extends ChangeNotifier {
   AppSettingsData _settings = const AppSettingsData();
   CompanyDetailsData _companyDetails = const CompanyDetailsData(
     companyName: 'Venkatesh Narayan Donta',
-    tagline: 'Padmashali Matrimony',
+    tagline: 'Namo Matrimony',
     phone: '9028724449',
     email: '',
     address: 'Solapur',
     termsSummary:
-        'Accounts are created and verified by Padmashali Matrimony Admin. '
+        'Accounts are created and verified by Namo Matrimony Admin. '
         'Subscriptions grant matchmaking access for the agreed period. '
         'Profile photos and family details are strictly confidential.',
     privacySummary: '',
@@ -333,7 +333,7 @@ class DemoStore extends ChangeNotifier {
       final rawAddress = (cMap['address'] ?? '').toString().trim();
       final rawTerms = (cMap['terms_and_conditions'] ?? '').toString().trim();
       _companyDetails = _companyDetails.copyWith(
-        companyName: rawName.isEmpty ? 'Padmashali Matrimony' : rawName,
+        companyName: rawName.isEmpty ? 'Namo Matrimony' : rawName,
         email: (cMap['contact_email'] ?? '').toString(),
         phone: rawPhone.isEmpty ? '9028724449' : rawPhone,
         address: rawAddress.isEmpty ? 'Solapur' : rawAddress,

@@ -18,7 +18,7 @@ class PadmashaliAdminApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: AppLanguage.instance,
       builder: (context, _) => MaterialApp(
-        title: tr('Padmashali Matrimony'),
+        title: tr('Namo Matrimony'),
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const SplashScreen(),

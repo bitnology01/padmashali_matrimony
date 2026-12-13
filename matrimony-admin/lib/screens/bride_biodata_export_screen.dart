@@ -556,7 +556,7 @@ class _FormattedBiodataSheet extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'PADMASHALI MATRIMONY • BIODATA',
+                  'NAMO MATRIMONY • BIODATA',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,

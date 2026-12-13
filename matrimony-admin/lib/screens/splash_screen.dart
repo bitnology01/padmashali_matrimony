@@ -154,7 +154,7 @@ class _SplashScreenState extends State<SplashScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            tr('Padmashali Matrimony'),
+                            tr('Namo Matrimony'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: AppColors.textPrimary,

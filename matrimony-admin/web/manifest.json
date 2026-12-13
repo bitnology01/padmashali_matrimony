@@ -1,6 +1,6 @@
 {
-    "name": "matrimony_admin",
-    "short_name": "matrimony_admin",
+    "name": "Namo Matrimony",
+    "short_name": "Namo Matrimony",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

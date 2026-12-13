@@ -104,7 +104,7 @@ class AboutUsScreen extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              tr('Padmashali Matrimony'),
+                              tr('Namo Matrimony'),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,

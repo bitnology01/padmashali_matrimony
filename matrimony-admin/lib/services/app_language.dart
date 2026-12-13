@@ -50,8 +50,8 @@ class AppLanguage extends ChangeNotifier {
 
   static const Map<String, String> _mr = {
     // App & Navigation
-    'Padmashali Matrimony': 'पद्मशाली मॅट्रिमोनी',
-    'Padmashali Admin': 'पद्मशाली ऍडमिन',
+    'Namo Matrimony': 'नमो मॅट्रिमोनी',
+    'Namo Admin': 'नमो ऍडमिन',
     'Dashboard': 'डॅशबोर्ड',
     'Connections': 'संबंध',
     'Subscriptions': 'सदस्यता',
@@ -167,8 +167,8 @@ class AppLanguage extends ChangeNotifier {
     'No activity logs yet.': 'अजून कोणत्याही नोंदी नाहीत.',
 
     // About Us
-    'Padmashali Matrimony Details': 'पद्मशाली मॅट्रिमोनी तपशील',
-    'Edit Padmashali Matrimony Details': 'पद्मशाली मॅट्रिमोनी तपशील संपादित करा',
+    'Namo Matrimony Details': 'नमो मॅट्रिमोनी तपशील',
+    'Edit Namo Matrimony Details': 'नमो मॅट्रिमोनी तपशील संपादित करा',
     'Digital Signature (for Receipts)': 'डिजिटल स्वाक्षरी (पावतीसाठी)',
     'Upload Signature': 'स्वाक्षरी अपलोड करा',
     'Replace Signature': 'स्वाक्षरी बदला',
