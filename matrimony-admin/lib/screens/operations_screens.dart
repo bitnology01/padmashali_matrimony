@@ -358,7 +358,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for (final p in list) {
       sheet.appendRow([
         TextCellValue(p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'),
-        TextCellValue(p.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+        TextCellValue(p.gender == ProfileGender.bride ? 'Female' : 'Male'),
         TextCellValue(p.username),
         TextCellValue(p.fullName),
         TextCellValue(formatDate(p.dateOfBirth)),
@@ -492,7 +492,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([
         TextCellValue(p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'),
         TextCellValue(p.fullName),
-        TextCellValue(p.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+        TextCellValue(p.gender == ProfileGender.bride ? 'Female' : 'Male'),
         TextCellValue(p.contactNumber),
         TextCellValue(p.accountStatus.name.toUpperCase()),
         TextCellValue(p.subscriptionStatus.name.toUpperCase()),
@@ -548,14 +548,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         TextCellValue(
           sp == null
               ? '—'
-              : (sp.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+              : (sp.gender == ProfileGender.bride ? 'Female' : 'Male'),
         ),
         TextCellValue(rp != null && rp.uniqueId.trim().isNotEmpty ? rp.uniqueId.trim() : '—'),
         TextCellValue(rp?.fullName ?? 'Profile #${s.recipientProfileId}'),
         TextCellValue(
           rp == null
               ? '—'
-              : (rp.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+              : (rp.gender == ProfileGender.bride ? 'Female' : 'Male'),
         ),
         TextCellValue(formatDate(s.sharedAt)),
       ]);

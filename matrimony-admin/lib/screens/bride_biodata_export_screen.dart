@@ -639,7 +639,7 @@ class _FormattedBiodataSheet extends StatelessWidget {
 
           _section('1. Basic Details', [
             ('Name', profile.fullName),
-            ('Gender', profile.gender == ProfileGender.bride ? 'Bride' : 'Groom'),
+            ('Gender', profile.gender == ProfileGender.bride ? 'Female' : 'Male'),
             (
               'Date of Birth',
               '${formatDate(profile.dateOfBirth)} (${profile.age} yrs)',

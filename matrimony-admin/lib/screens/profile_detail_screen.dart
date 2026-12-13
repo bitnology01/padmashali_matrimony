@@ -680,8 +680,8 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       (
                         'Gender',
                         profile.gender == ProfileGender.bride
-                            ? 'Bride'
-                            : 'Groom',
+                            ? 'Female'
+                            : 'Male',
                       ),
                       (
                         'Date of Birth',
@@ -799,61 +799,29 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 48),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          EditProfileScreen(profile: profile),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.edit_outlined, size: 17),
-                                label: Text(
-                                  tr('Edit Account'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12.5),
-                                ),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 48),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      EditProfileScreen(profile: profile),
                                 ),
-                                onPressed: profile.userId != null
-                                    ? () => _resetPassword(
-                                        context, store, profile.userId!)
-                                    : null,
-                                icon: const Icon(Icons.lock_reset_rounded,
-                                    size: 17),
-                                label: Text(
-                                  tr('Reset Password'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12.5),
-                                ),
-                              ),
+                              );
+                            },
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: Text(
+                              tr('Edit Account'),
+                              style: const TextStyle(fontSize: 13),
                             ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Row(
