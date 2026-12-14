@@ -30,7 +30,9 @@ from app.schemas.schemas import (
     UserProfileUpdate,
 )
 from app.services.cloudinary_service import (
+    MAX_IMAGE_BYTES,
     attach_signed_urls_to_profile,
+    compress_image_to_limit,
     delete_profile_image,
     get_signed_image_url,
     upload_profile_image,
@@ -40,7 +42,6 @@ from app.services.pdf_service import generate_receipt_pdf
 router = APIRouter(tags=["Shared User (Bride & Groom)"])
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
 def _attach_signed_urls(profile: Profile) -> Profile:
@@ -52,8 +53,13 @@ async def _validate_and_read_image(file: UploadFile) -> bytes:
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only JPEG, PNG, or WEBP images are allowed")
     file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty image file")
     if len(file_bytes) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit")
+        try:
+            file_bytes = compress_image_to_limit(file_bytes, MAX_IMAGE_BYTES)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image exceeds 5 MB limit and could not be compressed")
     return file_bytes
 
 

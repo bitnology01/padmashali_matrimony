@@ -51,7 +51,9 @@ from app.schemas.schemas import (
 )
 from app.services.audit_service import log_admin_action
 from app.services.cloudinary_service import (
+    MAX_IMAGE_BYTES,
     attach_signed_urls_to_profile,
+    compress_image_to_limit,
     delete_profile_image,
     get_signed_image_url,
     upload_profile_image,
@@ -141,18 +143,6 @@ def create_account_and_profile(
     import logging
 
     try:
-        incoming_phone = (payload.mobile_number or payload.profile.contact_number or "").strip()
-        incoming_key = _normalize_phone_key(incoming_phone)
-        if incoming_key:
-            existing_users = db.query(User.mobile_number).filter(User.mobile_number.isnot(None)).all()
-            existing_profiles = db.query(Profile.contact_number).filter(Profile.contact_number.isnot(None)).all()
-            for (num,) in existing_users + existing_profiles:
-                if _normalize_phone_key(num) == incoming_key:
-                    raise HTTPException(
-                        status_code=status.HTTP_409_CONFLICT,
-                        detail="A user with this mobile number already exists.",
-                    )
-
         profile_code = _next_profile_code(db, payload.gender)
         unique_id_val = (payload.profile.unique_id or "").strip() or None
         if unique_id_val:
@@ -939,11 +929,19 @@ async def upload_company_signature(
             detail="Only JPEG, PNG, or WEBP signature images are allowed",
         )
     raw = await file.read()
-    if not raw or len(raw) > 5 * 1024 * 1024:
+    if not raw:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Signature image must be non-empty and under 5 MB",
+            detail="Signature image must be non-empty",
         )
+    if len(raw) > MAX_IMAGE_BYTES:
+        try:
+            raw = compress_image_to_limit(raw, MAX_IMAGE_BYTES)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Signature image exceeds 5 MB and could not be compressed",
+            )
 
     from app.core.config import get_settings
 
@@ -1000,11 +998,14 @@ async def ocr_biodata(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Empty image file.",
         )
-    if len(raw) > 5 * 1024 * 1024:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OCR image exceeds 5 MB limit.",
-        )
+    if len(raw) > MAX_IMAGE_BYTES:
+        try:
+            raw = compress_image_to_limit(raw, MAX_IMAGE_BYTES)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="OCR image exceeds 5 MB limit and could not be compressed.",
+            )
 
     mime_type = (file.content_type or "image/jpeg").lower()
     if not mime_type.startswith("image/"):
@@ -1042,8 +1043,9 @@ async def ocr_biodata(
         '  "sister_details": "names/marital/occupation details of sisters if mentioned",\n'
         '  "siblings": "summary of brothers and sisters if unsplit",\n'
         '  "native_place": "",\n'
-        '  "city": "",\n'
-        '  "state": "",\n'
+        '  "city": "city or town extracted/inferred from address or native place, else empty string",\n'
+        '  "state": "state or province extracted/inferred from city or address, else empty string",\n'
+        '  "country": "country extracted/inferred from city/state/address (e.g. India), else empty string",\n'
         '  "family_type_and_location": "",\n'
         '  "family_notes": "maternal uncle (mama), grandfather, or other family details if mentioned",\n'
         '  "address_line": "",\n'
@@ -1258,11 +1260,19 @@ async def _upload_ad_bytes(file: UploadFile) -> tuple[str, str]:
             detail="Only JPEG, PNG, or WEBP advertisement images are allowed",
         )
     raw = await file.read()
-    if not raw or len(raw) > 5 * 1024 * 1024:
+    if not raw:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Advertisement image must be non-empty and under 5 MB",
+            detail="Advertisement image must be non-empty",
         )
+    if len(raw) > MAX_IMAGE_BYTES:
+        try:
+            raw = compress_image_to_limit(raw, MAX_IMAGE_BYTES)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Advertisement image exceeds 5 MB and could not be compressed",
+            )
 
     from app.core.config import get_settings
 

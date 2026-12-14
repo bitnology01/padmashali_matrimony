@@ -517,23 +517,37 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (s('address_line').isNotEmpty) {
         _addressLine.text = s('address_line');
       }
+      if (s('city').isNotEmpty) {
+        _city.text = s('city');
+      }
+      if (s('state').isNotEmpty) {
+        _state.text = s('state');
+      }
+      if (s('country').isNotEmpty) {
+        _country.text = s('country');
+      }
       final cityCandidates = [
         s('city'),
         s('native_place'),
         s('address_line'),
       ].where((v) => v.isNotEmpty).join(' ').toLowerCase();
-      if (cityCandidates.isNotEmpty) {
+      if (cityCandidates.isNotEmpty &&
+          (_city.text.trim().isEmpty ||
+              _state.text.trim().isEmpty ||
+              _country.text.trim().isEmpty)) {
         bool matchedCity = false;
         for (final entry in _stateCities.entries) {
           for (final city in entry.value) {
             if (city.toLowerCase() == 'other') continue;
             if (cityCandidates.contains(city.toLowerCase())) {
-              _city.text = city;
-              _state.text = entry.key;
-              for (final cEntry in _countryStates.entries) {
-                if (cEntry.value.contains(entry.key)) {
-                  _country.text = cEntry.key;
-                  break;
+              if (_city.text.trim().isEmpty) _city.text = city;
+              if (_state.text.trim().isEmpty) _state.text = entry.key;
+              if (_country.text.trim().isEmpty) {
+                for (final cEntry in _countryStates.entries) {
+                  if (cEntry.value.contains(entry.key)) {
+                    _country.text = cEntry.key;
+                    break;
+                  }
                 }
               }
               matchedCity = true;
@@ -541,9 +555,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             }
           }
           if (matchedCity) break;
-        }
-        if (!matchedCity && s('city').isNotEmpty) {
-          _city.text = s('city');
         }
       }
       if (s('contact_phone').isNotEmpty) {
@@ -1379,8 +1390,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
         missing.add('Custom mother tongue');
       }
     } else if (_formSubStep == 1) {
-      if (_birthTimeOnly.text.trim().isEmpty) missing.add('Time of birth');
-      if (_placeOfBirth.text.trim().isEmpty) missing.add('Place of birth');
       if (_rashi.text.trim().isEmpty) missing.add('Rashi');
     } else if (_formSubStep == 2) {
       if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
@@ -1389,21 +1398,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       final contactDigits = _contactNumber.text.replaceAll(RegExp(r'\D'), '');
       if (contactDigits.length < 10) {
         missing.add('Mobile number (10+ digits)');
-      } else {
-        final incomingKey = _phoneKey(_contactNumber.text);
-        final duplicateExists = incomingKey.isNotEmpty &&
-            DemoStore.instance.profiles.any(
-              (p) => _phoneKey(p.contactNumber) == incomingKey,
-            );
-        if (duplicateExists) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: AppColors.danger,
-              content: Text('A user with this mobile number already exists.'),
-            ),
-          );
-          return false;
-        }
       }
       final waDigits = _whatsappNumber.text.replaceAll(RegExp(r'\D'), '');
       if (waDigits.length < 10) {
@@ -1805,7 +1799,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     flex: 2,
                     child: LabeledField(
                       label: 'Time of birth',
-                      isRequired: true,
+                      optionalText: '(optional)',
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () async {
@@ -1860,7 +1854,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Place of birth',
-                isRequired: true,
+                optionalText: '(optional)',
                 child: TextField(
                   controller: _placeOfBirth,
                   decoration: skyInputDecoration('City / Town'),
@@ -2109,108 +2103,41 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              Builder(
-                builder: (context) {
-                  final countryVal = _countryStates.containsKey(_country.text)
-                      ? _country.text
-                      : 'India';
-                  final stateOptions =
-                      _countryStates[countryVal] ?? const ['Other'];
-                  final stateVal = stateOptions.contains(_state.text)
-                      ? _state.text
-                      : stateOptions.first;
-                  final baseCities = _stateCities[stateVal] ?? const ['Other'];
-                  final customCity = _city.text.trim();
-                  final cityOptions = (customCity.isNotEmpty &&
-                          !baseCities.contains(customCity))
-                      ? [customCity, ...baseCities]
-                      : baseCities;
-                  final cityVal = cityOptions.contains(_city.text)
-                      ? _city.text
-                      : cityOptions.first;
-
-                  if (_country.text.isEmpty) _country.text = countryVal;
-                  if (_state.text.isEmpty) _state.text = stateVal;
-                  if (_city.text.isEmpty) _city.text = cityVal;
-
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: LabeledField(
-                          label: 'City',
-                          child: DropdownButtonFormField<String>(
-                            value: cityVal,
-                            isExpanded: true,
-                            decoration: skyInputDecoration('City'),
-                            items: cityOptions
-                                .map((c) => DropdownMenuItem(
-                                    value: c, child: Text(c)))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                setState(() => _city.text = v);
-                              }
-                            },
-                          ),
-                        ),
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'City',
+                      child: TextField(
+                        controller: _city,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: skyInputDecoration('City'),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'State',
-                          child: DropdownButtonFormField<String>(
-                            value: stateVal,
-                            isExpanded: true,
-                            decoration: skyInputDecoration('State'),
-                            items: stateOptions
-                                .map((s) => DropdownMenuItem(
-                                    value: s, child: Text(s)))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                final nextCities =
-                                    _stateCities[v] ?? const ['Other'];
-                                setState(() {
-                                  _state.text = v;
-                                  _city.text = nextCities.first;
-                                });
-                              }
-                            },
-                          ),
-                        ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'State',
+                      child: TextField(
+                        controller: _state,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: skyInputDecoration('State'),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'Country',
-                          child: DropdownButtonFormField<String>(
-                            value: countryVal,
-                            isExpanded: true,
-                            decoration: skyInputDecoration('Country'),
-                            items: _countryStates.keys
-                                .map((c) => DropdownMenuItem(
-                                    value: c, child: Text(c)))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                final nextStates =
-                                    _countryStates[v] ?? const ['Other'];
-                                final firstState = nextStates.first;
-                                final nextCities =
-                                    _stateCities[firstState] ?? const ['Other'];
-                                setState(() {
-                                  _country.text = v;
-                                  _state.text = firstState;
-                                  _city.text = nextCities.first;
-                                });
-                              }
-                            },
-                          ),
-                        ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Country',
+                      child: TextField(
+                        controller: _country,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: skyInputDecoration('Country'),
                       ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               LabeledField(

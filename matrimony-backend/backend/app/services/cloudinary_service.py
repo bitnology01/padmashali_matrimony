@@ -1,7 +1,11 @@
+import io
 import time
 from imagekitio import ImageKit
+from PIL import Image, ImageOps
 
 from app.core.config import get_settings
+
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 settings = get_settings()
 
@@ -10,6 +14,68 @@ if settings.IMAGEKIT_PRIVATE_KEY and settings.IMAGEKIT_URL_ENDPOINT:
     _imagekit_client = ImageKit(private_key=settings.IMAGEKIT_PRIVATE_KEY)
 
 _IK_PREFIX = "ik:"
+
+
+def _has_transparency(img: Image.Image) -> bool:
+    if img.mode in ("RGBA", "LA"):
+        alpha = img.getchannel("A")
+        extrema = alpha.getextrema()
+        return extrema is not None and extrema[0] < 255
+    if img.mode == "P" and "transparency" in img.info:
+        return True
+    return False
+
+
+def compress_image_to_limit(
+    file_bytes: bytes,
+    max_bytes: int = MAX_IMAGE_BYTES,
+) -> bytes:
+    """Compress an image so it fits within ``max_bytes`` while preserving quality.
+
+    Returns ``file_bytes`` unchanged when already within the limit.
+    """
+    if len(file_bytes) <= max_bytes:
+        return file_bytes
+
+    with Image.open(io.BytesIO(file_bytes)) as opened:
+        img = ImageOps.exif_transpose(opened)
+        has_alpha = _has_transparency(img)
+
+        if has_alpha:
+            if img.mode != "RGBA":
+                img = img.convert("RGBA")
+            target_format = "WEBP"
+            save_kwargs: dict = {"method": 4}
+        else:
+            if img.mode != "RGB":
+                img = img.convert("RGB")
+            target_format = "JPEG"
+            save_kwargs = {"optimize": True, "progressive": True}
+
+        # First try reducing quality without resizing to preserve full resolution.
+        for quality in (92, 88, 84, 80, 75, 70):
+            buf = io.BytesIO()
+            img.save(buf, format=target_format, quality=quality, **save_kwargs)
+            data = buf.getvalue()
+            if len(data) <= max_bytes:
+                return data
+
+        # If still above limit (e.g. very high pixel dimensions), downscale gradually.
+        cur = img
+        for _ in range(8):
+            new_w = max(1, int(cur.width * 0.85))
+            new_h = max(1, int(cur.height * 0.85))
+            if new_w == cur.width and new_h == cur.height:
+                break
+            cur = cur.resize((new_w, new_h), Image.Resampling.LANCZOS)
+            for quality in (86, 80, 74, 68):
+                buf = io.BytesIO()
+                cur.save(buf, format=target_format, quality=quality, **save_kwargs)
+                data = buf.getvalue()
+                if len(data) <= max_bytes:
+                    return data
+
+    raise ValueError("Unable to compress image below the 5 MB limit")
 
 
 def _parse_ik_id(stored_id: str) -> tuple[str, str]:
@@ -34,6 +100,8 @@ def upload_profile_image(
     """
     if _imagekit_client is None:
         raise RuntimeError("ImageKit is not configured. Set IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT.")
+
+    file_bytes = compress_image_to_limit(file_bytes)
 
     norm_folder = "/" + folder.strip("/")
     target_folder = norm_folder
