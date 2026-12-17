@@ -8,9 +8,9 @@ from app.core.security import hash_password
 from app.models import User, UserRole
 
 ADMINS = [
-    ("admin1", "admin123"),
-    ("admin2", "admin456"),
-    ("admin3", "admin789"),
+    ("9028724449", "9028724449"),
+    ("7249563300", "7249563300"),
+    ("7756887134", "7756887134"),
 ]
 
 
@@ -23,6 +23,7 @@ def main() -> None:
             if user:
                 user.password_hash = hash_password(password)
                 user.role = UserRole.ADMIN
+                user.mobile_number = username
                 user.is_active = True
                 user.must_change_password = False
                 print(f"Updated existing admin user '{username}'.")
@@ -31,7 +32,7 @@ def main() -> None:
                     username=username,
                     password_hash=hash_password(password),
                     role=UserRole.ADMIN,
-                    mobile_number="0000000000",
+                    mobile_number=username,
                     is_active=True,
                     must_change_password=False,
                 )

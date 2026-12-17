@@ -534,6 +534,70 @@ class ApiClient {
     throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
   }
 
+  Future<Map<String, dynamic>> fetchLegalDocuments() async {
+    await init();
+    final resp = await http
+        .get(_uri('/api/app/legal'), headers: _headers(withAuth: false))
+        .timeout(const Duration(seconds: 20));
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return (jsonDecode(resp.body) as Map).cast<String, dynamic>();
+    }
+    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+  }
+
+  Future<Map<String, dynamic>> uploadPrivacyPolicyFile(
+      Uint8List bytes, String filename) async {
+    await init();
+    final uri = _uri('/api/admin/legal/privacy-policy');
+    Future<http.StreamedResponse> sendOnce() async {
+      final request = http.MultipartRequest('POST', uri);
+      if (accessToken != null && accessToken!.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $accessToken';
+      }
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filename,
+        contentType: MediaType('text', 'plain'),
+      ));
+      return request.send().timeout(const Duration(seconds: 25));
+    }
+
+    var streamed = await sendOnce();
+    if (streamed.statusCode == 401) {
+      final refreshed = await tryRefreshSession();
+      if (refreshed) {
+        streamed = await sendOnce();
+      }
+    }
+    final resp = await http.Response.fromStream(streamed);
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return (jsonDecode(resp.body) as Map).cast<String, dynamic>();
+    }
+    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+  }
+
+  Future<Map<String, dynamic>> updateTermsAndConditions(String content) async {
+    await init();
+    final uri = _uri('/api/admin/legal/terms');
+    final body = jsonEncode({'terms_and_conditions': content});
+    var resp = await http
+        .put(uri, headers: _headers(withAuth: true), body: body)
+        .timeout(const Duration(seconds: 20));
+    if (resp.statusCode == 401) {
+      final refreshed = await tryRefreshSession();
+      if (refreshed) {
+        resp = await http
+            .put(uri, headers: _headers(withAuth: true), body: body)
+            .timeout(const Duration(seconds: 20));
+      }
+    }
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return (jsonDecode(resp.body) as Map).cast<String, dynamic>();
+    }
+    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+  }
+
   String _extractErrorMessage(http.Response resp) {
     try {
       final decoded = jsonDecode(resp.body);

@@ -844,6 +844,44 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: profile.accountStatus == AccountStatus.active
+                                  ? AppColors.success.withValues(alpha: 0.35)
+                                  : AppColors.warning.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: SwitchListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 2),
+                            title: Text(
+                              profile.accountStatus == AccountStatus.active
+                                  ? tr('Account Active')
+                                  : tr('Account Deactivated'),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              profile.accountStatus == AccountStatus.active
+                                  ? tr('Profile is visible to everyone')
+                                  : tr('Profile is hidden from other users'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            value: profile.accountStatus == AccountStatus.active,
+                            activeColor: AppColors.success,
+                            onChanged: (value) => _toggleAccountActive(
+                                context, store, profile, value),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
@@ -1025,6 +1063,62 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${tr('Update failed')}: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleAccountActive(
+    BuildContext context,
+    DemoStore store,
+    Profile profile,
+    bool activate,
+  ) async {
+    final nextStatus =
+        activate ? AccountStatus.active : AccountStatus.deactivated;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(activate ? 'Activate Account?' : 'Deactivate Account?'),
+        content: Text(
+          activate
+              ? 'Activate ${profile.fullName}\'s account? Their profile will be visible to everyone.'
+              : 'Deactivate ${profile.fullName}\'s account? Their profile will be hidden from other users without deleting any details.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: activate ? AppColors.success : AppColors.warning,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(activate ? 'Yes, Activate' : 'Yes, Deactivate'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await store.updateAccountStatusRemote(profile.id, nextStatus);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              activate
+                  ? '${profile.fullName} activated.'
+                  : '${profile.fullName} deactivated and hidden.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Status update failed: $e')),
         );
       }
     }

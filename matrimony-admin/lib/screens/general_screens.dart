@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
 import '../models/admin_models.dart';
+import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -142,6 +143,8 @@ class AboutUsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 20),
+                const _LegalManagementSection(),
                 const SizedBox(height: 32),
                 Column(
                   children: [
@@ -1283,6 +1286,303 @@ class _ActivityLogsDetailScreen extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+class _LegalManagementSection extends StatefulWidget {
+  const _LegalManagementSection();
+
+  @override
+  State<_LegalManagementSection> createState() =>
+      _LegalManagementSectionState();
+}
+
+class _LegalManagementSectionState extends State<_LegalManagementSection> {
+  final TextEditingController _termsCtrl = TextEditingController();
+  String _privacyFileName = '';
+  String _privacyPreview = '';
+  bool _loading = true;
+  bool _savingPrivacy = false;
+  bool _savingTerms = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLegal();
+  }
+
+  @override
+  void dispose() {
+    _termsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadLegal() async {
+    try {
+      final data = await ApiClient.instance.fetchLegalDocuments();
+      if (!mounted) return;
+      setState(() {
+        _termsCtrl.text = (data['terms_and_conditions'] ?? '').toString();
+        _privacyPreview = (data['privacy_policy'] ?? '').toString();
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _pickAndUploadPrivacyPolicy() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['txt'],
+    );
+    if (file == null) return;
+    final bytes = await file.xFile.readAsBytes();
+    if (bytes.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selected file is empty.')),
+      );
+      return;
+    }
+
+    final decodedText = utf8.decode(bytes, allowMalformed: true).trim();
+    if (decodedText.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Privacy policy text file is empty.')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Update Privacy Policy?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('File: ${file.name}'),
+            const SizedBox(height: 8),
+            const Text(
+              'This will replace the Privacy Policy shown to all users. Continue?',
+              style: TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Yes, Upload'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _savingPrivacy = true);
+    try {
+      await ApiClient.instance.uploadPrivacyPolicyFile(bytes, file.name);
+      if (!mounted) return;
+      setState(() {
+        _privacyFileName = file.name;
+        _privacyPreview = decodedText;
+        _savingPrivacy = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Privacy Policy updated successfully.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingPrivacy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to upload Privacy Policy: $e')),
+      );
+    }
+  }
+
+  Future<void> _saveTermsAndConditions() async {
+    final text = _termsCtrl.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Terms & Conditions content cannot be empty.')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Update Terms & Conditions?'),
+        content: const Text(
+          'This will update the Terms & Conditions page content for all users. Continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Yes, Save'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _savingTerms = true);
+    try {
+      await ApiClient.instance.updateTermsAndConditions(text);
+      if (!mounted) return;
+      setState(() => _savingTerms = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Terms & Conditions updated successfully.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingTerms = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update Terms & Conditions: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Privacy Policy (.txt File)'),
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _privacyFileName.isNotEmpty
+                    ? 'Uploaded: $_privacyFileName'
+                    : (_privacyPreview.isNotEmpty
+                        ? 'Current Privacy Policy is active (${_privacyPreview.length} chars).'
+                        : 'Upload a .txt file to set the Privacy Policy.'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed:
+                      _savingPrivacy ? null : _pickAndUploadPrivacyPolicy,
+                  icon: _savingPrivacy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.upload_file_rounded, size: 18),
+                  label: Text(
+                    _savingPrivacy
+                        ? tr('Uploading...')
+                        : tr('Upload Privacy Policy (.txt)'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Terms & Conditions'),
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                TextField(
+                  controller: _termsCtrl,
+                  maxLines: 6,
+                  minLines: 4,
+                  decoration: InputDecoration(
+                    hintText: tr('Enter Terms & Conditions content...'),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton.icon(
+                  onPressed: (_loading || _savingTerms)
+                      ? null
+                      : _saveTermsAndConditions,
+                  icon: _savingTerms
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.save_outlined, size: 18),
+                  label: Text(
+                    _savingTerms
+                        ? tr('Saving...')
+                        : tr('Save Terms & Conditions'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

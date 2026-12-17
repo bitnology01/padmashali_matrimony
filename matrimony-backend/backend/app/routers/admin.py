@@ -1425,3 +1425,73 @@ def update_profile_subscription_dates(
     db.commit()
     db.refresh(sub)
     return sub
+
+
+def _get_or_create_company_detail(db: Session) -> CompanyDetail:
+    details = db.query(CompanyDetail).first()
+    if not details:
+        details = CompanyDetail(
+            company_name="Padmashali Matrimony",
+            contact_email="support@padmashalimatrimony.in",
+            contact_phone="9028724449",
+            address="Solapur, Maharashtra, India",
+        )
+        db.add(details)
+        db.flush()
+    return details
+
+
+@router.post("/legal/privacy-policy")
+async def upload_privacy_policy_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Upload a .txt file to update the Privacy Policy content."""
+    raw_bytes = await file.read()
+    try:
+        text = raw_bytes.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        text = raw_bytes.decode("latin-1").strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded privacy policy file is empty.",
+        )
+
+    details = _get_or_create_company_detail(db)
+    details.privacy_policy = text
+    log_admin_action(
+        db,
+        current_user.id,
+        "UPDATE_PRIVACY_POLICY",
+        file.filename or "privacy_policy.txt",
+    )
+    db.commit()
+    return {"message": "Privacy policy updated", "privacy_policy": text}
+
+
+@router.put("/legal/terms")
+def update_terms_and_conditions(
+    payload: dict,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Update Terms & Conditions content from the admin app."""
+    text = str(payload.get("terms_and_conditions") or "").strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Terms & Conditions content cannot be empty.",
+        )
+
+    details = _get_or_create_company_detail(db)
+    details.terms_and_conditions = text
+    log_admin_action(
+        db,
+        current_user.id,
+        "UPDATE_TERMS_AND_CONDITIONS",
+        f"length={len(text)}",
+    )
+    db.commit()
+    return {"message": "Terms & Conditions updated", "terms_and_conditions": text}
