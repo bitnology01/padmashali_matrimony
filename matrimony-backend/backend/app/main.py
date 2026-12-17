@@ -17,6 +17,8 @@ _PROFILE_EXTRA_COLUMNS = [
     ("caste", "VARCHAR(80)", "VARCHAR(80)"),
     ("gotra", "VARCHAR(80)", "VARCHAR(80)"),
     ("whatsapp_number", "VARCHAR(20)", "VARCHAR(20)"),
+    ("contact_number_2", "VARCHAR(20)", "VARCHAR(20)"),
+    ("contact_number_3", "VARCHAR(20)", "VARCHAR(20)"),
     ("email", "VARCHAR(150)", "VARCHAR(150)"),
     ("education_field", "VARCHAR(150)", "VARCHAR(150)"),
     ("horoscope_details", "JSONB", "JSON"),

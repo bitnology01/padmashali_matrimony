@@ -825,8 +825,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         _ProfileInfoBlock(
           title: '6. Contact & Address',
           items: [
-            ('Mobile Number', _val(p.phone)),
-            ('WhatsApp Number', _val(p.whatsappNumber)),
+            ('Phone 1', _val(p.phone)),
+            ('Phone 2', _val(p.phone2)),
+            ('Phone 3', _val(p.phone3)),
             ('Address', _val(p.addressLine)),
             ('City', _val(p.city)),
             ('State', _val(p.state)),

@@ -424,9 +424,14 @@ class DemoStore extends ChangeNotifier {
     List<({Uint8List bytes, String filename})> photoFiles = const [],
     ({Uint8List bytes, String filename})? kundliFile,
   }) async {
+    final primaryMobile = profile.contactNumber.trim().isNotEmpty
+        ? profile.contactNumber.trim()
+        : (profile.contactNumber2.trim().isNotEmpty
+            ? profile.contactNumber2.trim()
+            : profile.contactNumber3.trim());
     final body = <String, dynamic>{
       'gender': profile.gender == ProfileGender.bride ? 'BRIDE' : 'GROOM',
-      'mobile_number': profile.contactNumber.trim(),
+      'mobile_number': primaryMobile,
       'profile': BackendMapper.profileToPayload(profile),
       'admin_remarks': profile.adminRemarks.trim().isEmpty
           ? null

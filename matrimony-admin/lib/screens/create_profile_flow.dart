@@ -182,7 +182,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _state = TextEditingController();
   final _country = TextEditingController(text: 'India');
   final _contactNumber = TextEditingController();
-  final _whatsappNumber = TextEditingController();
+  final _contactNumber2 = TextEditingController();
+  final _contactNumber3 = TextEditingController();
   final _addressLine = TextEditingController();
 
   final _prefAge = TextEditingController();
@@ -278,7 +279,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _placeOfBirth,
       _rashi,
       _contactNumber,
-      _whatsappNumber,
+      _contactNumber2,
+      _contactNumber3,
       _addressLine,
       _qualification,
       _institution,
@@ -557,9 +559,19 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           if (matchedCity) break;
         }
       }
-      if (s('contact_phone').isNotEmpty) {
-        _contactNumber.text = s('contact_phone');
-        _whatsappNumber.text = s('contact_phone');
+      final extractedPhones = <String>[
+        if (s('contact_phone').isNotEmpty) s('contact_phone'),
+        if (s('contact_phone_2').isNotEmpty) s('contact_phone_2'),
+        if (s('contact_phone_3').isNotEmpty) s('contact_phone_3'),
+      ];
+      if (extractedPhones.isNotEmpty) {
+        _contactNumber.text = extractedPhones[0];
+      }
+      if (extractedPhones.length > 1) {
+        _contactNumber2.text = extractedPhones[1];
+      }
+      if (extractedPhones.length > 2) {
+        _contactNumber3.text = extractedPhones[2];
       }
       if (s('about_me').isNotEmpty) _aboutMe.text = s('about_me');
 
@@ -572,7 +584,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
             'Occupation: ${_occupation.text}\n'
             'Father: ${_father.text} | Mother: ${_mother.text}\n'
             'Brothers: ${_brothers.text} | Sisters: ${_sisters.text}\n'
-            'Contact: ${_contactNumber.text}';
+            'Contact: ${[_contactNumber.text, _contactNumber2.text, _contactNumber3.text].where((e) => e.trim().isNotEmpty).join(', ')}';
       });
     } catch (e) {
       debugPrint('OCR biodata error: [${ApiClient.instance.baseUrl}] $e');
@@ -691,10 +703,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
       nativePlace: '',
-      contactNumber: _contactNumber.text.trim().isEmpty
-          ? '+91 98000 00000'
-          : _contactNumber.text.trim(),
-      whatsappNumber: _whatsappNumber.text.trim(),
+      contactNumber: _contactNumber.text.trim(),
+      contactNumber2: _contactNumber2.text.trim(),
+      contactNumber3: _contactNumber3.text.trim(),
       addressLine: _addressLine.text.trim(),
       qualification: _qualification.text.trim(),
       institution: _institution.text.trim(),
@@ -1395,14 +1406,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
       if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
     } else if (_formSubStep == 3) {
-      final contactDigits = _contactNumber.text.replaceAll(RegExp(r'\D'), '');
-      if (contactDigits.length < 10) {
-        missing.add('Mobile number (10+ digits)');
-      }
-      final waDigits = _whatsappNumber.text.replaceAll(RegExp(r'\D'), '');
-      if (waDigits.length < 10) {
-        missing.add('WhatsApp number (10+ digits)');
-      }
       if (_addressLine.text.trim().isEmpty) missing.add('Address');
     }
     if (missing.isEmpty) return true;
@@ -2069,24 +2072,33 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 children: [
                   Expanded(
                     child: LabeledField(
-                      label: 'Mobile number',
-                      isRequired: true,
+                      label: 'Phone 1',
                       child: TextField(
                         controller: _contactNumber,
                         keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
+                        decoration: skyInputDecoration('Optional'),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: LabeledField(
-                      label: 'WhatsApp number',
-                      isRequired: true,
+                      label: 'Phone 2',
                       child: TextField(
-                        controller: _whatsappNumber,
+                        controller: _contactNumber2,
                         keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('+91 98XXXXXXXX'),
+                        decoration: skyInputDecoration('Optional'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LabeledField(
+                      label: 'Phone 3',
+                      child: TextField(
+                        controller: _contactNumber3,
+                        keyboardType: TextInputType.phone,
+                        decoration: skyInputDecoration('Optional'),
                       ),
                     ),
                   ),

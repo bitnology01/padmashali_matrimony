@@ -121,6 +121,8 @@ class Profile(Base):
     native_place: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     current_location: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     contact_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    contact_number_2: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    contact_number_3: Mapped[str | None] = mapped_column(String(20), nullable=True)
     whatsapp_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
     email: Mapped[str | None] = mapped_column(String(150), nullable=True)
 

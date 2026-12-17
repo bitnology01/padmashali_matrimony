@@ -170,7 +170,13 @@ def create_account_and_profile(
             password_hash=hash_password(temp_password),
             admin_encrypted_password=encrypt_admin_password(temp_password),
             role=role,
-            mobile_number=payload.mobile_number,
+            mobile_number=(
+                payload.mobile_number
+                or payload.profile.contact_number
+                or payload.profile.contact_number_2
+                or payload.profile.contact_number_3
+                or ""
+            ).strip(),
             is_active=True,
             must_change_password=False,
         )
@@ -268,6 +274,8 @@ def list_profiles(
             (Profile.full_name.ilike(like))
             | (Profile.profile_code.ilike(like))
             | (Profile.contact_number.ilike(like))
+            | (Profile.contact_number_2.ilike(like))
+            | (Profile.contact_number_3.ilike(like))
         )
     profiles = (
         query.order_by(func.lower(Profile.full_name).asc(), Profile.id.asc())
@@ -1049,7 +1057,8 @@ async def ocr_biodata(
         '  "family_type_and_location": "",\n'
         '  "family_notes": "maternal uncle (mama), grandfather, or other family details if mentioned",\n'
         '  "address_line": "",\n'
-        '  "contact_phone": "primary 10-digit phone number if found",\n'
+        '  "contact_phones": ["list of all distinct phone/mobile numbers found in the image (up to 3, 10-digit numbers where possible)"],\n'
+        '  "contact_phone": "first phone number if found, else empty string",\n'
         '  "about_me": "",\n'
         '  "partner_preferences": ""\n'
         "}"
@@ -1088,6 +1097,24 @@ async def ocr_biodata(
         raw_rashi = str(parsed.get("rashi") or "").strip()
         if not raw_rashi:
             parsed["rashi"] = "Unknown"
+        raw_phones: list[str] = []
+        if isinstance(parsed.get("contact_phones"), list):
+            raw_phones.extend(str(x or "").strip() for x in parsed["contact_phones"])
+        if parsed.get("contact_phone"):
+            raw_phones.append(str(parsed.get("contact_phone") or "").strip())
+        deduped_phones: list[str] = []
+        for ph in raw_phones:
+            cleaned = "".join(ch for ch in ph if ch.isdigit())
+            if len(cleaned) > 10 and cleaned.startswith("91"):
+                cleaned = cleaned[-10:]
+            val = cleaned or ph.strip()
+            if val and val not in deduped_phones:
+                deduped_phones.append(val)
+            if len(deduped_phones) >= 3:
+                break
+        parsed["contact_phone"] = deduped_phones[0] if len(deduped_phones) > 0 else ""
+        parsed["contact_phone_2"] = deduped_phones[1] if len(deduped_phones) > 1 else ""
+        parsed["contact_phone_3"] = deduped_phones[2] if len(deduped_phones) > 2 else ""
         return parsed
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="ignore")

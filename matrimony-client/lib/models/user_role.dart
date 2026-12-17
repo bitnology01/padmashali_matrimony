@@ -52,6 +52,8 @@ class ProfileModel {
     this.rashi = '',
     required this.nativePlace,
     required this.phone,
+    this.phone2 = '',
+    this.phone3 = '',
     this.whatsappNumber = '',
     this.addressLine = '',
     this.city = '',
@@ -103,6 +105,8 @@ class ProfileModel {
   final String rashi;
   final String nativePlace;
   final String phone;
+  final String phone2;
+  final String phone3;
   final String whatsappNumber;
   final String addressLine;
   final String city;

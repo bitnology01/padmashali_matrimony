@@ -117,7 +117,9 @@ class Profile {
   final String familyNotes;
 
   // 6. Contact & Address
-  final String contactNumber; // Mobile number
+  final String contactNumber; // Phone 1
+  final String contactNumber2; // Phone 2
+  final String contactNumber3; // Phone 3
   final String whatsappNumber;
   final String addressLine;
   final String city;
@@ -169,6 +171,8 @@ class Profile {
     this.rashi = '',
     required this.nativePlace,
     required this.contactNumber,
+    this.contactNumber2 = '',
+    this.contactNumber3 = '',
     this.whatsappNumber = '',
     this.addressLine = '',
     required this.qualification,
@@ -270,6 +274,8 @@ class Profile {
     String? rashi,
     String? nativePlace,
     String? contactNumber,
+    String? contactNumber2,
+    String? contactNumber3,
     String? whatsappNumber,
     String? addressLine,
     String? qualification,
@@ -332,6 +338,8 @@ class Profile {
       rashi: rashi ?? this.rashi,
       nativePlace: nativePlace ?? this.nativePlace,
       contactNumber: contactNumber ?? this.contactNumber,
+      contactNumber2: contactNumber2 ?? this.contactNumber2,
+      contactNumber3: contactNumber3 ?? this.contactNumber3,
       whatsappNumber: whatsappNumber ?? this.whatsappNumber,
       addressLine: addressLine ?? this.addressLine,
       qualification: qualification ?? this.qualification,

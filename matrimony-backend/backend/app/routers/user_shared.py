@@ -114,6 +114,8 @@ def update_my_profile(
         "full_name",
         "date_of_birth",
         "contact_number",
+        "contact_number_2",
+        "contact_number_3",
         "whatsapp_number",
         "lifestyle_details",
         "weight_kg",

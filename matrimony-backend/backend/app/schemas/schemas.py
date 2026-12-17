@@ -72,6 +72,8 @@ class ProfileBase(BaseModel):
     mother_tongue: str | None = None
     known_languages: str | None = None
     contact_number: str | None = None
+    contact_number_2: str | None = None
+    contact_number_3: str | None = None
     whatsapp_number: str | None = None
     education: str | None = None
     occupation: str | None = None
@@ -148,7 +150,7 @@ class ProfileStatusUpdate(BaseModel):
 
 class AdminCreateAccountRequest(BaseModel):
     gender: str = Field(..., pattern="^(BRIDE|GROOM)$")
-    mobile_number: str = Field(..., min_length=8, max_length=20)
+    mobile_number: str | None = Field(default=None, max_length=20)
     profile: ProfileBase
     admin_remarks: str | None = None
     # Optional initial payment & subscription

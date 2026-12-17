@@ -867,8 +867,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   _DetailCategoryCard(
                     title: '6. CONTACT & ADDRESS',
                     child: _buildKvRows([
-                      ('Mobile Number', profile.contactNumber),
-                      ('WhatsApp Number', profile.whatsappNumber),
+                      ('Phone 1', profile.contactNumber),
+                      ('Phone 2', profile.contactNumber2),
+                      ('Phone 3', profile.contactNumber3),
                       ('Address', profile.addressLine),
                       ('City', profile.city),
                       ('State', profile.state),
@@ -2042,8 +2043,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.country);
   late final TextEditingController _contact =
       TextEditingController(text: widget.profile.contactNumber);
-  late final TextEditingController _whatsapp =
-      TextEditingController(text: widget.profile.whatsappNumber);
+  late final TextEditingController _contact2 =
+      TextEditingController(text: widget.profile.contactNumber2);
+  late final TextEditingController _contact3 =
+      TextEditingController(text: widget.profile.contactNumber3);
   late final TextEditingController _addressLine =
       TextEditingController(text: widget.profile.addressLine);
   late final TextEditingController _adminRemarks =
@@ -2080,7 +2083,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _state,
       _country,
       _contact,
-      _whatsapp,
+      _contact2,
+      _contact3,
       _addressLine,
       _adminRemarks,
     ]) {
@@ -2172,7 +2176,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       state: _state.text.trim(),
       country: _country.text.trim(),
       contactNumber: _contact.text.trim(),
-      whatsappNumber: _whatsapp.text.trim(),
+      contactNumber2: _contact2.text.trim(),
+      contactNumber3: _contact3.text.trim(),
       addressLine: _addressLine.text.trim(),
       adminRemarks: _adminRemarks.text.trim(),
     );
@@ -2427,10 +2432,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   children: [
                     Row(
                       children: [
-                        Expanded(child: _editField(_contact, 'Mobile number')),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: _editField(_whatsapp, 'WhatsApp number')),
+                        Expanded(child: _editField(_contact, 'Phone 1')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_contact2, 'Phone 2')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _editField(_contact3, 'Phone 3')),
                       ],
                     ),
                     const SizedBox(height: 12),

@@ -595,8 +595,9 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
             title: '6. Contact & Address',
             icon: Icons.contact_phone_outlined,
             rows: [
-              ('Mobile Number', _displayVal(p.phone)),
-              ('WhatsApp Number', _displayVal(p.whatsappNumber)),
+              ('Phone 1', _displayVal(p.phone)),
+              ('Phone 2', _displayVal(p.phone2)),
+              ('Phone 3', _displayVal(p.phone3)),
               ('Address', _displayVal(p.addressLine)),
               ('City', _displayVal(p.city)),
               ('State', _displayVal(p.state)),

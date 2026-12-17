@@ -573,6 +573,8 @@ class ClientStore extends ChangeNotifier {
       rashi: (horoscope['rashi'] ?? '').toString(),
       nativePlace: (json['native_place'] ?? '').toString(),
       phone: (json['contact_number'] ?? '').toString(),
+      phone2: (json['contact_number_2'] ?? '').toString(),
+      phone3: (json['contact_number_3'] ?? '').toString(),
       whatsappNumber: (json['whatsapp_number'] ?? '').toString(),
       addressLine: (address['full_address'] ?? '').toString(),
       city: (address['city'] ?? '').toString(),
