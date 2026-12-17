@@ -310,271 +310,401 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                 else if (personalPhotos.isNotEmpty)
                                   Row(
                                     children: List.generate(3, (idx) {
-                                      if (idx >= personalPhotos.length) {
-                                        return Expanded(
-                                          child: Padding(
-                                            padding: EdgeInsets.only(
-                                                right: idx < 2 ? 8 : 0),
-                                            child: Container(
-                                              height: 118,
-                                              decoration: BoxDecoration(
-                                                color: AppColors.background,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                border: Border.all(
-                                                    color: AppColors.border),
-                                              ),
-                                              child: const Center(
-                                                child: Icon(
-                                                  Icons.photo_outlined,
-                                                  size: 24,
-                                                  color:
-                                                      AppColors.textSecondary,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                      final ph = personalPhotos[idx];
+                                      final slotLabel = idx == 0
+                                          ? 'Profile Photo'
+                                          : idx == 1
+                                              ? 'Personal Photo 1'
+                                              : 'Personal Photo 2';
+                                      final hasPhoto =
+                                          idx < personalPhotos.length;
+                                      final ph = hasPhoto
+                                          ? personalPhotos[idx]
+                                          : null;
+
                                       return Expanded(
                                         child: Padding(
                                           padding: EdgeInsets.only(
                                               right: idx < 2 ? 8 : 0),
-                                          child: Container(
-                                            height: 118,
-                                            padding: const EdgeInsets.all(6),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.background,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              border: Border.all(
-                                                color: ph.isPrimary
-                                                    ? AppColors.primary
-                                                    : AppColors.border,
+                                          child: Column(
+                                            children: [
+                                              Container(
+                                                width: double.infinity,
+                                                margin: const EdgeInsets.only(
+                                                    bottom: 4),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors
+                                                      .primaryContainer
+                                                      .withValues(alpha: 0.65),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  tr(slotLabel),
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                            child: Column(
-                                              children: [
-                                                Expanded(
-                                                  child: GestureDetector(
-                                                    onTap: () {
-                                                      if (personalUrls
-                                                          .isNotEmpty) {
-                                                        _openFullScreenGallery(
-                                                          context,
-                                                          imageUrls:
-                                                              personalUrls,
-                                                          initialIndex: idx.clamp(
-                                                              0,
-                                                              personalUrls
-                                                                      .length -
-                                                                  1),
-                                                          title:
-                                                              profile.fullName,
-                                                        );
-                                                      } else if (profile
-                                                              .avatarAsset !=
-                                                          null) {
-                                                        _openFullScreenGallery(
-                                                          context,
-                                                          assetPaths: [
-                                                            profile.avatarAsset!
-                                                          ],
-                                                          title:
-                                                              profile.fullName,
-                                                        );
-                                                      }
-                                                    },
-                                                    child: Container(
-                                                      width: double.infinity,
-                                                      decoration: BoxDecoration(
-                                                        color: AppColors
-                                                            .primaryContainer,
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8),
-                                                      ),
-                                                      child: ph.imageUrl != null
-                                                          ? ClipRRect(
+                                              if (!hasPhoto)
+                                                InkWell(
+                                                  onTap: (profile.photos
+                                                                  .length +
+                                                              _pendingPhotos
+                                                                  .length) >=
+                                                          4
+                                                      ? null
+                                                      : () =>
+                                                          _pickAndUploadPhoto(
+                                                              context,
+                                                              store,
+                                                              profile),
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  child: Container(
+                                                    height: 118,
+                                                    width: double.infinity,
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          AppColors.background,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                      border: Border.all(
+                                                          color:
+                                                              AppColors.border),
+                                                    ),
+                                                    child: Column(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                      children: [
+                                                        const Icon(
+                                                          Icons
+                                                              .add_a_photo_outlined,
+                                                          size: 22,
+                                                          color:
+                                                              AppColors.primary,
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 4),
+                                                        Text(
+                                                          tr('Add'),
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: AppColors
+                                                                .primary,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                )
+                                              else
+                                                Container(
+                                                  height: 118,
+                                                  padding:
+                                                      const EdgeInsets.all(6),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                    border: Border.all(
+                                                      color: ph!.isPrimary
+                                                          ? AppColors.primary
+                                                          : AppColors.border,
+                                                      width: ph.isPrimary
+                                                          ? 1.5
+                                                          : 1,
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    children: [
+                                                      Expanded(
+                                                        child: GestureDetector(
+                                                          onTap: () {
+                                                            if (personalUrls
+                                                                .isNotEmpty) {
+                                                              _openFullScreenGallery(
+                                                                context,
+                                                                imageUrls:
+                                                                    personalUrls,
+                                                                initialIndex: idx
+                                                                    .clamp(
+                                                                        0,
+                                                                        personalUrls.length -
+                                                                            1),
+                                                                title: profile
+                                                                    .fullName,
+                                                              );
+                                                            } else if (profile
+                                                                    .avatarAsset !=
+                                                                null) {
+                                                              _openFullScreenGallery(
+                                                                context,
+                                                                assetPaths: [
+                                                                  profile
+                                                                      .avatarAsset!
+                                                                ],
+                                                                title: profile
+                                                                    .fullName,
+                                                              );
+                                                            }
+                                                          },
+                                                          child: Container(
+                                                            width:
+                                                                double.infinity,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: AppColors
+                                                                  .primaryContainer,
                                                               borderRadius:
                                                                   BorderRadius
                                                                       .circular(
                                                                           8),
-                                                              child:
-                                                                  Image.network(
-                                                                ph.imageUrl!,
-                                                                fit: BoxFit
-                                                                    .cover,
-                                                                alignment:
-                                                                    Alignment
-                                                                        .topCenter,
-                                                              ),
-                                                            )
-                                                          : profile.avatarAsset !=
-                                                                  null
-                                                              ? ClipRRect(
-                                                                  borderRadius:
-                                                                      BorderRadius
-                                                                          .circular(
-                                                                              8),
-                                                                  child: Image
-                                                                      .asset(
-                                                                    profile
-                                                                        .avatarAsset!,
-                                                                    fit: BoxFit
-                                                                        .cover,
-                                                                    alignment:
-                                                                        Alignment
-                                                                            .topCenter,
-                                                                  ),
-                                                                )
-                                                              : const Icon(
-                                                                  Icons
-                                                                      .person_rounded,
-                                                                  size: 32,
-                                                                  color: AppColors
-                                                                      .primary,
-                                                                ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Row(
-                                                  children: [
-                                                    Expanded(
-                                                      child: InkWell(
-                                                        onTap: ph.isPrimary
-                                                            ? null
-                                                            : () async {
-                                                                try {
-                                                                  await store
-                                                                      .setPrimaryPhotoRemote(
-                                                                          profile,
-                                                                          ph);
-                                                                } catch (e) {
-                                                                  if (context
-                                                                      .mounted) {
-                                                                    ScaffoldMessenger.of(
-                                                                            context)
-                                                                        .showSnackBar(
-                                                                      SnackBar(
-                                                                          content:
-                                                                              Text('Failed: $e')),
-                                                                    );
-                                                                  }
-                                                                }
-                                                              },
-                                                        child: Text(
-                                                          ph.isPrimary
-                                                              ? tr('Primary')
-                                                              : tr(
-                                                                  'Set Primary'),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: TextStyle(
-                                                            fontSize: 10.5,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: ph.isPrimary
-                                                                ? AppColors
-                                                                    .primary
-                                                                : AppColors
-                                                                    .textSecondary,
+                                                            ),
+                                                            child: ph.imageUrl !=
+                                                                    null
+                                                                ? ClipRRect(
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                            8),
+                                                                    child: Image
+                                                                        .network(
+                                                                      ph.imageUrl!,
+                                                                      fit: BoxFit
+                                                                          .cover,
+                                                                      alignment:
+                                                                          Alignment
+                                                                              .topCenter,
+                                                                    ),
+                                                                  )
+                                                                : profile.avatarAsset !=
+                                                                        null
+                                                                    ? ClipRRect(
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(8),
+                                                                        child: Image
+                                                                            .asset(
+                                                                          profile
+                                                                              .avatarAsset!,
+                                                                          fit: BoxFit
+                                                                              .cover,
+                                                                          alignment:
+                                                                              Alignment.topCenter,
+                                                                        ),
+                                                                      )
+                                                                    : const Icon(
+                                                                        Icons
+                                                                            .person_rounded,
+                                                                        size:
+                                                                            32,
+                                                                        color: AppColors
+                                                                            .primary,
+                                                                      ),
                                                           ),
                                                         ),
                                                       ),
-                                                    ),
-                                                    InkWell(
-                                                      onTap: () async {
-                                                        if (profile
-                                                                .photos.length <=
-                                                            1) {
-                                                          ScaffoldMessenger.of(
-                                                                  context)
-                                                              .showSnackBar(
-                                                            SnackBar(
-                                                              content: Text(tr(
-                                                                  'At least one primary photo is compulsory and cannot be deleted.')),
+                                                      const SizedBox(height: 4),
+                                                      Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: InkWell(
+                                                              onTap: ph
+                                                                      .isPrimary
+                                                                  ? null
+                                                                  : () async {
+                                                                      try {
+                                                                        await store.setPrimaryPhotoRemote(
+                                                                            profile,
+                                                                            ph);
+                                                                      } catch (e) {
+                                                                        if (context
+                                                                            .mounted) {
+                                                                          ScaffoldMessenger.of(context)
+                                                                              .showSnackBar(
+                                                                            SnackBar(
+                                                                                content: Text('Failed: $e')),
+                                                                          );
+                                                                        }
+                                                                      }
+                                                                    },
+                                                              child: Row(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  Icon(
+                                                                    ph.isPrimary
+                                                                        ? Icons
+                                                                            .star_rounded
+                                                                        : Icons
+                                                                            .star_outline_rounded,
+                                                                    size: 13,
+                                                                    color: ph
+                                                                            .isPrimary
+                                                                        ? AppColors
+                                                                            .primary
+                                                                        : AppColors
+                                                                            .textSecondary,
+                                                                  ),
+                                                                  const SizedBox(
+                                                                      width: 2),
+                                                                  Flexible(
+                                                                    child: Text(
+                                                                      ph.isPrimary
+                                                                          ? tr(
+                                                                              'Primary')
+                                                                          : tr(
+                                                                              'Set Primary'),
+                                                                      maxLines:
+                                                                          1,
+                                                                      overflow:
+                                                                          TextOverflow
+                                                                              .ellipsis,
+                                                                      style:
+                                                                          TextStyle(
+                                                                        fontSize:
+                                                                            10,
+                                                                        fontWeight:
+                                                                            FontWeight.w600,
+                                                                        color: ph.isPrimary
+                                                                            ? AppColors.primary
+                                                                            : AppColors.textSecondary,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
                                                             ),
-                                                          );
-                                                          return;
-                                                        }
-                                                        final confirmed =
-                                                            await showDialog<
-                                                                bool>(
-                                                          context: context,
-                                                          builder: (ctx) =>
-                                                              AlertDialog(
-                                                            title: Text(tr(
-                                                                'Delete Photo?')),
-                                                            content: Text(tr(
-                                                                'Are you sure you want to delete this photo?')),
-                                                            actions: [
-                                                              TextButton(
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        ctx,
-                                                                        false),
-                                                                child: const Text(
-                                                                    'Cancel'),
-                                                              ),
-                                                              ElevatedButton(
-                                                                style: ElevatedButton
-                                                                    .styleFrom(
-                                                                  backgroundColor:
-                                                                      AppColors
-                                                                          .danger,
-                                                                  foregroundColor:
-                                                                      Colors
-                                                                          .white,
-                                                                ),
-                                                                onPressed: () =>
-                                                                    Navigator.pop(
-                                                                        ctx,
-                                                                        true),
-                                                                child: const Text(
-                                                                    'Delete'),
-                                                              ),
-                                                            ],
                                                           ),
-                                                        );
-                                                        if (confirmed != true) {
-                                                          return;
-                                                        }
-                                                        try {
-                                                          await store
-                                                              .deletePhotoRemote(
-                                                                  profile, ph);
-                                                        } catch (e) {
-                                                          if (context.mounted) {
-                                                            ScaffoldMessenger
-                                                                    .of(context)
-                                                                .showSnackBar(
-                                                              SnackBar(
-                                                                  content: Text(
-                                                                      'Failed: $e')),
-                                                            );
-                                                          }
-                                                        }
-                                                      },
-                                                      child: Icon(
-                                                        Icons
-                                                            .delete_outline_rounded,
-                                                        size: 16,
-                                                        color: profile.photos
-                                                                    .length <=
-                                                                1
-                                                            ? AppColors
-                                                                .textSecondary
-                                                            : AppColors.danger,
+                                                          InkWell(
+                                                            onTap: () =>
+                                                                _pickAndReplacePersonalPhoto(
+                                                              context,
+                                                              store,
+                                                              profile,
+                                                              ph,
+                                                            ),
+                                                            child: const Icon(
+                                                              Icons
+                                                                  .edit_outlined,
+                                                              size: 15,
+                                                              color: AppColors
+                                                                  .primary,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 5),
+                                                          InkWell(
+                                                            onTap: () async {
+                                                              if (profile.photos
+                                                                      .length <=
+                                                                  1) {
+                                                                ScaffoldMessenger.of(
+                                                                        context)
+                                                                    .showSnackBar(
+                                                                  SnackBar(
+                                                                    content: Text(tr(
+                                                                        'At least one primary photo is compulsory and cannot be deleted.')),
+                                                                  ),
+                                                                );
+                                                                return;
+                                                              }
+                                                              final confirmed =
+                                                                  await showDialog<
+                                                                      bool>(
+                                                                context:
+                                                                    context,
+                                                                builder:
+                                                                    (ctx) =>
+                                                                        AlertDialog(
+                                                                  title: Text(tr(
+                                                                      'Delete Photo?')),
+                                                                  content: Text(tr(
+                                                                      'Are you sure you want to delete this photo?')),
+                                                                  actions: [
+                                                                    TextButton(
+                                                                      onPressed: () =>
+                                                                          Navigator.pop(
+                                                                              ctx,
+                                                                              false),
+                                                                      child: const Text(
+                                                                          'Cancel'),
+                                                                    ),
+                                                                    ElevatedButton(
+                                                                      style: ElevatedButton
+                                                                          .styleFrom(
+                                                                        backgroundColor:
+                                                                            AppColors.danger,
+                                                                        foregroundColor:
+                                                                            Colors.white,
+                                                                      ),
+                                                                      onPressed: () =>
+                                                                          Navigator.pop(
+                                                                              ctx,
+                                                                              true),
+                                                                      child: const Text(
+                                                                          'Delete'),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                              );
+                                                              if (confirmed !=
+                                                                  true) {
+                                                                return;
+                                                              }
+                                                              try {
+                                                                await store
+                                                                    .deletePhotoRemote(
+                                                                        profile,
+                                                                        ph);
+                                                              } catch (e) {
+                                                                if (context
+                                                                    .mounted) {
+                                                                  ScaffoldMessenger.of(
+                                                                          context)
+                                                                      .showSnackBar(
+                                                                    SnackBar(
+                                                                        content:
+                                                                            Text('Failed: $e')),
+                                                                  );
+                                                                }
+                                                              }
+                                                            },
+                                                            child: Icon(
+                                                              Icons
+                                                                  .delete_outline_rounded,
+                                                              size: 15,
+                                                              color: profile
+                                                                          .photos
+                                                                          .length <=
+                                                                      1
+                                                                  ? AppColors
+                                                                      .textSecondary
+                                                                  : AppColors
+                                                                      .danger,
+                                                            ),
+                                                          ),
+                                                        ],
                                                       ),
-                                                    ),
-                                                  ],
+                                                    ],
+                                                  ),
                                                 ),
-                                              ],
-                                            ),
+                                            ],
                                           ),
                                         ),
                                       );
@@ -1293,6 +1423,49 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     setState(() {
       _pendingPhotos.add((bytes: cropped.bytes, filename: cropped.filename));
     });
+  }
+
+  Future<void> _pickAndReplacePersonalPhoto(
+    BuildContext context,
+    DemoStore store,
+    Profile profile,
+    ProfilePhoto ph,
+  ) async {
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final rawBytes = await file.xFile.readAsBytes();
+    if (!context.mounted) return;
+    final cropped = await showImageCropDialog(
+      context,
+      bytes: rawBytes,
+      filename: file.name,
+      title: 'Crop Photo',
+    );
+    if (cropped == null || !context.mounted) return;
+
+    try {
+      await runWithSkyBlurLoader(
+        context: context,
+        message: 'Replacing photo...\nPlease wait',
+        task: () => store.replacePhotoRemote(
+          profile,
+          ph,
+          cropped.bytes,
+          cropped.filename,
+        ),
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo replaced successfully.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to replace photo: $e')),
+        );
+      }
+    }
   }
 
   Widget _buildDocumentCard({
@@ -2356,26 +2529,96 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      body: PageView.builder(
-        controller: _pageController,
-        itemCount: _total,
-        onPageChanged: (i) => setState(() => _currentIndex = i),
-        itemBuilder: (_, idx) {
-          final child = widget.imageUrls.isNotEmpty
-              ? Image.network(
-                  widget.imageUrls[idx],
-                  fit: BoxFit.contain,
-                )
-              : Image.asset(
-                  widget.assetPaths[idx],
-                  fit: BoxFit.contain,
-                );
-          return InteractiveViewer(
-            minScale: 0.8,
-            maxScale: 4.0,
-            child: Center(child: child),
-          );
-        },
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            itemCount: _total,
+            onPageChanged: (i) => setState(() => _currentIndex = i),
+            itemBuilder: (_, idx) {
+              final child = widget.imageUrls.isNotEmpty
+                  ? Image.network(
+                      widget.imageUrls[idx],
+                      fit: BoxFit.contain,
+                    )
+                  : Image.asset(
+                      widget.assetPaths[idx],
+                      fit: BoxFit.contain,
+                    );
+              return InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: Center(child: child),
+              );
+            },
+          ),
+          if (_total > 1) ...[
+            Positioned(
+              left: 12,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Material(
+                  color: const Color(0xD90F172A),
+                  shape: const CircleBorder(
+                    side: BorderSide(color: Color(0x4DFFFFFF), width: 1),
+                  ),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      final prev = (_currentIndex - 1 + _total) % _total;
+                      _pageController.animateToPage(
+                        prev,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                      );
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 12,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Material(
+                  color: const Color(0xD90F172A),
+                  shape: const CircleBorder(
+                    side: BorderSide(color: Color(0x4DFFFFFF), width: 1),
+                  ),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      final next = (_currentIndex + 1) % _total;
+                      _pageController.animateToPage(
+                        next,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                      );
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

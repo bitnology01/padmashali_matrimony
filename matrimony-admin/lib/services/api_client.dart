@@ -537,7 +537,7 @@ class ApiClient {
   Future<Map<String, dynamic>> fetchLegalDocuments() async {
     await init();
     final resp = await http
-        .get(_uri('/api/app/legal'), headers: _headers(withAuth: false))
+        .get(_uri('/api/public/legal'), headers: _headers(withAuth: false))
         .timeout(const Duration(seconds: 20));
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       return (jsonDecode(resp.body) as Map).cast<String, dynamic>();

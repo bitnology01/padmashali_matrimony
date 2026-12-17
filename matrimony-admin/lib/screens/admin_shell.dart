@@ -49,6 +49,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     (label: 'Profiles Shared', icon: Icons.send_and_archive_outlined),
     (label: 'Subscriptions', icon: Icons.card_membership_outlined),
     (label: 'Reports', icon: Icons.bar_chart_rounded),
+    (label: 'Advertisement', icon: Icons.campaign_outlined),
     (label: 'Settings', icon: Icons.settings_outlined),
     (label: 'About Us', icon: Icons.info_outline_rounded),
   ];
@@ -74,8 +75,10 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       case 3:
         return const ReportsScreen();
       case 4:
-        return const SettingsScreen();
+        return const AdvertisementsScreen();
       case 5:
+        return const SettingsScreen();
+      case 6:
         return const AboutUsScreen();
       default:
         return DashboardScreen(onNavigateTab: _selectIndex);
@@ -93,7 +96,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     final isWide = MediaQuery.of(context).size.width >= 900;
     final store = DemoStore.instance;
 
-    return Scaffold(
+    return AnimatedBuilder(
+      animation: AppLanguage.instance,
+      builder: (context, _) => Scaffold(
       appBar: AppBar(
         title: Text(tr(_navItems[_selectedIndex].label)),
         actions: [
@@ -211,6 +216,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
             ),
           ),
         ],
+      ),
       ),
     );
   }

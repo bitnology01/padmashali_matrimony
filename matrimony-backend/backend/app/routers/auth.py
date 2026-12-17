@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, get_user_for_consent
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -74,9 +74,11 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
             detail="Already logged in on another device. Please logout from that device or contact admin.",
         )
 
-    user.is_logged_in = True
-    user.last_login_at = datetime.now(timezone.utc)
-    db.commit()
+    requires_consent = user.role != UserRole.ADMIN and user.terms_accepted_at is None
+    if not requires_consent:
+        user.is_logged_in = True
+        user.last_login_at = datetime.now(timezone.utc)
+        db.commit()
 
     access_token = create_access_token(str(user.id), user.role.value)
     refresh_token = create_refresh_token(str(user.id), user.role.value)
@@ -86,7 +88,7 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
         refresh_token=refresh_token,
         role=user.role,
         must_change_password=user.must_change_password if user.role == UserRole.ADMIN else False,
-        requires_consent=(user.role != UserRole.ADMIN and user.terms_accepted_at is None),
+        requires_consent=requires_consent,
         user_id=user.id,
         profile_id=user.profile.id if user.profile else None,
     )
@@ -167,12 +169,15 @@ def logout(current_user: User = Depends(get_current_user), db: Session = Depends
 
 
 @router.post("/api/auth/accept-terms")
-def accept_terms(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Record first-login Privacy Policy and Terms & Conditions acceptance."""
+def accept_terms(current_user: User = Depends(get_user_for_consent), db: Session = Depends(get_db)):
+    """Record first-login Privacy Policy and Terms & Conditions acceptance and mark user logged in."""
+    now = datetime.now(timezone.utc)
     if current_user.terms_accepted_at is None:
-        current_user.terms_accepted_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(current_user)
+        current_user.terms_accepted_at = now
+    current_user.is_logged_in = True
+    current_user.last_login_at = now
+    db.commit()
+    db.refresh(current_user)
     return {
         "accepted": True,
         "terms_accepted_at": current_user.terms_accepted_at.isoformat(),

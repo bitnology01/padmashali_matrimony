@@ -160,7 +160,7 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: Listenable.merge([store, AppLanguage.instance]),
       builder: (context, _) {
         final q = _search.trim().toLowerCase();
         final list = store.sharedProfiles.where((item) {
@@ -443,7 +443,7 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
         title: Text(tr('Select $targetGenderLabel')),
       ),
       body: AnimatedBuilder(
-        animation: store,
+        animation: Listenable.merge([store, AppLanguage.instance]),
         builder: (context, _) {
           final pool = isSourceGroom ? store.brides : store.grooms;
           final alreadySharedIds = store.sharedProfiles

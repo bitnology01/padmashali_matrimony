@@ -73,25 +73,11 @@ class _ConsentScreenState extends State<ConsentScreen> {
     }
   }
 
-  Future<void> _onDecline() async {
-    if (_submitting) return;
-    setState(() => _submitting = true);
-    await ClientApiClient.instance.logout();
-    ClientStore.instance.clearAll();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (_) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final activeText = _selectedTab == 0 ? _privacyText : _termsText;
 
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
+    return Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(
           bottom: false,
@@ -259,19 +245,6 @@ class _ConsentScreenState extends State<ConsentScreen> {
                                   )
                                 : Text(tr('Accept & Continue')),
                           ),
-                          const SizedBox(height: 4),
-                          TextButton(
-                            onPressed: _submitting ? null : _onDecline,
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF475569),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              textStyle: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            child: Text(tr('Decline & Logout')),
-                          ),
                         ],
                       ),
                     ),
@@ -281,7 +254,6 @@ class _ConsentScreenState extends State<ConsentScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 }

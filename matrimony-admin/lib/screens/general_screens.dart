@@ -23,7 +23,7 @@ class AboutUsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: Listenable.merge([store, AppLanguage.instance]),
       builder: (context, _) {
         final c = store.companyDetails;
         return Column(
@@ -143,8 +143,6 @@ class AboutUsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                const _LegalManagementSection(),
                 const SizedBox(height: 32),
                 Column(
                   children: [
@@ -343,132 +341,98 @@ Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
   addrCtrl.dispose();
 }
 
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
-
-  Widget _sectionCard({
-    required String title,
-    String? badge,
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-            decoration: const BoxDecoration(
-              color: AppColors.primaryContainer,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
+Widget _settingsCardShell({
+  required IconData icon,
+  required String title,
+  String? badge,
+  bool badgeSuccess = false,
+  required List<Widget> children,
+}) {
+  return Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: AppColors.border),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.primary.withValues(alpha: 0.04),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0F2FE),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 19, color: AppColors.primary),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            if (badge != null)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeSuccess
+                      ? const Color(0xFFDCFCE7)
+                      : const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badge,
+                  style: TextStyle(
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: badgeSuccess
+                        ? const Color(0xFF16A34A)
+                        : AppColors.primary,
                   ),
                 ),
-                if (badge != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(
-                      badge,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...children,
+      ],
+    ),
+  );
+}
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: Listenable.merge([store, AppLanguage.instance]),
       builder: (context, _) {
         final s = store.settings;
+        final onlineCount = store.profiles
+            .where((p) => p.isLoggedIn && p.userId != null)
+            .length;
 
         return Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFBEE7FB),
-                    Color(0xFFE0F2FE),
-                  ],
-                ),
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(24),
-                ),
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.tune_rounded,
-                        size: 18,
-                        color: Color(0xFF0C4A6E),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          tr('Manage app preferences, organization details, signature, and security.'),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF0C4A6E),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
             Expanded(
               child: Center(
                 child: ConstrainedBox(
@@ -476,375 +440,104 @@ class SettingsScreen extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     children: [
-
-                // 1. App Configuration
-                _sectionCard(
-                  title: tr('App Configuration'),
-                  children: [
-                    _AppLinksEditor(
-                      settings: s,
-                      onSave: (next) => _saveSettings(context, next),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // 2. Recent Activity
-                _sectionCard(
-                  title: tr('Recent Activity'),
-                  badge: '${store.activityLogs.length}',
-                  children: [
-                    Text(
-                      tr('View all admin actions and export the activity log to Excel.'),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 46,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const _ActivityLogsDetailScreen(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.history_rounded, size: 18),
-                        label: Text(
-                          tr('See Recent Activity Log'),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // 4. Logged-In Users
-                _sectionCard(
-                  title: tr('Logged-In Users'),
-                  badge:
-                      '${store.profiles.where((p) => p.isLoggedIn && p.userId != null).length}',
-                  children: [
-                    Text(
-                      tr('View currently logged-in members and force log out active sessions.'),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 46,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const LoggedInUsersScreen(),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.people_alt_outlined, size: 18),
-                        label: Text(
-                          tr('See Logged-In Users'),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // 5. Advertisements (up to 10 images)
-                _sectionCard(
-                  title: tr('Advertisements'),
-                  badge: '${store.advertisements.length} / 10',
-                  children: [
-                    Text(
-                      tr('Upload up to 10 advertisement images (A4 or banner) to display on the user dashboard.'),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 46,
-                      child: ElevatedButton.icon(
-                        onPressed: store.advertisements.length >= 10
-                            ? null
-                            : () async {
-                                final file = await FilePicker.pickFile(
-                                  type: FileType.image,
-                                );
-                                if (file == null) return;
-                                final bytes = await file.xFile.readAsBytes();
-                                if (!context.mounted) return;
-                                try {
-                                  await store.uploadAdvertisementRemote(
-                                      bytes, file.name);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(tr(
-                                            'Advertisement image uploaded successfully.')),
-                                      ),
-                                    );
-                                  }
-                                } catch (e) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            '${tr('Upload failed')}: $e'),
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
-                        icon: const Icon(Icons.add_photo_alternate_outlined,
-                            size: 18),
-                        label: Text(
-                          store.advertisements.length >= 10
-                              ? tr('Maximum 10 Images Reached')
-                              : tr('Add Advertisement Image'),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    if (store.advertisements.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      ...List.generate(store.advertisements.length, (index) {
-                        final ad = store.advertisements[index];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
+                      // 1. App configuration
+                      _settingsCardShell(
+                        icon: Icons.settings_outlined,
+                        title: tr('App Configuration'),
+                        children: [
+                          _AppLinksEditor(
+                            settings: s,
+                            onSave: (next) => _saveSettings(context, next),
                           ),
-                          child: Row(
-                            children: [
-                              InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () =>
-                                    _openSignatureFullScreen(context, ad.imageUrl),
-                                child: Container(
-                                  width: 64,
-                                  height: 64,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: AppColors.border),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 2. Recent activity
+                      _settingsCardShell(
+                        icon: Icons.history_rounded,
+                        title: tr('Recent Activity'),
+                        badge: '${store.activityLogs.length}',
+                        children: [
+                          Text(
+                            tr('View all admin actions and export the activity log to Excel.'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 46,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        const _ActivityLogsDetailScreen(),
                                   ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: ad.imageUrl.startsWith('data:')
-                                      ? Image.memory(
-                                          base64Decode(ad.imageUrl
-                                              .split(';base64,')
-                                              .last),
-                                          fit: BoxFit.contain,
-                                        )
-                                      : Image.network(
-                                          ad.imageUrl,
-                                          fit: BoxFit.contain,
-                                          errorBuilder: (_, _, _) => const Icon(
-                                            Icons.broken_image_outlined,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                ),
+                                );
+                              },
+                              icon: const Icon(Icons.history_rounded, size: 18),
+                              label: Text(
+                                tr('See Recent Activity Log'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${tr('Ad')} #${index + 1}',
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      tr('Tap image to preview'),
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: tr('Replace'),
-                                onPressed: () =>
-                                    _confirmReplaceAd(context, store, ad, index),
-                                icon: const Icon(
-                                  Icons.swap_horiz_rounded,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: tr('Delete'),
-                                onPressed: () =>
-                                    _confirmDeleteAd(context, store, ad, index),
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: AppColors.danger,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        );
-                      }),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 3. Logged-in users
+                      _settingsCardShell(
+                        icon: Icons.people_alt_outlined,
+                        title: tr('Logged-In Users'),
+                        badge: '$onlineCount ${tr('online')}',
+                        badgeSuccess: true,
+                        children: [
+                          Text(
+                            tr('View currently logged-in members and force log out active sessions.'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const LoggedInUsersScreen(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.people_alt_outlined,
+                                  size: 18),
+                              label: Text(
+                                tr('See Logged-In Users'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 4. Privacy policy & Terms and conditions
+                      const _LegalManagementSection(),
                     ],
-                  ],
-                ),
-              ],
-            ),
                   ),
                 ),
               ),
-            ],
-          );
+            ),
+          ],
+        );
       },
-    );
-  }
-
-  Future<void> _confirmReplaceAd(
-    BuildContext context,
-    DemoStore store,
-    AdvertisementItem ad,
-    int index,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Replace Advertisement?')),
-        content: Text(
-          tr('Are you sure you want to replace Ad #${index + 1} with a new image?'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Replace')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    final file = await FilePicker.pickFile(type: FileType.image);
-    if (file == null) return;
-    final bytes = await file.xFile.readAsBytes();
-    if (!context.mounted) return;
-    try {
-      await store.replaceAdvertisementRemote(ad.id, bytes, file.name);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Advertisement replaced successfully.'))),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${tr('Replace failed')}: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _confirmDeleteAd(
-    BuildContext context,
-    DemoStore store,
-    AdvertisementItem ad,
-    int index,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Delete Advertisement?')),
-        content: Text(
-          tr('Are you sure you want to delete Ad #${index + 1}?'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Cancel')),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Delete')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    try {
-      await store.deleteAdvertisementRemote(ad.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Advertisement deleted.'))),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${tr('Delete failed')}: $e')),
-        );
-      }
-    }
-  }
-
-  void _openSignatureFullScreen(BuildContext context, String sigUrl) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-            title: Text(tr('Digital Signature')),
-          ),
-          body: Center(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 5,
-              child: Container(
-                margin: const EdgeInsets.all(20),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: sigUrl.startsWith('http')
-                    ? Image.network(sigUrl, fit: BoxFit.contain)
-                    : (sigUrl.startsWith('data:')
-                        ? Image.memory(
-                            base64Decode(sigUrl.split(';base64,').last),
-                            fit: BoxFit.contain,
-                          )
-                        : const SizedBox.shrink()),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -955,6 +648,7 @@ class _AppLinksEditor extends StatefulWidget {
 class _AppLinksEditorState extends State<_AppLinksEditor> {
   late final TextEditingController _bitnologyCtrl;
   late final TextEditingController _appLinkCtrl;
+  bool _editing = false;
   bool _saving = false;
 
   @override
@@ -1054,13 +748,20 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _editing = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return AnimatedBuilder(
+      animation: AppLanguage.instance,
+      builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
@@ -1074,6 +775,7 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
         const SizedBox(height: 6),
         TextField(
           controller: _bitnologyCtrl,
+          enabled: _editing && !_saving,
           keyboardType: TextInputType.url,
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
@@ -1094,6 +796,7 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
         const SizedBox(height: 6),
         TextField(
           controller: _appLinkCtrl,
+          enabled: _editing && !_saving,
           keyboardType: TextInputType.url,
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
@@ -1102,28 +805,66 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
             isDense: true,
           ),
         ),
-        if (_hasChanges) ...[
-          const SizedBox(height: 14),
+        const SizedBox(height: 14),
+        if (!_editing)
           SizedBox(
             height: 44,
-            child: ElevatedButton.icon(
-              onPressed: _saving ? null : _confirmAndSave,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.save_rounded, size: 18),
+            child: OutlinedButton.icon(
+              onPressed: () => setState(() => _editing = true),
+              icon: const Icon(Icons.edit_outlined, size: 18),
               label: Text(
-                tr('Save Changes'),
+                tr('Edit links'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: _saving
+                        ? null
+                        : () {
+                            _bitnologyCtrl.text =
+                                widget.settings.bitnologyWebsiteUrl;
+                            _appLinkCtrl.text = widget.settings.appDownloadLink;
+                            setState(() => _editing = false);
+                          },
+                    child: Text(
+                      tr('Cancel'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: ElevatedButton.icon(
+                    onPressed: (_saving || !_hasChanges) ? null : _confirmAndSave,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.save_rounded, size: 18),
+                    label: Text(
+                      tr('Save Changes'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
       ],
+      ),
     );
   }
 }
@@ -1199,7 +940,7 @@ class _ActivityLogsDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: Listenable.merge([store, AppLanguage.instance]),
       builder: (context, _) {
         final logs = store.activityLogs;
         return Scaffold(
@@ -1300,9 +1041,11 @@ class _LegalManagementSection extends StatefulWidget {
 
 class _LegalManagementSectionState extends State<_LegalManagementSection> {
   final TextEditingController _termsCtrl = TextEditingController();
+  String _originalTerms = '';
   String _privacyFileName = '';
   String _privacyPreview = '';
   bool _loading = true;
+  bool _editingTerms = false;
   bool _savingPrivacy = false;
   bool _savingTerms = false;
 
@@ -1323,7 +1066,9 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
       final data = await ApiClient.instance.fetchLegalDocuments();
       if (!mounted) return;
       setState(() {
-        _termsCtrl.text = (data['terms_and_conditions'] ?? '').toString();
+        final loadedTerms = (data['terms_and_conditions'] ?? '').toString();
+        _originalTerms = loadedTerms;
+        _termsCtrl.text = loadedTerms;
         _privacyPreview = (data['privacy_policy'] ?? '').toString();
         _loading = false;
       });
@@ -1422,9 +1167,9 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Update Terms & Conditions?'),
+        title: const Text('Replace Terms & Conditions?'),
         content: const Text(
-          'This will update the Terms & Conditions page content for all users. Continue?',
+          'This will replace the Terms & Conditions page content for all users. Continue?',
         ),
         actions: [
           TextButton(
@@ -1433,7 +1178,7 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Yes, Save'),
+            child: const Text('Yes, Replace'),
           ),
         ],
       ),
@@ -1444,10 +1189,14 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
     try {
       await ApiClient.instance.updateTermsAndConditions(text);
       if (!mounted) return;
-      setState(() => _savingTerms = false);
+      setState(() {
+        _originalTerms = text;
+        _editingTerms = false;
+        _savingTerms = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Terms & Conditions updated successfully.')),
+            content: Text('Terms & Conditions replaced successfully.')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -1460,129 +1209,153 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('Privacy Policy (.txt File)'),
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _privacyFileName.isNotEmpty
-                    ? 'Uploaded: $_privacyFileName'
-                    : (_privacyPreview.isNotEmpty
-                        ? 'Current Privacy Policy is active (${_privacyPreview.length} chars).'
-                        : 'Upload a .txt file to set the Privacy Policy.'),
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed:
-                      _savingPrivacy ? null : _pickAndUploadPrivacyPolicy,
-                  icon: _savingPrivacy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.upload_file_rounded, size: 18),
-                  label: Text(
-                    _savingPrivacy
-                        ? tr('Uploading...')
-                        : tr('Upload Privacy Policy (.txt)'),
+    return AnimatedBuilder(
+      animation: AppLanguage.instance,
+      builder: (context, _) {
+        final hasPrivacy =
+            _privacyPreview.isNotEmpty || _privacyFileName.isNotEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _settingsCardShell(
+              icon: Icons.verified_user_outlined,
+              title: tr('Privacy Policy'),
+              badge: hasPrivacy ? tr('Active') : null,
+              badgeSuccess: true,
+              children: [
+                Text(
+                  _privacyFileName.isNotEmpty
+                      ? 'Uploaded: $_privacyFileName'
+                      : (_privacyPreview.isNotEmpty
+                          ? 'Current .txt file is live (${_privacyPreview.length} characters).'
+                          : 'Upload a .txt file to set the Privacy Policy.'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('Terms & Conditions'),
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else
-                TextField(
-                  controller: _termsCtrl,
-                  maxLines: 6,
-                  minLines: 4,
-                  decoration: InputDecoration(
-                    hintText: tr('Enter Terms & Conditions content...'),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed:
+                        _savingPrivacy ? null : _pickAndUploadPrivacyPolicy,
+                    icon: _savingPrivacy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            hasPrivacy
+                                ? Icons.sync_rounded
+                                : Icons.upload_file_rounded,
+                            size: 18,
+                          ),
+                    label: Text(
+                      _savingPrivacy
+                          ? tr('Uploading...')
+                          : hasPrivacy
+                              ? tr('Replace Privacy Policy (.txt)')
+                              : tr('Upload Privacy Policy (.txt)'),
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton.icon(
-                  onPressed: (_loading || _savingTerms)
-                      ? null
-                      : _saveTermsAndConditions,
-                  icon: _savingTerms
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.save_outlined, size: 18),
-                  label: Text(
-                    _savingTerms
-                        ? tr('Saving...')
-                        : tr('Save Terms & Conditions'),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _settingsCardShell(
+              icon: Icons.description_outlined,
+              title: tr('Terms & Conditions'),
+              children: [
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  TextField(
+                    controller: _termsCtrl,
+                    enabled: _editingTerms && !_savingTerms,
+                    maxLines: 6,
+                    minLines: 4,
+                    decoration: InputDecoration(
+                      hintText: tr('Enter Terms & Conditions content...'),
+                      filled: true,
+                      fillColor: _editingTerms
+                          ? Colors.white
+                          : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+                const SizedBox(height: 14),
+                if (!_editingTerms)
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: _loading
+                          ? null
+                          : () => setState(() => _editingTerms = true),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(tr('Edit terms')),
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 44,
+                          child: OutlinedButton(
+                            onPressed: _savingTerms
+                                ? null
+                                : () {
+                                    _termsCtrl.text = _originalTerms;
+                                    setState(() => _editingTerms = false);
+                                  },
+                            child: Text(tr('Cancel')),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 44,
+                          child: ElevatedButton.icon(
+                            onPressed: (_loading || _savingTerms)
+                                ? null
+                                : _saveTermsAndConditions,
+                            icon: _savingTerms
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.find_replace_rounded,
+                                    size: 18),
+                            label: Text(
+                              _savingTerms
+                                  ? tr('Replacing...')
+                                  : tr('Replace Terms & Conditions'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

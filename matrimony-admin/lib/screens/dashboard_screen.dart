@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../data/demo_data.dart';
@@ -64,7 +66,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: Listenable.merge([store, AppLanguage.instance]),
       builder: (context, _) {
         final profiles = store.profiles;
         final bridesCount = store.brides.length;
@@ -319,34 +321,277 @@ class _DashboardScreenState extends State<DashboardScreen>
                   );
                 },
               ),
+              if (!isSearching) ...[
+                const SizedBox(height: 16),
+                PaginationBar(
+                  currentPage: safePage,
+                  totalPages: totalPages,
+                  totalItems: tabProfiles.length,
+                  startItem: tabProfiles.isEmpty ? 0 : start + 1,
+                  endItem: start + pageItems.length,
+                  onPageChanged: (p) => setState(() => _page = p),
+                ),
+              ],
+            ],
+            if (store.advertisements.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const spacing = 12.0;
+                  final cols =
+                      ((constraints.maxWidth + spacing) / (260.0 + spacing))
+                          .ceil()
+                          .clamp(1, 12);
+                  final colWidth =
+                      (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                  final twoColWidth = cols >= 2
+                      ? (colWidth * 2) + spacing
+                      : constraints.maxWidth;
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: twoColWidth,
+                      height: 260,
+                      child: _AdminSponsoredAdsCard(ads: store.advertisements),
+                    ),
+                  );
+                },
+              ),
             ],
           ],
         ),
               ),
       ),
-      if (!isSearching)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: PaginationBar(
-              currentPage: safePage,
-              totalPages: totalPages,
-              totalItems: tabProfiles.length,
-              startItem: tabProfiles.isEmpty ? 0 : start + 1,
-              endItem: start + pageItems.length,
-              onPageChanged: (p) => setState(() => _page = p),
-            ),
-          ),
-        ),
     ],
   );
       },
+    );
+  }
+}
+
+class _AdminSponsoredAdsCard extends StatefulWidget {
+  final List<AdvertisementItem> ads;
+
+  const _AdminSponsoredAdsCard({required this.ads});
+
+  @override
+  State<_AdminSponsoredAdsCard> createState() => _AdminSponsoredAdsCardState();
+}
+
+class _AdminSponsoredAdsCardState extends State<_AdminSponsoredAdsCard> {
+  int _idx = 0;
+
+  void _openZoomDialog(BuildContext context, AdvertisementItem ad) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                color: const Color(0xFF0F172A),
+                constraints: BoxConstraints(
+                  maxWidth: 680,
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+                ),
+                child: ad.imageUrl.startsWith('data:')
+                    ? Image.memory(
+                        base64Decode(ad.imageUrl.split(';base64,').last),
+                        fit: BoxFit.contain,
+                      )
+                    : Image.network(
+                        ad.imageUrl,
+                        fit: BoxFit.contain,
+                      ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: CircleAvatar(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0F172A),
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.ads.isEmpty) return const SizedBox.shrink();
+    final safeIdx = _idx % widget.ads.length;
+    final current = widget.ads[safeIdx];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0284C7).withValues(alpha: 0.13),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openZoomDialog(context, current),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
+                    color: const Color(0xFFF0F9FF),
+                    child: current.imageUrl.startsWith('data:')
+                        ? Image.memory(
+                            base64Decode(
+                                current.imageUrl.split(';base64,').last),
+                            fit: BoxFit.contain,
+                          )
+                        : Image.network(
+                            current.imageUrl,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image_outlined,
+                                  color: AppColors.textSecondary),
+                            ),
+                          ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xB80F172A),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'Sponsored',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.ads.length > 1) ...[
+                    Positioned(
+                      left: 6,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: Material(
+                          color: const Color(0xD90F172A),
+                          shape: const CircleBorder(
+                            side: BorderSide(
+                                color: Color(0x40FFFFFF), width: 1),
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => setState(() => _idx =
+                                (safeIdx - 1 + widget.ads.length) %
+                                    widget.ads.length),
+                            child: const Padding(
+                              padding: EdgeInsets.all(4),
+                              child: Icon(Icons.chevron_left_rounded,
+                                  size: 18, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 6,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: Material(
+                          color: const Color(0xD90F172A),
+                          shape: const CircleBorder(
+                            side: BorderSide(
+                                color: Color(0x40FFFFFF), width: 1),
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => setState(() =>
+                                _idx = (safeIdx + 1) % widget.ads.length),
+                            child: const Padding(
+                              padding: EdgeInsets.all(4),
+                              child: Icon(Icons.chevron_right_rounded,
+                                  size: 18, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Flexible(
+                    child: Text(
+                      'Tap to view',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0284C7),
+                      ),
+                    ),
+                  ),
+                  if (widget.ads.length > 1)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(widget.ads.length, (i) {
+                        final active = i == safeIdx;
+                        return GestureDetector(
+                          onTap: () => setState(() => _idx = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.only(left: 4),
+                            width: active ? 12 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? const Color(0xFF0284C7)
+                                  : const Color(0xFFCBD5E1),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

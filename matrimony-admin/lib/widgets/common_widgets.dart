@@ -554,137 +554,49 @@ class PaginationBar extends StatelessWidget {
     required this.onPageChanged,
   });
 
-  List<int?> _visiblePageTokens() {
-    if (totalPages <= 5) {
-      return List<int?>.generate(totalPages, (i) => i);
-    }
-    final tokens = <int?>[0];
-    final start = (currentPage - 1).clamp(1, totalPages - 3);
-    final end = (currentPage + 1).clamp(2, totalPages - 2);
-    if (start > 1) tokens.add(null); // ellipsis
-    for (int i = start; i <= end; i++) {
-      tokens.add(i);
-    }
-    if (end < totalPages - 2) tokens.add(null); // ellipsis
-    tokens.add(totalPages - 1);
-    return tokens;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final tokens = _visiblePageTokens();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    final safeTotal = totalPages < 1 ? 1 : totalPages;
+    final safePage = currentPage.clamp(0, safeTotal - 1);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _navArrow(
-            icon: Icons.chevron_left_rounded,
-            enabled: currentPage > 0,
-            onTap: () => onPageChanged(currentPage - 1),
+          OutlinedButton.icon(
+            onPressed: safePage > 0 ? () => onPageChanged(safePage - 1) : null,
+            icon: const Icon(Icons.chevron_left, size: 18),
+            label: Text(tr('Prev')),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: tokens.map((index) {
-                  if (index == null) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        '...',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    );
-                  }
-                  final isActive = index == currentPage;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: isActive ? null : () => onPageChanged(index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        constraints:
-                            const BoxConstraints(minWidth: 32, minHeight: 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isActive
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight:
-                                isActive ? FontWeight.w700 : FontWeight.w600,
-                            color: isActive
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text(
+              trArgs('Page {page} of {total}', {
+                'page': '${safePage + 1}',
+                'total': '$safeTotal',
+              }),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0C4A6E),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          _navArrow(
-            icon: Icons.chevron_right_rounded,
-            enabled: currentPage < totalPages - 1,
-            onTap: () => onPageChanged(currentPage + 1),
+          OutlinedButton.icon(
+            onPressed: safePage < safeTotal - 1
+                ? () => onPageChanged(safePage + 1)
+                : null,
+            icon: const Icon(Icons.chevron_right, size: 18),
+            iconAlignment: IconAlignment.end,
+            label: Text(tr('Next')),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _navArrow({
-    required IconData icon,
-    required bool enabled,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(6),
-      onTap: enabled ? onTap : null,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: enabled ? const Color(0xFFF1F5F9) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: enabled
-              ? AppColors.textSecondary
-              : AppColors.textSecondary.withValues(alpha: 0.4),
-        ),
       ),
     );
   }

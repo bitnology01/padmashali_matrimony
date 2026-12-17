@@ -580,5 +580,36 @@ class AppLanguage extends ChangeNotifier {
     'No users are currently logged in.': 'सध्या कोणतेही वापरकर्ते लॉग-इन नाहीत.',
     'No logged-in users match your search.':
         'तुमच्या शोधाशी जुळणारे कोणतेही लॉग-इन वापरकर्ते नाहीत.',
+    'Profiles Shared': 'शेअर केलेले प्रोफाइल्स',
+    'Search by name only': 'फक्त नावाने शोधा',
+    'Prev': 'मागील',
+    'Next': 'पुढील',
+    'Page {page} of {total}': 'पृष्ठ {page} / {total}',
+    'Replace Terms & Conditions': 'अटी व शर्ती बदला',
+    'Replacing...': 'बदलत आहे...',
+    'Enter Terms & Conditions content...': 'अटी व शर्ती मजकूर लिहा...',
+    'Privacy Policy (.txt File)': 'गोपनीयता धोरण (.txt फाइल)',
+    'Upload Privacy Policy (.txt)': 'गोपनीयता धोरण (.txt) अपलोड करा',
+    'Replace Privacy Policy (.txt)': 'गोपनीयता धोरण (.txt) बदला',
+    'Uploading...': 'अपलोड होत आहे...',
+    'Advertisements': 'जाहिराती',
+    'Advertisement': 'जाहिरात',
+    'Upload image {n}': 'प्रतिमा {n} अपलोड करा',
+    'A4 or banner': 'A4 किंवा बॅनर',
+    'Edit links': 'लिंक्स संपादित करा',
+    'Edit terms': 'अटी संपादित करा',
+    'online': 'ऑनलाइन',
+    'Add Advertisement Image': 'जाहिरात प्रतिमा जोडा',
+    'Maximum 10 Images Reached': 'कमाल १० प्रतिमा झाल्या आहेत',
+    'Upload up to 10 advertisement images (A4 or banner) to display on the user dashboard.':
+        'वापरकर्त्याच्या डॅशबोर्डवर दाखवण्यासाठी कमाल १० जाहिरात प्रतिमा (A4 किंवा बॅनर) अपलोड करा.',
+    'Advertisement image uploaded successfully.':
+        'जाहिरात प्रतिमा यशस्वीरित्या अपलोड झाली.',
+    'Advertisement replaced successfully.':
+        'जाहिरात यशस्वीरित्या बदलली.',
+    'Advertisement deleted.': 'जाहिरात हटवली.',
+    'Replace': 'बदला',
+    'Ad': 'जाहिरात',
+    'Tap image to preview': 'प्रीव्ह्यू पाहण्यासाठी प्रतिमेवर टॅप करा',
   };
 }

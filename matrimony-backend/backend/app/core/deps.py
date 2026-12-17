@@ -19,11 +19,11 @@ def ist_today():
     return datetime.now(IST).date()
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
+def _decode_active_user(
+    credentials: HTTPAuthorizationCredentials,
+    db: Session,
 ) -> User:
-    """Validate Bearer JWT and return the active User."""
+    """Decode Bearer JWT and return the active User without session-flag check."""
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = int(payload["sub"])
@@ -39,7 +39,30 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account is inactive or not found",
         )
+    return user
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """Validate Bearer JWT and return the active User."""
+    user = _decode_active_user(credentials, db)
     if user.role != UserRole.ADMIN and not user.is_logged_in:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been logged out. Please login again.",
+        )
+    return user
+
+
+def get_user_for_consent(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """Validate Bearer JWT for first-login consent before is_logged_in is marked."""
+    user = _decode_active_user(credentials, db)
+    if user.role != UserRole.ADMIN and user.terms_accepted_at is not None and not user.is_logged_in:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has been logged out. Please login again.",

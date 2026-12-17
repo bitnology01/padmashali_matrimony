@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart' hide Border;
@@ -12,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'bride_biodata_export_screen.dart';
 import 'payments_screen.dart';
+import 'profile_detail_screen.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
   const SubscriptionsScreen({super.key});
@@ -22,10 +24,18 @@ class SubscriptionsScreen extends StatefulWidget {
 
 class _SubscriptionsScreenState extends State<SubscriptionsScreen>
     with SingleTickerProviderStateMixin {
+  static const int _pageSize = 10;
+
   final _searchController = TextEditingController();
   late final TabController _tabController =
-      TabController(length: 3, vsync: this);
+      TabController(length: 3, vsync: this)
+        ..addListener(() {
+          if (!_tabController.indexIsChanging && mounted) {
+            setState(() => _page = 0);
+          }
+        });
   String _query = '';
+  int _page = 0;
 
   @override
   void dispose() {
@@ -39,65 +49,87 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
     final store = DemoStore.instance;
     final isSearching = _query.trim().isNotEmpty;
 
-    return Column(
-      children: [
-        Container(
-          color: Colors.white,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    hintText: tr('Search by Name or Mobile...'),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: isSearching
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-              if (!isSearching)
-                TabBar(
-                  controller: _tabController,
-                  labelColor: AppColors.primary,
-                  indicatorColor: AppColors.primary,
-                  tabs: const [
-                    Tab(text: 'Active'),
-                    Tab(text: 'Expiring Soon'),
-                    Tab(text: 'Expired'),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AnimatedBuilder(
-            animation: store,
-            builder: (context, _) {
-              if (isSearching) {
-                return _buildList(store, null);
-              }
-              return TabBarView(
-                controller: _tabController,
+    return AnimatedBuilder(
+      animation: Listenable.merge([store, AppLanguage.instance]),
+      builder: (context, _) {
+        final subscribedProfiles = store.profiles
+            .where((p) => store.hasSubscriptionForUser(p.userId))
+            .toList();
+        final activeCount = subscribedProfiles
+            .where((p) =>
+                p.effectiveSubscriptionStatus == SubscriptionStatus.active)
+            .length;
+        final expiringSoonCount = subscribedProfiles
+            .where((p) =>
+                p.effectiveSubscriptionStatus ==
+                SubscriptionStatus.expiringSoon)
+            .length;
+        final expiredCount = subscribedProfiles
+            .where((p) =>
+                p.effectiveSubscriptionStatus == SubscriptionStatus.expired)
+            .length;
+
+        return Column(
+          children: [
+            Container(
+              color: Colors.white,
+              child: Column(
                 children: [
-                  _buildList(store, SubscriptionStatus.active),
-                  _buildList(store, SubscriptionStatus.expiringSoon),
-                  _buildList(store, SubscriptionStatus.expired),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (v) => setState(() {
+                        _query = v;
+                        _page = 0;
+                      }),
+                      decoration: InputDecoration(
+                        hintText: tr('Search by name only'),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: isSearching
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {
+                                    _query = '';
+                                    _page = 0;
+                                  });
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                  if (!isSearching)
+                    TabBar(
+                      controller: _tabController,
+                      labelColor: AppColors.primary,
+                      indicatorColor: AppColors.primary,
+                      tabs: [
+                        Tab(text: '${tr('Active')} $activeCount'),
+                        Tab(text: '${tr('Expiring Soon')} $expiringSoonCount'),
+                        Tab(text: '${tr('Expired')} $expiredCount'),
+                      ],
+                    ),
                 ],
-              );
-            },
-          ),
-        ),
-      ],
+              ),
+            ),
+            Expanded(
+              child: isSearching
+                  ? _buildList(store, null)
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildList(store, SubscriptionStatus.active),
+                        _buildList(store, SubscriptionStatus.expiringSoon),
+                        _buildList(store, SubscriptionStatus.expired),
+                      ],
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -111,10 +143,8 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
         return false;
       }
       if (_query.trim().isNotEmpty) {
-        final q = _query.toLowerCase();
-        return p.fullName.toLowerCase().contains(q) ||
-            p.contactNumber.toLowerCase().contains(q) ||
-            p.username.toLowerCase().contains(q);
+        final q = _query.trim().toLowerCase();
+        return p.fullName.toLowerCase().contains(q);
       }
       return true;
     }).toList();
@@ -128,14 +158,33 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
       );
     }
 
+    final totalPages = (items.length / _pageSize).ceil().clamp(1, 9999);
+    final safePage = _page.clamp(0, totalPages - 1);
+    final start = safePage * _pageSize;
+    final pageItems = items.skip(start).take(_pageSize).toList();
+    final showPagination = items.length > _pageSize;
+
     return RefreshIndicator(
       onRefresh: () => DemoStore.instance.loadAllFromBackend(),
       child: ListView.separated(
         padding: const EdgeInsets.all(16),
-      itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final p = items[index];
+        itemCount: pageItems.length + (showPagination ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          if (showPagination && index == pageItems.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 12),
+              child: PaginationBar(
+                currentPage: safePage,
+                totalPages: totalPages,
+                totalItems: items.length,
+                startItem: start + 1,
+                endItem: start + pageItems.length,
+                onPageChanged: (p) => setState(() => _page = p),
+              ),
+            );
+          }
+          final p = pageItems[index];
         final effectiveStatus = p.effectiveSubscriptionStatus;
         final daysLeft = p.daysRemaining;
         final daysLabel = daysLeft == 0
@@ -144,116 +193,74 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                 ? tr('1 day left')
                 : trArgs('{days} days left', {'days': '$daysLeft'});
         return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: p.primaryImageUrl != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
-                                p.primaryImageUrl!,
-                                fit: BoxFit.cover,
-                                alignment: Alignment.topCenter,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  p.gender == ProfileGender.bride
-                                      ? Icons.person_3_rounded
-                                      : Icons.person_rounded,
-                                  color: AppColors.primary,
-                                  size: 30,
-                                ),
-                              ),
-                            )
-                          : p.avatarAsset != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.asset(
-                                    p.avatarAsset!,
-                                    fit: BoxFit.cover,
-                                    alignment: Alignment.topCenter,
-                                  ),
-                                )
-                              : Icon(
-                                  p.gender == ProfileGender.bride
-                                      ? Icons.person_3_rounded
-                                      : Icons.person_rounded,
-                                  color: AppColors.primary,
-                                  size: 30,
-                                ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ProfileDetailScreen(profileId: p.id),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.fullName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${tr('Start')}: ${formatDate(p.subscriptionStart)}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr('Expiry')}: ${formatDate(p.subscriptionExpiry)}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        if (effectiveStatus ==
+                            SubscriptionStatus.expiringSoon) ...[
+                          const SizedBox(height: 6),
+                          StatusBadge(
+                            label: daysLabel,
+                            color: AppColors.warning,
+                            backgroundColor: AppColors.warningBg,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 8,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.fullName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${tr('Start')}: ${formatDate(p.subscriptionStart)}',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${tr('Expiry')}: ${formatDate(p.subscriptionExpiry)}',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            if (effectiveStatus ==
-                                SubscriptionStatus.expiringSoon) ...[
-                              const SizedBox(height: 6),
-                              StatusBadge(
-                                label: daysLabel,
-                                color: AppColors.warning,
-                                backgroundColor: AppColors.warningBg,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (effectiveStatus != SubscriptionStatus.active) ...[
-                        const SizedBox(width: 10),
-                        ElevatedButton(
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (_) =>
-                                  RecordPaymentDialog(initialProfileId: p.id),
-                            );
-                          },
-                          child: Text(tr('Renew')),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+                  if (effectiveStatus != SubscriptionStatus.active) ...[
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) =>
+                              RecordPaymentDialog(initialProfileId: p.id),
+                        );
+                      },
+                      child: Text(tr('Renew')),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         );
@@ -576,46 +583,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
     return AnimatedBuilder(
-      animation: store,
+      animation: Listenable.merge([store, AppLanguage.instance]),
       builder: (context, _) {
-        final activeSubscriptions = store.profiles
-            .where((p) => p.subscriptionStatus == SubscriptionStatus.active)
-            .length;
-        final totalProfiles = store.profiles.length;
-
         return Column(
           children: [
-            // Sky-Blue Header Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFBEE7FB),
-                    Color(0xFFE0F2FE),
-                  ],
-                ),
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(24),
-                ),
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Text(
-                    tr('Registrations, subscriptions, shared profiles & Excel exports.'),
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF0C4A6E),
-                    ),
-                  ),
-                ),
-              ),
-            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () => store.loadAllFromBackend(),
@@ -625,49 +596,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     children: [
-
-                // Top KPI Grid
-                Row(
-                  children: [
-                    Expanded(
-                      child: _kpiTile(
-                        label: tr('Total Profiles'),
-                        value: '$totalProfiles',
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _kpiTile(
-                        label: tr('Active Subscriptions'),
-                        value: '$activeSubscriptions',
-                        color: AppColors.success,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _kpiTile(
-                        label: tr('Brides Registered'),
-                        value: '${store.brides.length}',
-                        color: const Color(0xFF0284C7),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _kpiTile(
-                        label: tr('Grooms Registered'),
-                        value: '${store.grooms.length}',
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
                 // 1. Export Excel Reports
                 Container(
                   decoration: BoxDecoration(
@@ -1347,4 +1275,515 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     );
   }
+}
+
+class AdvertisementsScreen extends StatelessWidget {
+  const AdvertisementsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DemoStore.instance;
+    return AnimatedBuilder(
+      animation: Listenable.merge([store, AppLanguage.instance]),
+      builder: (context, _) {
+        return RefreshIndicator(
+          onRefresh: () => store.loadAllFromBackend(),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer
+                                .withValues(alpha: 0.45),
+                            border: const Border(
+                              bottom: BorderSide(color: AppColors.border),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tr('Advertisements'),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Text(
+                                  '${store.advertisements.length} / 10',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                tr('Upload up to 10 advertisement images (A4 or banner) to display on the user dashboard.'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final crossAxisCount =
+                                      constraints.maxWidth >= 660 ? 5 : 2;
+                                  return GridView.builder(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    itemCount: 10,
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 12,
+                                      childAspectRatio: 0.78,
+                                    ),
+                                    itemBuilder: (context, index) {
+                                      if (index < store.advertisements.length) {
+                                        final ad = store.advertisements[index];
+                                        return _buildFilledAdSlot(
+                                            context, store, ad, index);
+                                      }
+                                      return _buildEmptyAdSlot(
+                                          context, store, index);
+                                    },
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFilledAdSlot(
+    BuildContext context,
+    DemoStore store,
+    AdvertisementItem ad,
+    int index,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => _openAdFullScreen(context, ad.imageUrl),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
+                    color: AppColors.background,
+                    child: ad.imageUrl.startsWith('data:')
+                        ? Image.memory(
+                            base64Decode(ad.imageUrl.split(';base64,').last),
+                            fit: BoxFit.contain,
+                          )
+                        : Image.network(
+                            ad.imageUrl,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.broken_image_outlined,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${index + 1}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${tr('Ad')} #${index + 1}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => _confirmReplaceAd(context, store, ad, index),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.swap_horiz_rounded,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => _confirmDeleteAd(context, store, ad, index),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyAdSlot(
+    BuildContext context,
+    DemoStore store,
+    int index,
+  ) {
+    return CustomPaint(
+      painter: _DashedSlotPainter(
+        color: const Color(0xFF7DD3FC),
+        radius: 14,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () async {
+            final file = await FilePicker.pickFile(type: FileType.image);
+            if (file == null) return;
+            final bytes = await file.xFile.readAsBytes();
+            if (!context.mounted) return;
+            try {
+              await store.uploadAdvertisementRemote(bytes, file.name);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                        tr('Advertisement image uploaded successfully.')),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('${tr('Upload failed')}: $e')),
+                );
+              }
+            }
+          },
+          child: Stack(
+            children: [
+              Positioned(
+                top: 8,
+                left: 8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${index + 1}',
+                    style: const TextStyle(
+                      color: Color(0xFF475569),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE0F2FE),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 22,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        trArgs('Upload image {n}', {'n': '${index + 1}'}),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tr('A4 or banner'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmReplaceAd(
+    BuildContext context,
+    DemoStore store,
+    AdvertisementItem ad,
+    int index,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Replace Advertisement?')),
+        content: Text(
+          tr('Are you sure you want to replace Ad #${index + 1} with a new image?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Replace')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final bytes = await file.xFile.readAsBytes();
+    if (!context.mounted) return;
+    try {
+      await store.replaceAdvertisementRemote(ad.id, bytes, file.name);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Advertisement replaced successfully.'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('Replace failed')}: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteAd(
+    BuildContext context,
+    DemoStore store,
+    AdvertisementItem ad,
+    int index,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Delete Advertisement?')),
+        content: Text(
+          tr('Are you sure you want to delete Ad #${index + 1}?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await store.deleteAdvertisementRemote(ad.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Advertisement deleted.'))),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${tr('Delete failed')}: $e')),
+        );
+      }
+    }
+  }
+
+  void _openAdFullScreen(BuildContext context, String imageUrl) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: Text(tr('Advertisements')),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 5,
+              child: imageUrl.startsWith('data:')
+                  ? Image.memory(
+                      base64Decode(imageUrl.split(';base64,').last),
+                      fit: BoxFit.contain,
+                    )
+                  : Image.network(
+                      imageUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white54,
+                        size: 48,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedSlotPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  const _DashedSlotPainter({required this.color, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final next = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedSlotPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
