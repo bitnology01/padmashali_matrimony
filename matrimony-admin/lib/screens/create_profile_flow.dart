@@ -49,7 +49,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   int _heightFeet = 5;
   int _heightInches = 5;
   final _height = TextEditingController(text: '5 ft 5 in');
-  String _maritalStatus = 'Never Married';
+  String _maritalStatus = 'Unmarried';
   final _motherTongue = TextEditingController(text: 'Telugu');
   final _customMotherTongue = TextEditingController();
   final _knownLanguages = TextEditingController();
@@ -1612,10 +1612,10 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 isRequired: true,
                 child: SkyChoiceChips(
                   options: const [
-                    'Never Married',
+                    'Unmarried',
+                    'Remarriage',
                     'Divorced',
-                    'Widowed',
-                    'Awaiting divorce',
+                    'Widow',
                   ],
                   value: _maritalStatus,
                   onChanged: (v) => setState(() => _maritalStatus = v),

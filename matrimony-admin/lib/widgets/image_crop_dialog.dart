@@ -181,6 +181,56 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
     return '$base.png';
   }
 
+  Future<ui.Image> _rotateUiImage90(ui.Image src) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final newW = src.height.toDouble();
+    final newH = src.width.toDouble();
+    canvas.translate(newW / 2, newH / 2);
+    canvas.rotate(math.pi / 2);
+    canvas.drawImage(
+      src,
+      Offset(-src.width / 2, -src.height / 2),
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    final picture = recorder.endRecording();
+    final rotated = await picture.toImage(src.height, src.width);
+    picture.dispose();
+    return rotated;
+  }
+
+  Future<void> _rotateCurrentImage() async {
+    if (_cropping || _exporting) return;
+    if (_croppedImage != null) {
+      final old = _croppedImage!;
+      final rotated = await _rotateUiImage90(old);
+      if (mounted) {
+        setState(() {
+          _croppedImage = rotated;
+          _strokes.clear();
+          _activeStroke = null;
+        });
+        old.dispose();
+      } else {
+        rotated.dispose();
+      }
+      return;
+    }
+    if (_image != null) {
+      final old = _image!;
+      final rotated = await _rotateUiImage90(old);
+      if (mounted) {
+        setState(() {
+          _image = rotated;
+          _crop = const Rect.fromLTRB(0.05, 0.05, 0.95, 0.95);
+        });
+        old.dispose();
+      } else {
+        rotated.dispose();
+      }
+    }
+  }
+
   Future<void> _applyCrop() async {
     final img = _image;
     if (img == null || _cropping) return;
@@ -440,6 +490,11 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
         title: Text(isPostCrop && _drawMode ? 'Draw on Image' : widget.title),
         actions: isPostCrop
             ? [
+                IconButton(
+                  tooltip: 'Rotate 90°',
+                  onPressed: _exporting ? null : _rotateCurrentImage,
+                  icon: const Icon(Icons.rotate_right, color: Colors.white),
+                ),
                 if (_strokes.isNotEmpty)
                   IconButton(
                     tooltip: 'Undo',
@@ -468,6 +523,11 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
                 ),
               ]
             : [
+                IconButton(
+                  tooltip: 'Rotate 90°',
+                  onPressed: img == null || _cropping ? null : _rotateCurrentImage,
+                  icon: const Icon(Icons.rotate_right, color: Colors.white),
+                ),
                 TextButton(
                   onPressed: img == null || _cropping
                       ? null

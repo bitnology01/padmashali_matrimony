@@ -1,0 +1,45 @@
+Privacy Policy for Padmashali Matrimony
+
+1. Overview
+Padmashali Matrimony ("we", "our", or "us") respects your privacy and is committed to protecting the personal and family information you share with us for community matchmaking services.
+
+2. Eligibility (18+ Only)
+This platform is strictly intended for individuals aged 18 years or older (and of legal marriageable age under applicable Indian law) seeking matrimonial alliances within the Padmashali community.
+
+3. Information We Collect
+When an administrator creates or updates your profile on your behalf, or when you use the app, we may collect:
+- Identity & Profile Details: Full name, gender, date of birth, height, weight, complexion, religion, caste, gotra, mother tongue, known languages, and horoscope details.
+- Education & Career: Qualification, education field, occupation, and annual income.
+- Family & Contact Details: Father's and mother's details, siblings, native place, current address, mobile number, WhatsApp number, and email address.
+- Photos & Documents: Profile photographs and biodata card images provided for registration.
+- Device & Technical Data: Push notification tokens (FCM) and basic session/security logs to prevent unauthorized access.
+
+4. Biodata Scanning & OCR Processing
+To make profile creation faster and more accurate, our authorized administrators may scan physical or digital biodata cards using Optical Character Recognition (OCR) and AI-assisted extraction (such as the Google Gemini API).
+- Images submitted for OCR are used solely to extract structured profile fields (such as name, date of birth, education, occupation, and contact details).
+- Extracted details are reviewed and confirmed by an administrator before being saved to your profile.
+- We do not use OCR data for advertising or unrelated profiling.
+
+5. How We Use Your Information
+Your information is used strictly to:
+- Create, verify, and manage your matrimony profile.
+- Display eligible profiles and facilitate matchmaking requests within the platform.
+- Send important account, match, and subscription notifications.
+- Maintain platform security, prevent misuse, and comply with legal obligations.
+
+6. Information Sharing & Third-Party Services
+We never sell or rent your personal data to third parties or advertisers. Limited data is processed only through trusted infrastructure providers necessary to operate the app:
+- Cloud Image Storage (ImageKit) for secure hosting of profile photographs.
+- Push Notifications (Firebase Cloud Messaging) for delivering match and account alerts.
+- AI OCR Service (Google Gemini API) when an administrator scans a biodata card during assisted registration.
+- Matchmaking Visibility: Profile details are shared only with authorized users/matches in accordance with platform rules and subscription access.
+
+7. Data Retention & Security
+We protect your data using encrypted transport (HTTPS), hashed passwords, role-based access controls, and signed media URLs. We retain your profile data while your account is active or as required by law.
+
+8. Your Rights & Account Deletion
+You have the right to review, correct, or request deletion of your profile and personal data at any time. To request profile updates, data export, or account deletion, please contact our support team:
+- Organization: Padmashali Matrimony
+- Phone: 9028724449
+- Email: support@padmashalimatrimony.in
+- Address: Solapur, Maharashtra, India

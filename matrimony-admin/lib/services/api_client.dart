@@ -308,9 +308,13 @@ class ApiClient {
       resp = await _dispatch(method, uri, encodedBody, withAuth: withAuth);
     } on ApiException {
       rethrow;
-    } catch (e) {
-      throw ApiException(
-        'Cannot reach backend at $_baseUrl. Is the server running? ($e)',
+    } on TimeoutException {
+      throw const ApiException(
+        'Connection is too slow or timed out. Please check your internet connection and try again.',
+      );
+    } catch (_) {
+      throw const ApiException(
+        'Unable to reach the server right now. Please check your internet connection or try again later.',
       );
     }
 
