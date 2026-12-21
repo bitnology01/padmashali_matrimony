@@ -278,7 +278,7 @@ def list_profiles(
             | (Profile.contact_number_3.ilike(like))
         )
     profiles = (
-        query.order_by(func.lower(Profile.full_name).asc(), Profile.id.asc())
+        query.order_by(Profile.profile_code.asc(), Profile.id.asc())
         .offset(skip)
         .limit(limit)
         .all()

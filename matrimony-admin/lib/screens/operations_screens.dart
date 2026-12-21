@@ -246,19 +246,6 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen>
                       ],
                     ),
                   ),
-                  if (effectiveStatus != SubscriptionStatus.active) ...[
-                    const SizedBox(width: 10),
-                    ElevatedButton(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) =>
-                              RecordPaymentDialog(initialProfileId: p.id),
-                        );
-                      },
-                      child: Text(tr('Renew')),
-                    ),
-                  ],
                 ],
               ),
             ),

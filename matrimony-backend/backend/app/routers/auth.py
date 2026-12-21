@@ -30,6 +30,40 @@ router = APIRouter(tags=["Auth & Public"])
 limiter = Limiter(key_func=get_remote_address)
 
 
+@router.get("/api/auth/search-names")
+@limiter.limit("120/minute")
+def search_names(
+    request: Request,
+    q: str = "",
+    db: Session = Depends(get_db),
+):
+    """Return active user full names starting with the given prefix (min 1 char)."""
+    prefix = " ".join(q.strip().split())
+    if not prefix:
+        return {"names": []}
+    rows = (
+        db.query(Profile.full_name)
+        .join(User, User.id == Profile.user_id)
+        .filter(
+            User.is_active == True,  # noqa: E712
+            User.role != UserRole.ADMIN,
+            func.lower(func.trim(Profile.full_name)).like(f"{prefix.lower()}%"),
+        )
+        .order_by(func.lower(Profile.full_name).asc())
+        .limit(20)
+        .all()
+    )
+    seen: set[str] = set()
+    names: list[str] = []
+    for (name,) in rows:
+        cleaned = (name or "").strip()
+        key = cleaned.lower()
+        if cleaned and key not in seen:
+            seen.add(key)
+            names.append(cleaned)
+    return {"names": names}
+
+
 @router.post("/api/auth/login", response_model=TokenResponse)
 @limiter.limit("120/minute")
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):

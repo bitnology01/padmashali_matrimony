@@ -1040,12 +1040,11 @@ class _LegalManagementSection extends StatefulWidget {
 }
 
 class _LegalManagementSectionState extends State<_LegalManagementSection> {
-  final TextEditingController _termsCtrl = TextEditingController();
-  String _originalTerms = '';
   String _privacyFileName = '';
   String _privacyPreview = '';
+  String _termsFileName = '';
+  String _termsPreview = '';
   bool _loading = true;
-  bool _editingTerms = false;
   bool _savingPrivacy = false;
   bool _savingTerms = false;
 
@@ -1055,20 +1054,12 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
     _loadLegal();
   }
 
-  @override
-  void dispose() {
-    _termsCtrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadLegal() async {
     try {
       final data = await ApiClient.instance.fetchLegalDocuments();
       if (!mounted) return;
       setState(() {
-        final loadedTerms = (data['terms_and_conditions'] ?? '').toString();
-        _originalTerms = loadedTerms;
-        _termsCtrl.text = loadedTerms;
+        _termsPreview = (data['terms_and_conditions'] ?? '').toString();
         _privacyPreview = (data['privacy_policy'] ?? '').toString();
         _loading = false;
       });
@@ -1154,22 +1145,30 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
     }
   }
 
-  Future<void> _saveTermsAndConditions() async {
-    final text = _termsCtrl.text.trim();
-    if (text.isEmpty) {
+  Future<void> _pickAndUploadTermsFile() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['txt'],
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final decodedText = utf8.decode(bytes, allowMalformed: true).trim();
+    if (decodedText.isEmpty) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Terms & Conditions content cannot be empty.')),
+        const SnackBar(content: Text('Terms & Conditions text file is empty.')),
       );
       return;
     }
 
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Replace Terms & Conditions?'),
-        content: const Text(
-          'This will replace the Terms & Conditions page content for all users. Continue?',
+        title: const Text('Update Terms & Conditions?'),
+        content: Text(
+          'File: ${file.name}\n\n'
+          'This will replace the Terms & Conditions shown to all users. Continue?',
         ),
         actions: [
           TextButton(
@@ -1178,7 +1177,7 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Yes, Replace'),
+            child: const Text('Upload & Replace'),
           ),
         ],
       ),
@@ -1187,22 +1186,21 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
 
     setState(() => _savingTerms = true);
     try {
-      await ApiClient.instance.updateTermsAndConditions(text);
+      await ApiClient.instance.uploadTermsFile(bytes, file.name);
       if (!mounted) return;
       setState(() {
-        _originalTerms = text;
-        _editingTerms = false;
+        _termsFileName = file.name;
+        _termsPreview = decodedText;
         _savingTerms = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Terms & Conditions replaced successfully.')),
+        const SnackBar(content: Text('Terms & Conditions updated successfully.')),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _savingTerms = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update Terms & Conditions: $e')),
+        SnackBar(content: Text('Failed to upload Terms & Conditions: $e')),
       );
     }
   }
@@ -1268,89 +1266,53 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
             _settingsCardShell(
               icon: Icons.description_outlined,
               title: tr('Terms & Conditions'),
+              badge: (_termsPreview.isNotEmpty || _termsFileName.isNotEmpty)
+                  ? tr('Active')
+                  : null,
+              badgeSuccess: true,
               children: [
-                if (_loading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else
-                  TextField(
-                    controller: _termsCtrl,
-                    enabled: _editingTerms && !_savingTerms,
-                    maxLines: 6,
-                    minLines: 4,
-                    decoration: InputDecoration(
-                      hintText: tr('Enter Terms & Conditions content...'),
-                      filled: true,
-                      fillColor: _editingTerms
-                          ? Colors.white
-                          : const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                Text(
+                  _termsFileName.isNotEmpty
+                      ? 'Uploaded: $_termsFileName'
+                      : (_termsPreview.isNotEmpty
+                          ? 'Current .txt file is live (${_termsPreview.length} characters).'
+                          : 'Upload a .txt file to set the Terms & Conditions.'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
                   ),
+                ),
                 const SizedBox(height: 14),
-                if (!_editingTerms)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 44,
-                    child: OutlinedButton.icon(
-                      onPressed: _loading
-                          ? null
-                          : () => setState(() => _editingTerms = true),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: Text(tr('Edit terms')),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: (_loading || _savingTerms)
+                        ? null
+                        : _pickAndUploadTermsFile,
+                    icon: _savingTerms
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            (_termsPreview.isNotEmpty ||
+                                    _termsFileName.isNotEmpty)
+                                ? Icons.sync_rounded
+                                : Icons.upload_file_rounded,
+                            size: 18,
+                          ),
+                    label: Text(
+                      _savingTerms
+                          ? tr('Uploading...')
+                          : (_termsPreview.isNotEmpty ||
+                                  _termsFileName.isNotEmpty)
+                              ? tr('Replace Terms & Conditions (.txt)')
+                              : tr('Upload Terms & Conditions (.txt)'),
                     ),
-                  )
-                else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 44,
-                          child: OutlinedButton(
-                            onPressed: _savingTerms
-                                ? null
-                                : () {
-                                    _termsCtrl.text = _originalTerms;
-                                    setState(() => _editingTerms = false);
-                                  },
-                            child: Text(tr('Cancel')),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 2,
-                        child: SizedBox(
-                          height: 44,
-                          child: ElevatedButton.icon(
-                            onPressed: (_loading || _savingTerms)
-                                ? null
-                                : _saveTermsAndConditions,
-                            icon: _savingTerms
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.find_replace_rounded,
-                                    size: 18),
-                            label: Text(
-                              _savingTerms
-                                  ? tr('Replacing...')
-                                  : tr('Replace Terms & Conditions'),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
+                ),
               ],
             ),
           ],

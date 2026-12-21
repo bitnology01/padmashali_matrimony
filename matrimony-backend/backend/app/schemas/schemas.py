@@ -93,8 +93,7 @@ class ProfileBase(BaseModel):
 
 
 class UserProfileUpdate(BaseModel):
-    """Fields that Bride/Groom can edit themselves (excludes full_name, contact_number, whatsapp_number)."""
-    date_of_birth: date | None = None
+    """Fields that Bride/Groom can edit themselves (excludes full_name, unique_id, date_of_birth)."""
     height_cm: int | None = Field(default=None, ge=100, le=250)
     marital_status: str | None = None
     religion: str | None = None
@@ -102,6 +101,10 @@ class UserProfileUpdate(BaseModel):
     gotra: str | None = None
     mother_tongue: str | None = None
     known_languages: str | None = None
+    contact_number: str | None = None
+    contact_number_2: str | None = None
+    contact_number_3: str | None = None
+    whatsapp_number: str | None = None
     education: str | None = None
     occupation: str | None = None
     income: Decimal | None = None

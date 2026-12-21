@@ -1953,6 +1953,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.fullName);
   late final TextEditingController _uniqueId =
       TextEditingController(text: widget.profile.uniqueId);
+  late DateTime _dob = widget.profile.dateOfBirth;
   late final TextEditingController _height =
       TextEditingController(text: widget.profile.height);
   late int _heightFeet = _parseFeet(widget.profile.height);
@@ -2102,8 +2103,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       return;
     }
+    if (_uniqueId.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Unique ID is required.'))),
+      );
+      return;
+    }
     final digits = _contact.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 10) {
+    if (_contact.text.trim().isNotEmpty && digits.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('Enter a valid 10+ digit contact number.'))),
       );
@@ -2150,6 +2157,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final updated = widget.profile.copyWith(
       fullName: _name.text.trim(),
       uniqueId: _uniqueId.text.trim(),
+      dateOfBirth: _dob,
       height: _height.text.trim(),
       maritalStatus: _maritalStatus.text.trim(),
       motherTongue: _motherTongue.text.trim(),
@@ -2233,9 +2241,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 title: 'Basic details',
                 child: Column(
                   children: [
-                    _editField(_name, 'Name'),
+                    _editField(_name, 'Name *'),
                     const SizedBox(height: 12),
-                    _editField(_uniqueId, 'Unique ID'),
+                    _editField(_uniqueId, 'Unique ID *'),
+                    const SizedBox(height: 12),
+                    LabeledField(
+                      label: 'Date of Birth *',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _dob,
+                            firstDate: DateTime(1950),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            setState(() => _dob = picked);
+                          }
+                        },
+                        child: InputDecorator(
+                          decoration: skyInputDecoration('DD-MM-YYYY').copyWith(
+                            suffixIcon: const Icon(Icons.calendar_today_rounded,
+                                size: 18, color: Color(0xFF0284C7)),
+                          ),
+                          child: Text(
+                            '${_dob.day.toString().padLeft(2, '0')}-${_dob.month.toString().padLeft(2, '0')}-${_dob.year}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -2303,7 +2343,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _editField(_knownLanguages, 'Known languages (optional)'),
+                    _editField(_knownLanguages, 'Known languages'),
                   ],
                 ),
               ),
