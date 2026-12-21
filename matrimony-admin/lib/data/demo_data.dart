@@ -186,8 +186,15 @@ class DemoStore extends ChangeNotifier {
             subscriptionJson: userId != null ? latestSubByUser[userId] : null,
           );
         }))
-        ..sort((a, b) =>
-            a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
+        ..sort((a, b) {
+          final na = int.tryParse(a.uniqueId.trim());
+          final nb = int.tryParse(b.uniqueId.trim());
+          if (na != null && nb != null) return na.compareTo(nb);
+          return a.uniqueId
+              .trim()
+              .toLowerCase()
+              .compareTo(b.uniqueId.trim().toLowerCase());
+        });
 
       // 4. Payments
       final paymentsRaw = (results[3] as List?) ?? const [];

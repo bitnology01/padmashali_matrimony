@@ -162,14 +162,29 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                profile.uniqueId.trim().isNotEmpty
-                                    ? profile.uniqueId
-                                    : '—',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  color: AppColors.primary,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0F9FF),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: const Color(0xFF0284C7),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Text(
+                                  profile.uniqueId.trim().isNotEmpty
+                                      ? profile.uniqueId
+                                      : '—',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    color: Color(0xFF0369A1),
+                                    letterSpacing: 0.3,
+                                  ),
                                 ),
                               ),
                               Wrap(
@@ -2052,6 +2067,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       TextEditingController(text: widget.profile.addressLine);
   late final TextEditingController _adminRemarks =
       TextEditingController(text: widget.profile.adminRemarks);
+  final TextEditingController _otherLanguage = TextEditingController();
 
   @override
   void dispose() {
@@ -2062,6 +2078,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _maritalStatus,
       _motherTongue,
       _knownLanguages,
+      _otherLanguage,
       _religion,
       _caste,
       _gotra,
@@ -2206,6 +2223,202 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  List<String> _selectedLanguages() {
+    return _knownLanguages.text
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  void _setSelectedLanguages(List<String> langs) {
+    final seen = <String>{};
+    final cleaned = <String>[];
+    for (final l in langs) {
+      final t = l.trim();
+      if (t.isNotEmpty && seen.add(t.toLowerCase())) {
+        cleaned.add(t);
+      }
+    }
+    setState(() {
+      _knownLanguages.text = cleaned.join(', ');
+    });
+  }
+
+  Widget _buildMaritalStatusPills() {
+    const options = ['Unmarried', 'Remarriage', 'Divorced', 'Widow'];
+    final current = _maritalStatus.text.trim().toLowerCase();
+    return LabeledField(
+      label: 'Marital Status',
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: options.map((opt) {
+          final selected = current == opt.toLowerCase();
+          return InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => setState(() => _maritalStatus.text = opt),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: selected ? const Color(0xFFF0F9FF) : Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected
+                      ? const Color(0xFF0284C7)
+                      : const Color(0xFFD5E3EE),
+                  width: selected ? 1.6 : 1,
+                ),
+              ),
+              child: Text(
+                tr(opt),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected
+                      ? const Color(0xFF0369A1)
+                      : const Color(0xFF334155),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildKnownLanguagesCheckboxes() {
+    const defaults = ['Telugu', 'Marathi', 'Hindi', 'English'];
+    final selected = _selectedLanguages();
+    final selectedLower = selected.map((e) => e.toLowerCase()).toSet();
+    final extras = selected
+        .where((l) => !defaults.any((d) => d.toLowerCase() == l.toLowerCase()))
+        .toList();
+    final allOptions = [...defaults, ...extras];
+
+    return LabeledField(
+      label: 'Known Languages',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: allOptions.map((lang) {
+              final isChecked = selectedLower.contains(lang.toLowerCase());
+              return InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () {
+                  final next = [...selected];
+                  if (isChecked) {
+                    next.removeWhere(
+                        (e) => e.toLowerCase() == lang.toLowerCase());
+                  } else {
+                    next.add(lang);
+                  }
+                  _setSelectedLanguages(next);
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: isChecked ? const Color(0xFFF0F9FF) : Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: isChecked
+                          ? const Color(0xFF0284C7)
+                          : const Color(0xFFD5E3EE),
+                      width: isChecked ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: Checkbox(
+                          value: isChecked,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          activeColor: const Color(0xFF0284C7),
+                          side: const BorderSide(
+                              color: Color(0xFF94A3B8), width: 1.2),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4)),
+                          onChanged: (_) {
+                            final next = [...selected];
+                            if (isChecked) {
+                              next.removeWhere(
+                                  (e) => e.toLowerCase() == lang.toLowerCase());
+                            } else {
+                              next.add(lang);
+                            }
+                            _setSelectedLanguages(next);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        tr(lang),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              isChecked ? FontWeight.w700 : FontWeight.w500,
+                          color: isChecked
+                              ? const Color(0xFF0369A1)
+                              : const Color(0xFF334155),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _otherLanguage,
+                  decoration: skyInputDecoration(tr('Add other language')),
+                  onSubmitted: (_) {
+                    final extra = _otherLanguage.text.trim();
+                    if (extra.isNotEmpty) {
+                      _setSelectedLanguages([...selected, extra]);
+                      _otherLanguage.clear();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final extra = _otherLanguage.text.trim();
+                  if (extra.isNotEmpty) {
+                    _setSelectedLanguages([...selected, extra]);
+                    _otherLanguage.clear();
+                  }
+                },
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(tr('Add')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0284C7),
+                  side: const BorderSide(color: Color(0xFFBAE6FD)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _editField(
     TextEditingController ctrl,
     String label, {
@@ -2333,17 +2546,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                            child: _editField(_maritalStatus, 'Marital status')),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: _editField(_motherTongue, 'Mother tongue')),
-                      ],
-                    ),
+                    _buildMaritalStatusPills(),
                     const SizedBox(height: 12),
-                    _editField(_knownLanguages, 'Known languages'),
+                    _editField(_motherTongue, 'Mother Tongue'),
+                    const SizedBox(height: 12),
+                    _buildKnownLanguagesCheckboxes(),
                   ],
                 ),
               ),
