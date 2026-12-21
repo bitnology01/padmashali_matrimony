@@ -980,6 +980,30 @@ async def upload_company_signature(
     return row
 
 
+_ocr_key_lock = __import__("threading").Lock()
+_ocr_key_index = 0
+
+
+def _get_ordered_gemini_keys(settings) -> list[str]:
+    """Return configured Gemini API keys rotated round-robin per scan (scan1->k1, scan2->k2, scan3->k3, scan4->k1)."""
+    global _ocr_key_index
+    keys = [
+        k.strip()
+        for k in (
+            getattr(settings, "GEMINI_API_KEY", ""),
+            getattr(settings, "GEMINI_API_KEY_2", ""),
+            getattr(settings, "GEMINI_API_KEY_3", ""),
+        )
+        if k and k.strip()
+    ]
+    if not keys:
+        return []
+    with _ocr_key_lock:
+        start = _ocr_key_index % len(keys)
+        _ocr_key_index = (_ocr_key_index + 1) % len(keys)
+    return keys[start:] + keys[:start]
+
+
 @router.post("/ocr-biodata")
 async def ocr_biodata(
     file: UploadFile = File(...),
@@ -993,8 +1017,8 @@ async def ocr_biodata(
     from app.core.config import get_settings
 
     settings = get_settings()
-    api_key = (settings.GEMINI_API_KEY or "").strip()
-    if not api_key:
+    api_keys = _get_ordered_gemini_keys(settings)
+    if not api_keys:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Please proceed with manual entry, currently OCR extraction is not working.",
@@ -1077,58 +1101,61 @@ async def ocr_biodata(
     }
 
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        method="POST",
-    )
+    body_bytes = json.dumps(payload).encode("utf-8")
+    last_exc: Exception | None = None
 
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            resp_data = json.loads(resp.read().decode("utf-8"))
-        text = resp_data["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
-        if not isinstance(parsed, dict):
-            raise ValueError("Invalid JSON structure")
-        raw_rashi = str(parsed.get("rashi") or "").strip()
-        if not raw_rashi:
-            parsed["rashi"] = "Unknown"
-        raw_phones: list[str] = []
-        if isinstance(parsed.get("contact_phones"), list):
-            raw_phones.extend(str(x or "").strip() for x in parsed["contact_phones"])
-        if parsed.get("contact_phone"):
-            raw_phones.append(str(parsed.get("contact_phone") or "").strip())
-        deduped_phones: list[str] = []
-        for ph in raw_phones:
-            cleaned = "".join(ch for ch in ph if ch.isdigit())
-            if len(cleaned) > 10 and cleaned.startswith("91"):
-                cleaned = cleaned[-10:]
-            val = cleaned or ph.strip()
-            if val and val not in deduped_phones:
-                deduped_phones.append(val)
-            if len(deduped_phones) >= 3:
-                break
-        parsed["contact_phone"] = deduped_phones[0] if len(deduped_phones) > 0 else ""
-        parsed["contact_phone_2"] = deduped_phones[1] if len(deduped_phones) > 1 else ""
-        parsed["contact_phone_3"] = deduped_phones[2] if len(deduped_phones) > 2 else ""
-        return parsed
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="ignore")
-        logging.getLogger(__name__).exception("OCR Gemini HTTP %s: %s", exc.code, err_body)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Please proceed with manual entry, currently OCR extraction is not working.",
+    for key_idx, api_key in enumerate(api_keys, start=1):
+        req = urllib.request.Request(
+            url,
+            data=body_bytes,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
+            method="POST",
         )
-    except Exception as exc:
-        logging.getLogger(__name__).exception("OCR biodata extraction failed: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Please proceed with manual entry, currently OCR extraction is not working.",
-        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                resp_data = json.loads(resp.read().decode("utf-8"))
+            text = resp_data["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(text)
+            if not isinstance(parsed, dict):
+                raise ValueError("Invalid JSON structure")
+            raw_rashi = str(parsed.get("rashi") or "").strip()
+            if not raw_rashi:
+                parsed["rashi"] = "Unknown"
+            raw_phones: list[str] = []
+            if isinstance(parsed.get("contact_phones"), list):
+                raw_phones.extend(str(x or "").strip() for x in parsed["contact_phones"])
+            if parsed.get("contact_phone"):
+                raw_phones.append(str(parsed.get("contact_phone") or "").strip())
+            deduped_phones: list[str] = []
+            for ph in raw_phones:
+                cleaned = "".join(ch for ch in ph if ch.isdigit())
+                if len(cleaned) > 10 and cleaned.startswith("91"):
+                    cleaned = cleaned[-10:]
+                val = cleaned or ph.strip()
+                if val and val not in deduped_phones:
+                    deduped_phones.append(val)
+                if len(deduped_phones) >= 3:
+                    break
+            parsed["contact_phone"] = deduped_phones[0] if len(deduped_phones) > 0 else ""
+            parsed["contact_phone_2"] = deduped_phones[1] if len(deduped_phones) > 1 else ""
+            parsed["contact_phone_3"] = deduped_phones[2] if len(deduped_phones) > 2 else ""
+            return parsed
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            logging.getLogger(__name__).warning("OCR Gemini key #%d HTTP %s: %s", key_idx, exc.code, err_body)
+            last_exc = exc
+        except Exception as exc:
+            logging.getLogger(__name__).warning("OCR Gemini key #%d failed: %s", key_idx, exc)
+            last_exc = exc
+
+    logging.getLogger(__name__).error("All Gemini OCR keys failed. Last error: %s", last_exc)
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Please proceed with manual entry, currently OCR extraction is not working.",
+    )
 
 
 @router.get("/shared-profiles", response_model=list[SharedProfileOut])
@@ -1496,6 +1523,36 @@ async def upload_privacy_policy_file(
     )
     db.commit()
     return {"message": "Privacy policy updated", "privacy_policy": text}
+
+
+@router.post("/legal/terms")
+async def upload_terms_and_conditions_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Upload a .txt file to update the Terms & Conditions content."""
+    raw_bytes = await file.read()
+    try:
+        text = raw_bytes.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        text = raw_bytes.decode("latin-1").strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded Terms & Conditions file is empty.",
+        )
+
+    details = _get_or_create_company_detail(db)
+    details.terms_and_conditions = text
+    log_admin_action(
+        db,
+        current_user.id,
+        "UPDATE_TERMS_AND_CONDITIONS",
+        file.filename or "terms_and_conditions.txt",
+    )
+    db.commit()
+    return {"message": "Terms & Conditions updated", "terms_and_conditions": text}
 
 
 @router.put("/legal/terms")

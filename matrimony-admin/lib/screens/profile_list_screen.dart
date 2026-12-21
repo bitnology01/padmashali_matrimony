@@ -47,7 +47,19 @@ class _ProfileListScreenState extends State<ProfileListScreen> {
           }
           return true;
         }).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          ..sort((a, b) {
+            final ua = a.uniqueId.trim();
+            final ub = b.uniqueId.trim();
+            if (ua.isEmpty && ub.isEmpty) {
+              return a.id.compareTo(b.id);
+            }
+            if (ua.isEmpty) return 1;
+            if (ub.isEmpty) return -1;
+            final na = int.tryParse(ua);
+            final nb = int.tryParse(ub);
+            if (na != null && nb != null) return na.compareTo(nb);
+            return ua.toLowerCase().compareTo(ub.toLowerCase());
+          });
 
         final totalPages =
             (filtered.length / _pageSize).ceil().clamp(1, 999);

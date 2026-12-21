@@ -17,11 +17,20 @@ def _normalize_database_url(url: str) -> str:
 
 db_url = _normalize_database_url(settings.DATABASE_URL)
 connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
-engine = create_engine(
-    db_url,
-    pool_pre_ping=True,
-    connect_args=connect_args,
-)
+engine_kwargs = {
+    "pool_pre_ping": True,
+    "connect_args": connect_args,
+}
+if not db_url.startswith("sqlite"):
+    engine_kwargs.update(
+        {
+            "pool_size": 20,
+            "max_overflow": 30,
+            "pool_timeout": 30,
+            "pool_recycle": 1800,
+        }
+    )
+engine = create_engine(db_url, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

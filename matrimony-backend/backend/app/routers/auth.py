@@ -31,27 +31,33 @@ limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("/api/auth/login", response_model=TokenResponse)
-@limiter.limit("10/minute")
+@limiter.limit("120/minute")
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate Admin (username/password) or Bride/Groom (unique_id/birthdate)."""
-    identifier = payload.username.strip()
+    """Authenticate Admin (username/password) or Bride/Groom (full_name or unique_id / birthdate)."""
+    identifier = " ".join(payload.username.strip().split())
     secret = payload.password.strip()
 
     matched_profile = (
         db.query(Profile)
-        .filter(func.lower(Profile.unique_id) == identifier.lower())
+        .filter(func.lower(func.trim(Profile.full_name)) == identifier.lower())
         .first()
     )
+    if not matched_profile:
+        matched_profile = (
+            db.query(Profile)
+            .filter(func.lower(Profile.unique_id) == identifier.lower())
+            .first()
+        )
     if matched_profile:
         user = db.get(User, matched_profile.user_id)
-        dob_matches = (
-            matched_profile.date_of_birth is not None
-            and matched_profile.date_of_birth.strftime("%d-%m-%Y") == secret
+        dob_matches = matched_profile.date_of_birth is not None and (
+            matched_profile.date_of_birth.strftime("%d-%m-%Y") == secret
+            or matched_profile.date_of_birth.strftime("%Y-%m-%d") == secret
         )
         if not user or not (dob_matches or verify_password(secret, user.password_hash)):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid Unique ID or Birth Date",
+                detail="Invalid Name or Birth Date",
             )
     else:
         user = (
@@ -62,7 +68,7 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
         if not user or not verify_password(payload.password, user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid Unique ID or Birth Date",
+                detail="Invalid Name or Birth Date",
             )
 
     if not user.is_active:

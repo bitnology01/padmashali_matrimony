@@ -581,6 +581,38 @@ class ApiClient {
     throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
   }
 
+  Future<Map<String, dynamic>> uploadTermsFile(
+      Uint8List bytes, String filename) async {
+    await init();
+    final uri = _uri('/api/admin/legal/terms');
+    Future<http.StreamedResponse> sendOnce() async {
+      final request = http.MultipartRequest('POST', uri);
+      if (accessToken != null && accessToken!.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $accessToken';
+      }
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filename,
+        contentType: MediaType('text', 'plain'),
+      ));
+      return request.send().timeout(const Duration(seconds: 25));
+    }
+
+    var streamed = await sendOnce();
+    if (streamed.statusCode == 401) {
+      final refreshed = await tryRefreshSession();
+      if (refreshed) {
+        streamed = await sendOnce();
+      }
+    }
+    final resp = await http.Response.fromStream(streamed);
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return (jsonDecode(resp.body) as Map).cast<String, dynamic>();
+    }
+    throw ApiException(_extractErrorMessage(resp), statusCode: resp.statusCode);
+  }
+
   Future<Map<String, dynamic>> updateTermsAndConditions(String content) async {
     await init();
     final uri = _uri('/api/admin/legal/terms');
