@@ -1393,20 +1393,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
           return false;
         }
       }
-      if (_maritalStatus.trim().isEmpty) missing.add('Marital status');
-      if (_religion.text.trim().isEmpty) missing.add('Religion');
-      if (_caste.text.trim().isEmpty) missing.add('Caste');
-      if (_motherTongue.text.trim() == 'Other' &&
-          _customMotherTongue.text.trim().isEmpty) {
-        missing.add('Custom mother tongue');
-      }
-    } else if (_formSubStep == 1) {
-      if (_rashi.text.trim().isEmpty) missing.add('Rashi');
-    } else if (_formSubStep == 2) {
-      if (_fatherName.text.trim().isEmpty) missing.add("Father's name");
-      if (_motherName.text.trim().isEmpty) missing.add("Mother's name");
-    } else if (_formSubStep == 3) {
-      if (_addressLine.text.trim().isEmpty) missing.add('Address');
     }
     if (missing.isEmpty) return true;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1609,7 +1595,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Marital status',
-                isRequired: true,
                 child: SkyChoiceChips(
                   options: const [
                     'Unmarried',
@@ -1658,7 +1643,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Known languages',
-                optionalText: '(optional)',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1744,7 +1728,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   Expanded(
                     child: LabeledField(
                       label: 'Religion',
-                      isRequired: true,
                       child: DropdownButtonFormField<String>(
                         initialValue: _religionOptions.contains(_religion.text)
                             ? _religion.text
@@ -1767,7 +1750,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   Expanded(
                     child: LabeledField(
                       label: 'Caste',
-                      isRequired: true,
                       child: TextField(
                         controller: _caste,
                         decoration: skyInputDecoration('e.g. Padmashali'),
@@ -1779,7 +1761,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Gotra',
-                optionalText: '(optional)',
                 child: TextField(
                   controller: _gotra,
                   decoration: skyInputDecoration('Enter gotra'),
@@ -1802,7 +1783,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     flex: 2,
                     child: LabeledField(
                       label: 'Time of birth',
-                      optionalText: '(optional)',
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () async {
@@ -1857,7 +1837,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Place of birth',
-                optionalText: '(optional)',
                 child: TextField(
                   controller: _placeOfBirth,
                   decoration: skyInputDecoration('City / Town'),
@@ -1869,7 +1848,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   Expanded(
                     child: LabeledField(
                       label: 'Rashi',
-                      isRequired: true,
                       child: DropdownButtonFormField<String>(
                         initialValue: kRashiOptions.contains(_rashi.text)
                             ? _rashi.text
@@ -1961,7 +1939,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     flex: 2,
                     child: LabeledField(
                       label: "Father's name",
-                      isRequired: true,
                       child: TextField(
                         controller: _fatherName,
                         decoration: skyInputDecoration('Full name'),
@@ -1988,7 +1965,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     flex: 2,
                     child: LabeledField(
                       label: "Mother's name",
-                      isRequired: true,
                       child: TextField(
                         controller: _motherName,
                         decoration: skyInputDecoration('Full name'),
@@ -2076,7 +2052,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       child: TextField(
                         controller: _contactNumber,
                         keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('Optional'),
+                        decoration: skyInputDecoration('Phone 1'),
                       ),
                     ),
                   ),
@@ -2087,7 +2063,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       child: TextField(
                         controller: _contactNumber2,
                         keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('Optional'),
+                        decoration: skyInputDecoration('Phone 2'),
                       ),
                     ),
                   ),
@@ -2098,7 +2074,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       child: TextField(
                         controller: _contactNumber3,
                         keyboardType: TextInputType.phone,
-                        decoration: skyInputDecoration('Optional'),
+                        decoration: skyInputDecoration('Phone 3'),
                       ),
                     ),
                   ),
@@ -2107,7 +2083,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Address',
-                isRequired: true,
                 child: TextField(
                   controller: _addressLine,
                   maxLines: 2,
@@ -2154,7 +2129,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               const SizedBox(height: 14),
               LabeledField(
                 label: 'Private admin remarks',
-                optionalText: '(optional)',
                 child: TextField(
                   controller: _adminRemarks,
                   maxLines: 2,
@@ -2260,7 +2234,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      tr('Biodata image and 1st personal photo (profile image) are compulsory. You can also add up to 2 more personal photos.'),
+                      tr('Upload Biodata image and up to 3 personal photos.'),
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 13,
@@ -2288,7 +2262,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                               final fileData = _slotFiles[i];
                               final hasPhoto = photo != null;
                               final isBiodata = i == 0;
-                              final isCompulsory = i == 0 || i == 1;
                               return Expanded(
                                 child: Padding(
                                   padding: EdgeInsets.only(right: i < 3 ? 8 : 0),
@@ -2324,11 +2297,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                             border: Border.all(
                                               color: photo?.isPrimary == true
                                                   ? AppColors.primary
-                                                  : isCompulsory && !hasPhoto
-                                                      ? AppColors.primary
-                                                          .withValues(
-                                                              alpha: 0.5)
-                                                      : AppColors.border,
+                                                  : AppColors.border,
                                               width: photo?.isPrimary == true
                                                   ? 1.8
                                                   : 1,
@@ -2445,39 +2414,21 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                                                         : Icons
                                                             .add_a_photo_outlined,
                                                     size: 26,
-                                                    color: isCompulsory
-                                                        ? AppColors.primary
-                                                        : AppColors
-                                                            .textSecondary,
+                                                    color: AppColors
+                                                        .textSecondary,
                                                   ),
                                                 ),
                                         ),
                                       ),
                                       const SizedBox(height: 6),
-                                      Text.rich(
-                                        TextSpan(
-                                          text: isBiodata
-                                              ? tr('Biodata')
-                                              : tr('Personal Image'),
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: isCompulsory
-                                                ? FontWeight.w700
-                                                : FontWeight.w600,
-                                            color: isCompulsory
-                                                ? AppColors.textPrimary
-                                                : AppColors.textSecondary,
-                                          ),
-                                          children: [
-                                            if (isCompulsory)
-                                              const TextSpan(
-                                                text: ' *',
-                                                style: TextStyle(
-                                                  color: AppColors.danger,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                          ],
+                                      Text(
+                                        isBiodata
+                                            ? tr('Biodata')
+                                            : tr('Personal Image'),
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textSecondary,
                                         ),
                                         textAlign: TextAlign.center,
                                         maxLines: 1,
@@ -2491,11 +2442,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            _slotPhotos[0] == null
-                                ? tr('Upload Biodata image (Compulsory)')
-                                : _slotPhotos[1] == null
-                                    ? tr('Upload 1st Personal Image (Compulsory)')
-                                    : tr('1st Personal Image is set as profile photo'),
+                            _slotPhotos[1] != null
+                                ? tr('1st Personal Image is set as profile photo')
+                                : tr('Upload Biodata or Personal Images'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 15,
@@ -2587,7 +2536,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  tr('Kundli Image (Optional)'),
+                                  tr('Kundli Image'),
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
@@ -2662,26 +2611,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                 _scrollToTop();
               },
               onNext: () {
-                if (_slotPhotos[0] == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        tr('Please upload the Biodata image (compulsory) before continuing.'),
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                if (_slotPhotos[1] == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        tr('Please upload the 1st personal photo (compulsory profile image) before continuing.'),
-                      ),
-                    ),
-                  );
-                  return;
-                }
                 setState(() => _step = 4);
                 _scrollToTop();
               },
@@ -2740,7 +2669,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _aboveLabel('Starting Date', requiredMark: true),
+                                _aboveLabel('Starting Date'),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: () async {
@@ -2782,7 +2711,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _aboveLabel('Ending Date', requiredMark: true),
+                                _aboveLabel('Ending Date'),
                                 const SizedBox(height: 6),
                                 InkWell(
                                   onTap: () async {
