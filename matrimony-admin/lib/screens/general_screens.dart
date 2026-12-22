@@ -648,6 +648,7 @@ class _AppLinksEditor extends StatefulWidget {
 class _AppLinksEditorState extends State<_AppLinksEditor> {
   late final TextEditingController _bitnologyCtrl;
   late final TextEditingController _appLinkCtrl;
+  late final TextEditingController _videoUrlCtrl;
   bool _editing = false;
   bool _saving = false;
 
@@ -658,6 +659,8 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
         TextEditingController(text: widget.settings.bitnologyWebsiteUrl);
     _appLinkCtrl =
         TextEditingController(text: widget.settings.appDownloadLink);
+    _videoUrlCtrl = TextEditingController(
+        text: widget.settings.applicationWorkingVideoUrl);
   }
 
   @override
@@ -672,18 +675,26 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
         _appLinkCtrl.text.trim() == oldWidget.settings.appDownloadLink) {
       _appLinkCtrl.text = widget.settings.appDownloadLink;
     }
+    if (oldWidget.settings.applicationWorkingVideoUrl !=
+            widget.settings.applicationWorkingVideoUrl &&
+        _videoUrlCtrl.text.trim() ==
+            oldWidget.settings.applicationWorkingVideoUrl) {
+      _videoUrlCtrl.text = widget.settings.applicationWorkingVideoUrl;
+    }
   }
 
   @override
   void dispose() {
     _bitnologyCtrl.dispose();
     _appLinkCtrl.dispose();
+    _videoUrlCtrl.dispose();
     super.dispose();
   }
 
   bool get _hasChanges =>
       _bitnologyCtrl.text.trim() != widget.settings.bitnologyWebsiteUrl ||
-      _appLinkCtrl.text.trim() != widget.settings.appDownloadLink;
+      _appLinkCtrl.text.trim() != widget.settings.appDownloadLink ||
+      _videoUrlCtrl.text.trim() != widget.settings.applicationWorkingVideoUrl;
 
   String _normalizeUrl(String raw, String fallback) {
     final trimmed = raw.trim();
@@ -705,10 +716,31 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
     return uri != null && uri.host.isNotEmpty && uri.host.contains('.');
   }
 
+  bool _isValidYouTubeUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return true;
+    final normalized =
+        trimmed.startsWith('http://') || trimmed.startsWith('https://')
+            ? trimmed
+            : 'https://$trimmed';
+    final uri = Uri.tryParse(normalized);
+    if (uri == null || uri.host.isEmpty) return false;
+    final host = uri.host.toLowerCase();
+    return host == 'youtu.be' ||
+        host.endsWith('youtube.com') ||
+        host.endsWith('youtube-nocookie.com');
+  }
+
   Future<void> _confirmAndSave() async {
     if (!_isValidUrl(_bitnologyCtrl.text) || !_isValidUrl(_appLinkCtrl.text)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('Please enter valid website URLs.'))),
+      );
+      return;
+    }
+    if (!_isValidYouTubeUrl(_videoUrlCtrl.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Please enter a valid YouTube video URL.'))),
       );
       return;
     }
@@ -739,12 +771,17 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
           _normalizeUrl(_bitnologyCtrl.text, 'https://bitnology.in');
       final nextAppLink = _normalizeUrl(
           _appLinkCtrl.text, 'https://padmashalimatrimony.in/app');
+      final nextVideoUrl = _videoUrlCtrl.text.trim().isEmpty
+          ? ''
+          : _normalizeUrl(_videoUrlCtrl.text, '');
       _bitnologyCtrl.text = nextBitnology;
       _appLinkCtrl.text = nextAppLink;
+      _videoUrlCtrl.text = nextVideoUrl;
       await widget.onSave(
         widget.settings.copyWith(
           bitnologyWebsiteUrl: nextBitnology,
           appDownloadLink: nextAppLink,
+          applicationWorkingVideoUrl: nextVideoUrl,
         ),
       );
     } finally {
@@ -806,6 +843,27 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
           ),
         ),
         const SizedBox(height: 14),
+        Text(
+          tr('Application Working Video URL'),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _videoUrlCtrl,
+          enabled: _editing && !_saving,
+          keyboardType: TextInputType.url,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'https://www.youtube.com/watch?v=...',
+            prefixIcon: Icon(Icons.play_circle_outline_rounded, size: 18),
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 14),
         if (!_editing)
           SizedBox(
             height: 44,
@@ -831,6 +889,8 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
                             _bitnologyCtrl.text =
                                 widget.settings.bitnologyWebsiteUrl;
                             _appLinkCtrl.text = widget.settings.appDownloadLink;
+                            _videoUrlCtrl.text =
+                                widget.settings.applicationWorkingVideoUrl;
                             setState(() => _editing = false);
                           },
                     child: Text(

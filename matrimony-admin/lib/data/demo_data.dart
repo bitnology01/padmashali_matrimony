@@ -118,6 +118,31 @@ class DemoStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<dynamic>> _fetchAllPaged(
+    String path, {
+    int pageSize = 500,
+  }) async {
+    final all = <dynamic>[];
+    final seenIds = <int>{};
+    var skip = 0;
+    while (true) {
+      final resp = await _api.get(
+        path,
+        query: {'limit': pageSize, 'skip': skip},
+      );
+      final batch = (resp as List?) ?? const [];
+      if (batch.isEmpty) break;
+      for (final item in batch) {
+        final id = ((item as Map)['id'] as num?)?.toInt();
+        if (id != null && !seenIds.add(id)) continue;
+        all.add(item);
+      }
+      if (batch.length < pageSize) break;
+      skip += batch.length;
+    }
+    return all;
+  }
+
   Future<void> loadAllFromBackend() async {
     _isLoading = true;
     _lastError = null;
@@ -126,8 +151,8 @@ class DemoStore extends ChangeNotifier {
     try {
       final results = await Future.wait([
         _api.get('/api/admin/dashboard'),
-        _api.get('/api/admin/profiles', query: {'limit': 200}),
-        _api.get('/api/admin/subscriptions', query: {'limit': 200}),
+        _fetchAllPaged('/api/admin/profiles', pageSize: 500),
+        _fetchAllPaged('/api/admin/subscriptions', pageSize: 500),
         Future.value(<dynamic>[]),
         Future.value(<dynamic>[]),
         _api.get('/api/admin/activity-logs', query: {'limit': 200}),
@@ -332,6 +357,8 @@ class DemoStore extends ChangeNotifier {
           (sMap['bitnology_website_url'] ?? '').toString().trim();
       final rawAppDownloadLink =
           (sMap['app_download_link'] ?? '').toString().trim();
+      final rawVideoUrl =
+          (sMap['application_working_video_url'] ?? '').toString().trim();
       _settings = _settings.copyWith(
         defaultSubscriptionDays: defaultDays,
         defaultSubscriptionMonths: (defaultDays / 30).round().clamp(1, 36),
@@ -344,6 +371,7 @@ class DemoStore extends ChangeNotifier {
         appDownloadLink: rawAppDownloadLink.isEmpty
             ? 'https://padmashalimatrimony.in/app'
             : rawAppDownloadLink,
+        applicationWorkingVideoUrl: rawVideoUrl,
       );
 
       // 8. Company Details
@@ -705,6 +733,10 @@ class DemoStore extends ChangeNotifier {
       'app_download_link': next.appDownloadLink.trim().isEmpty
           ? 'https://padmashalimatrimony.in/app'
           : next.appDownloadLink.trim(),
+      'application_working_video_url':
+          next.applicationWorkingVideoUrl.trim().isEmpty
+              ? null
+              : next.applicationWorkingVideoUrl.trim(),
     });
     _settings = next;
     await loadAllFromBackend();

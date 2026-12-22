@@ -342,7 +342,7 @@ class BackendMapper {
       'occupation': nonEmpty(p.occupation),
       'employer_or_business': nonEmpty(p.employerOrBusiness),
       'work_location': nonEmpty(p.workLocation),
-      'income': parseIncome(p.annualIncome),
+      'income': nonEmpty(p.annualIncome),
       'address': {
         'full_address': p.addressLine.trim(),
         'city': city,

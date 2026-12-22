@@ -540,6 +540,7 @@ class AppSettingsData {
   final bool marathiOcrEnabled;
   final String bitnologyWebsiteUrl;
   final String appDownloadLink;
+  final String applicationWorkingVideoUrl;
 
   const AppSettingsData({
     this.defaultSubscriptionDays = 365,
@@ -550,6 +551,7 @@ class AppSettingsData {
     this.marathiOcrEnabled = true,
     this.bitnologyWebsiteUrl = 'https://bitnology.in',
     this.appDownloadLink = 'https://padmashalimatrimony.in/app',
+    this.applicationWorkingVideoUrl = '',
   });
 
   AppSettingsData copyWith({
@@ -561,6 +563,7 @@ class AppSettingsData {
     bool? marathiOcrEnabled,
     String? bitnologyWebsiteUrl,
     String? appDownloadLink,
+    String? applicationWorkingVideoUrl,
   }) {
     final nextMonths = defaultSubscriptionMonths ??
         (defaultSubscriptionDays != null
@@ -580,6 +583,8 @@ class AppSettingsData {
       marathiOcrEnabled: marathiOcrEnabled ?? this.marathiOcrEnabled,
       bitnologyWebsiteUrl: bitnologyWebsiteUrl ?? this.bitnologyWebsiteUrl,
       appDownloadLink: appDownloadLink ?? this.appDownloadLink,
+      applicationWorkingVideoUrl:
+          applicationWorkingVideoUrl ?? this.applicationWorkingVideoUrl,
     );
   }
 }

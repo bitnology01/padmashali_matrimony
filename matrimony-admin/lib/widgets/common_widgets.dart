@@ -592,8 +592,11 @@ class PaginationBar extends StatelessWidget {
     final safePage = currentPage.clamp(0, safeTotal - 1);
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           OutlinedButton.icon(
             onPressed: safePage > 0 ? () => onPageChanged(safePage - 1) : null,

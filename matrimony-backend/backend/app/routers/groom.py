@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
 from app.core.deps import has_valid_subscription, require_groom
@@ -44,7 +44,7 @@ def browse_brides(
     min_height_cm: int | None = None,
     max_height_cm: int | None = None,
     skip: int = 0,
-    limit: int = Query(default=20, le=50),
+    limit: int = Query(default=20, le=500),
     current_user: User = Depends(require_groom),
     db: Session = Depends(get_db),
 ):
@@ -52,7 +52,7 @@ def browse_brides(
     _check_groom_browse_subscription(db, current_user)
     query = (
         db.query(Profile)
-        .options(joinedload(Profile.images))
+        .options(selectinload(Profile.images))
         .join(User, Profile.user_id == User.id)
         .filter(
             Profile.gender == "BRIDE",

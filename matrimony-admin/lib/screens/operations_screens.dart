@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -273,6 +274,72 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
   }
 
+  Future<void> _exportUserReportExcel(
+    BuildContext context,
+    DemoStore store,
+  ) async {
+    try {
+      await store.loadAllFromBackend();
+    } catch (_) {
+      // Fall back to current store profiles if refresh fails
+    }
+    if (!context.mounted) return;
+
+    final list = List<Profile>.from(store.profiles)
+      ..sort((a, b) {
+        final ua = a.uniqueId.trim();
+        final ub = b.uniqueId.trim();
+        if (ua.isEmpty && ub.isEmpty) return a.id.compareTo(b.id);
+        if (ua.isEmpty) return 1;
+        if (ub.isEmpty) return -1;
+        final na = int.tryParse(ua);
+        final nb = int.tryParse(ub);
+        if (na != null && nb != null) return na.compareTo(nb);
+        return ua.toLowerCase().compareTo(ub.toLowerCase());
+      });
+
+    if (list.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('No profiles available to export.'))),
+      );
+      return;
+    }
+
+    final excel = Excel.createExcel();
+    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
+    final sheet = excel[sheetName];
+
+    sheet.appendRow([
+      TextCellValue('Unique ID'),
+      TextCellValue('Full Name'),
+      TextCellValue('Date of Birth (DOB)'),
+      TextCellValue('Mobile 1'),
+      TextCellValue('Mobile 2'),
+      TextCellValue('Mobile 3'),
+    ]);
+
+    for (final p in list) {
+      sheet.appendRow([
+        TextCellValue(p.uniqueId.trim()),
+        TextCellValue(p.fullName),
+        TextCellValue(formatDate(p.dateOfBirth)),
+        TextCellValue(p.contactNumber),
+        TextCellValue(p.contactNumber2),
+        TextCellValue(p.contactNumber3),
+      ]);
+    }
+
+    final stamp = _reportTimestamp();
+    await _saveExcelFile(
+      context,
+      excel: excel,
+      dialogTitle: tr('Save User Report'),
+      fileName: 'user_report_$stamp.xlsx',
+      fallbackMessage:
+          'Exported ${list.length} user(s) to user_report_$stamp.xlsx.',
+    );
+  }
+
   Future<void> _exportProfilesExcel(
     BuildContext context,
     DemoStore store,
@@ -326,7 +393,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'Occupation',
       'Company / Employer',
       'Work Location',
-      'Annual Income',
+      'Income',
       'Father',
       'Mother',
       'Brothers',
@@ -715,6 +782,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 letterSpacing: 0.6,
                                 color: AppColors.textSecondary,
                               ),
+                            ),
+                            const SizedBox(height: 10),
+                            _reportDownloadTile(
+                              icon: Icons.table_chart_outlined,
+                              title: tr('Download Report'),
+                              subtitle: tr(
+                                  'All Brides & Grooms (Unique ID, Full Name, DOB, Mobile 1-3)'),
+                              onTap: () =>
+                                  _exportUserReportExcel(context, store),
                             ),
                             const SizedBox(height: 10),
                             _reportDownloadTile(
@@ -1266,6 +1342,261 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 }
 
+class _AutoRotatingAdsPreview extends StatefulWidget {
+  final List<AdvertisementItem> ads;
+  final void Function(String imageUrl) onOpenFullScreen;
+
+  const _AutoRotatingAdsPreview({
+    required this.ads,
+    required this.onOpenFullScreen,
+  });
+
+  @override
+  State<_AutoRotatingAdsPreview> createState() =>
+      _AutoRotatingAdsPreviewState();
+}
+
+class _AutoRotatingAdsPreviewState extends State<_AutoRotatingAdsPreview> {
+  final PageController _pageController = PageController();
+  Timer? _timer;
+  int _currentIndex = 0;
+  bool _isPaused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AutoRotatingAdsPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ads.isEmpty) {
+      _currentIndex = 0;
+    } else if (_currentIndex >= widget.ads.length) {
+      _currentIndex = 0;
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
+    }
+    if (oldWidget.ads.length != widget.ads.length) {
+      _startTimer();
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    if (widget.ads.length <= 1 || _isPaused) return;
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || widget.ads.length <= 1 || _isPaused) return;
+      final next = (_currentIndex + 1) % widget.ads.length;
+      _goToPage(next);
+    });
+  }
+
+  void _goToPage(int index) {
+    if (!mounted || widget.ads.isEmpty) return;
+    setState(() => _currentIndex = index);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOutCubic,
+      );
+    }
+  }
+
+  void _togglePause() {
+    setState(() => _isPaused = !_isPaused);
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.ads.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer.withValues(alpha: 0.45),
+              border: const Border(
+                bottom: BorderSide(color: AppColors.border),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.slideshow_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('Auto-Rotating Preview'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (widget.ads.length > 1)
+                  IconButton(
+                    tooltip: _isPaused ? tr('Resume') : tr('Pause'),
+                    onPressed: _togglePause,
+                    icon: Icon(
+                      _isPaused
+                          ? Icons.play_circle_outline_rounded
+                          : Icons.pause_circle_outline_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 220,
+                  child: Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          color: AppColors.background,
+                          child: PageView.builder(
+                            controller: _pageController,
+                            itemCount: widget.ads.length,
+                            onPageChanged: (idx) {
+                              setState(() => _currentIndex = idx);
+                            },
+                            itemBuilder: (context, idx) {
+                              final ad = widget.ads[idx];
+                              return InkWell(
+                                onTap: () =>
+                                    widget.onOpenFullScreen(ad.imageUrl),
+                                child: ad.imageUrl.startsWith('data:')
+                                    ? Image.memory(
+                                        base64Decode(
+                                            ad.imageUrl.split(';base64,').last),
+                                        fit: BoxFit.contain,
+                                      )
+                                    : Image.network(
+                                        ad.imageUrl,
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                          Icons.broken_image_outlined,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      if (widget.ads.length > 1) ...[
+                        Positioned(
+                          left: 8,
+                          top: 0,
+                          bottom: 0,
+                          child: Center(
+                            child: Material(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              shape: const CircleBorder(),
+                              child: IconButton(
+                                icon: const Icon(
+                                  Icons.chevron_left_rounded,
+                                  color: Colors.white,
+                                ),
+                                onPressed: () => _goToPage(
+                                  (_currentIndex - 1 + widget.ads.length) %
+                                      widget.ads.length,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 8,
+                          top: 0,
+                          bottom: 0,
+                          child: Center(
+                            child: Material(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              shape: const CircleBorder(),
+                              child: IconButton(
+                                icon: const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: Colors.white,
+                                ),
+                                onPressed: () => _goToPage(
+                                  (_currentIndex + 1) % widget.ads.length,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (widget.ads.length > 1) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(widget.ads.length, (i) {
+                      final active = i == _currentIndex;
+                      return GestureDetector(
+                        onTap: () => _goToPage(i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: active ? 20 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: active
+                                ? AppColors.primary
+                                : AppColors.border,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class AdvertisementsScreen extends StatelessWidget {
   const AdvertisementsScreen({super.key});
 
@@ -1283,6 +1614,10 @@ class AdvertisementsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
+                  _AutoRotatingAdsPreview(
+                    ads: store.advertisements,
+                    onOpenFullScreen: (url) => _openAdFullScreen(context, url),
+                  ),
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,

@@ -863,7 +863,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       ('Qualification', profile.qualification),
                       ('Occupation', profile.occupation),
                       ('Company', profile.employerOrBusiness),
-                      ('Annual Income', profile.annualIncome),
+                      ('Income', profile.annualIncome),
                     ]),
                   ),
                   const SizedBox(height: 12),
@@ -2133,16 +2133,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       return;
     }
-    final incomeText = _income.text.trim();
-    if (incomeText.isNotEmpty) {
-      final parsedIncome = BackendMapper.parseIncome(incomeText);
-      if (parsedIncome == null || parsedIncome < 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Enter a valid non-negative income.'))),
-        );
-        return;
-      }
-    }
     if (!BackendMapper.hasValidHeightInches(_height.text)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -2631,7 +2621,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       children: [
                         Expanded(child: _editField(_company, 'Company')),
                         const SizedBox(width: 12),
-                        Expanded(child: _editField(_income, 'Annual income')),
+                        Expanded(child: _editField(_income, 'Income')),
                       ],
                     ),
                   ],

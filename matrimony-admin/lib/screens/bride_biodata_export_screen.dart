@@ -689,7 +689,7 @@ class _FormattedBiodataSheet extends StatelessWidget {
           _section('4. Education & Career / शिक्षण व व्यवसाय', [
             ('Qualification / शिक्षण', profile.qualification),
             ('Occupation / व्यवसाय', profile.occupation),
-            ('Annual Income / वार्षिक उत्पन्न', profile.annualIncome),
+            ('Income / उत्पन्न', profile.annualIncome),
           ]),
           const SizedBox(height: 12),
 

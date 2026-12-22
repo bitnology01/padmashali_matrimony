@@ -237,7 +237,7 @@ class AppLanguage extends ChangeNotifier {
     'Qualification': 'शिक्षण',
     'Occupation': 'व्यवसाय',
     'Company': 'कंपनी / व्यवसाय',
-    'Annual Income': 'वार्षिक उत्पन्न',
+    'Income': 'उत्पन्न',
     'Father': 'वडील',
     "Father's Age": 'वडिलांचे वय',
     'Mother': 'आई',

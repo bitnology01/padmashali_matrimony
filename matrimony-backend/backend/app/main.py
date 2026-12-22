@@ -66,12 +66,25 @@ def _ensure_profile_columns() -> None:
                         "ALTER TABLE app_settings ADD COLUMN app_download_link VARCHAR(255) NOT NULL DEFAULT 'https://padmashalimatrimony.in/app'"
                     )
                 )
+            if "application_working_video_url" not in setting_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE app_settings ADD COLUMN application_working_video_url VARCHAR(500)"
+                    )
+                )
         if "profiles" in inspector.get_table_names():
-            existing = {col["name"] for col in inspector.get_columns("profiles")}
+            profile_cols = inspector.get_columns("profiles")
+            existing = {col["name"] for col in profile_cols}
             for col_name, pg_type, sqlite_type in _PROFILE_EXTRA_COLUMNS:
                 if col_name not in existing:
                     col_type = pg_type if is_pg else sqlite_type
                     conn.execute(text(f"ALTER TABLE profiles ADD COLUMN {col_name} {col_type}"))
+            if is_pg:
+                income_col = next((c for c in profile_cols if c["name"] == "income"), None)
+                if income_col is not None and "char" not in str(income_col["type"]).lower() and "text" not in str(income_col["type"]).lower():
+                    conn.execute(
+                        text("ALTER TABLE profiles ALTER COLUMN income TYPE VARCHAR(120) USING income::text")
+                    )
 
 
 @asynccontextmanager

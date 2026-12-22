@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
 from app.core.deps import has_valid_subscription, require_active_bride_subscription, require_bride
@@ -33,14 +33,14 @@ def browse_grooms(
     min_height_cm: int | None = None,
     max_height_cm: int | None = None,
     skip: int = 0,
-    limit: int = Query(default=20, le=50),
+    limit: int = Query(default=20, le=500),
     current_user: User = Depends(require_active_bride_subscription),
     db: Session = Depends(get_db),
 ):
     """Browse eligible, active Groom profiles with optional filters. Requires active Bride subscription."""
     query = (
         db.query(Profile)
-        .options(joinedload(Profile.images))
+        .options(selectinload(Profile.images))
         .join(User, Profile.user_id == User.id)
         .filter(
             Profile.gender == "GROOM",

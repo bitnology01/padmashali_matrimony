@@ -1936,7 +1936,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: LabeledField(
-                      label: 'Annual income',
+                      label: 'Income',
                       child: TextField(
                         controller: _annualIncome,
                         decoration: skyInputDecoration('e.g. 12 LPA'),

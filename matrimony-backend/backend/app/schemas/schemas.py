@@ -60,6 +60,22 @@ def _sanitize_family_details(value: dict[str, Any] | None) -> dict[str, Any] | N
     return {k: v for k, v in value.items() if k not in _DISALLOWED_FAMILY_KEYS}
 
 
+def _normalize_income(value: str | Decimal | int | float | None) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, (Decimal, int, float)):
+        if isinstance(value, Decimal):
+            normalized = format(value.normalize(), "f")
+            if "." in normalized:
+                normalized = normalized.rstrip("0").rstrip(".")
+            return normalized
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+        return str(value)
+    cleaned = str(value).strip()
+    return cleaned or None
+
+
 class ProfileBase(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
     unique_id: str | None = Field(default=None, max_length=80)
@@ -77,7 +93,7 @@ class ProfileBase(BaseModel):
     whatsapp_number: str | None = None
     education: str | None = None
     occupation: str | None = None
-    income: Decimal | None = None
+    income: str | Decimal | None = None
     address: dict[str, Any] | None = None
     horoscope_details: dict[str, Any] | None = None
     family_details: dict[str, Any] | None = None
@@ -85,6 +101,11 @@ class ProfileBase(BaseModel):
     partner_preferences: dict[str, Any] | None = None
     about_me: str | None = None
     other_details: str | None = None
+
+    @field_validator("income", mode="before")
+    @classmethod
+    def normalize_income(cls, value: Any) -> str | None:
+        return _normalize_income(value)
 
     @field_validator("family_details")
     @classmethod
@@ -107,12 +128,17 @@ class UserProfileUpdate(BaseModel):
     whatsapp_number: str | None = None
     education: str | None = None
     occupation: str | None = None
-    income: Decimal | None = None
+    income: str | Decimal | None = None
     address: dict[str, Any] | None = None
     horoscope_details: dict[str, Any] | None = None
     family_details: dict[str, Any] | None = None
     lifestyle_details: dict[str, Any] | None = None
     other_details: str | None = None
+
+    @field_validator("income", mode="before")
+    @classmethod
+    def normalize_income(cls, value: Any) -> str | None:
+        return _normalize_income(value)
 
     @field_validator("family_details")
     @classmethod
@@ -275,6 +301,7 @@ class AppSettingsOut(BaseModel):
     max_photos_per_profile: int
     bitnology_website_url: str = "https://bitnology.in"
     app_download_link: str = "https://padmashalimatrimony.in/app"
+    application_working_video_url: str | None = None
 
 
 class AppSettingsUpdate(BaseModel):
@@ -284,6 +311,7 @@ class AppSettingsUpdate(BaseModel):
     max_photos_per_profile: int | None = Field(default=None, ge=1, le=10)
     bitnology_website_url: str | None = Field(default=None, max_length=255)
     app_download_link: str | None = Field(default=None, max_length=255)
+    application_working_video_url: str | None = Field(default=None, max_length=500)
 
 
 class CompanyDetailOut(BaseModel):
@@ -298,6 +326,7 @@ class CompanyDetailOut(BaseModel):
     privacy_policy: str | None = None
     digital_signature_url: str | None = None
     bitnology_website_url: str = "https://bitnology.in"
+    application_working_video_url: str | None = None
 
 
 class SharedProfileCreate(BaseModel):

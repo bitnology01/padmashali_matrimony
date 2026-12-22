@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.database import get_db
 from app.core.deps import ist_today, require_admin
@@ -255,14 +255,14 @@ def list_profiles(
     search: str | None = None,
     profile_status: ProfileStatus | None = None,
     skip: int = 0,
-    limit: int = Query(default=20, le=500),
+    limit: int = Query(default=20, le=1000),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """List and search Bride/Groom profiles for Admin."""
     query = db.query(Profile).options(
-        joinedload(Profile.images),
-        joinedload(Profile.user),
+        selectinload(Profile.images),
+        selectinload(Profile.user),
     )
     if gender:
         query = query.filter(Profile.gender == gender.upper())

@@ -37,18 +37,23 @@ def search_names(
     q: str = "",
     db: Session = Depends(get_db),
 ):
-    """Return active user full names starting with the given prefix (min 1 char)."""
-    prefix = " ".join(q.strip().split())
-    if not prefix:
+    """Return active user full names matching all query tokens as substrings in any order."""
+    tokens = [t.lower() for t in q.strip().split() if t]
+    if not tokens:
         return {"names": []}
-    rows = (
+    query = (
         db.query(Profile.full_name)
         .join(User, User.id == Profile.user_id)
         .filter(
             User.is_active == True,  # noqa: E712
             User.role != UserRole.ADMIN,
-            func.lower(func.trim(Profile.full_name)).like(f"{prefix.lower()}%"),
         )
+    )
+    for token in tokens:
+        escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(func.lower(Profile.full_name).like(f"%{escaped}%", escape="\\"))
+    rows = (
+        query
         .order_by(func.lower(Profile.full_name).asc())
         .limit(20)
         .all()
@@ -236,6 +241,11 @@ def get_company_details(
         if app_settings and app_settings.bitnology_website_url
         else "https://bitnology.in"
     )
+    working_video_url = (
+        app_settings.application_working_video_url.strip()
+        if app_settings and app_settings.application_working_video_url
+        else None
+    ) or None
     details = db.query(CompanyDetail).first()
     legal = resolve_legal_texts(details)
     if not details:
@@ -247,6 +257,7 @@ def get_company_details(
             terms_and_conditions=legal["terms_and_conditions"],
             privacy_policy=legal["privacy_policy"],
             bitnology_website_url=bitnology_url,
+            application_working_video_url=working_video_url,
         )
     return CompanyDetailOut(
         company_name=details.company_name,
@@ -258,6 +269,7 @@ def get_company_details(
         privacy_policy=legal["privacy_policy"],
         digital_signature_url=details.digital_signature_url,
         bitnology_website_url=bitnology_url,
+        application_working_video_url=working_video_url,
     )
 
 

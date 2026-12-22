@@ -132,7 +132,7 @@ class Profile(Base):
     occupation: Mapped[str | None] = mapped_column(String(150), nullable=True, index=True)
     employer_or_business: Mapped[str | None] = mapped_column(String(150), nullable=True)
     work_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    income: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    income: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
     address: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     horoscope_details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -266,6 +266,7 @@ class AppSetting(Base):
     max_photos_per_profile: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
     bitnology_website_url: Mapped[str] = mapped_column(String(255), default="https://bitnology.in", nullable=False)
     app_download_link: Mapped[str] = mapped_column(String(255), default="https://padmashalimatrimony.in/app", nullable=False)
+    application_working_video_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 
