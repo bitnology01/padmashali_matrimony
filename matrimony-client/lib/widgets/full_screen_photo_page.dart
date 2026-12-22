@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/image_cache_helper.dart';
+
 class FullScreenPhotoPage extends StatelessWidget {
   const FullScreenPhotoPage({
     super.key,
@@ -36,16 +38,13 @@ class FullScreenPhotoPage extends StatelessWidget {
           minScale: 0.8,
           maxScale: 4.0,
           child: isNetwork
-              ? Image.network(
+              ? cachedNetworkImage(
                   photo,
                   fit: BoxFit.contain,
-                  loadingBuilder: (context, child, progress) {
-                    if (progress == null) return child;
-                    return const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    );
-                  },
-                  errorBuilder: (_, _, _) => _PhotoFallback(
+                  placeholder: (context, _) => const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  ),
+                  errorWidget: (_, _, _) => _PhotoFallback(
                     initials: initials,
                     color: color,
                     label: title,

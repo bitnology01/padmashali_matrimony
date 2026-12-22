@@ -52,7 +52,6 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
     Profile profile,
   ) async {
     final photoBytes = await _fetchImageBytes(profile.primaryImageUrl);
-    final kundliBytes = await _fetchImageBytes(profile.kundliPhoto?.imageUrl);
     if (!context.mounted) return null;
 
     final boundaryKey = GlobalKey();
@@ -68,7 +67,7 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
             child: _FormattedBiodataSheet(
               profile: profile,
               photoBytes: photoBytes,
-              kundliBytes: kundliBytes,
+              kundliBytes: null,
             ),
           ),
         ),

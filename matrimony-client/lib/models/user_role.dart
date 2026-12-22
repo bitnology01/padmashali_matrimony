@@ -82,6 +82,7 @@ class ProfileModel {
     required this.aboutMe,
     required this.avatarColor,
     this.photos = const ['Photo 1', 'Photo 2'],
+    this.thumbnailPhotos = const [],
     this.photoIds = const [],
     this.primaryPhotoIndex = 0,
   });
@@ -139,6 +140,7 @@ class ProfileModel {
   final String facebookUrl;
   final Color avatarColor;
   final List<String> photos;
+  final List<String> thumbnailPhotos;
   final List<int?> photoIds;
   final int primaryPhotoIndex;
 
@@ -148,6 +150,14 @@ class ProfileModel {
   String? get primaryPhoto {
     if (photos.isEmpty) return null;
     return photos[primaryPhotoIndex.clamp(0, photos.length - 1)];
+  }
+
+  String? get primaryThumbnailPhoto {
+    if (thumbnailPhotos.isNotEmpty) {
+      final idx = primaryPhotoIndex.clamp(0, thumbnailPhotos.length - 1);
+      if (thumbnailPhotos[idx].isNotEmpty) return thumbnailPhotos[idx];
+    }
+    return primaryPhoto;
   }
 
   String get initials {
@@ -167,6 +177,7 @@ class ProfileModel {
     String? annualIncome,
     String? aboutMe,
     List<String>? photos,
+    List<String>? thumbnailPhotos,
     List<int?>? photoIds,
     int? primaryPhotoIndex,
   }) {
@@ -218,6 +229,7 @@ class ProfileModel {
       aboutMe: aboutMe ?? this.aboutMe,
       avatarColor: avatarColor,
       photos: photos ?? this.photos,
+      thumbnailPhotos: thumbnailPhotos ?? this.thumbnailPhotos,
       photoIds: photoIds ?? this.photoIds,
       primaryPhotoIndex: primaryPhotoIndex ?? this.primaryPhotoIndex,
     );

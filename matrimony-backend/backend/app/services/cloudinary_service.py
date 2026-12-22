@@ -5,7 +5,13 @@ from PIL import Image, ImageOps
 
 from app.core.config import get_settings
 
-MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_IMAGE_BYTES = 450 * 1024  # 450 KB
+MAX_IMAGE_DIMENSION = 1400  # Max width/height in px
+SIGNED_URL_WINDOW_SECONDS = 86400  # 24-hour fixed window for cacheable signed URLs
+DETAIL_IMAGE_WIDTH = 1080
+DETAIL_IMAGE_QUALITY = 85
+THUMBNAIL_IMAGE_WIDTH = 400
+THUMBNAIL_IMAGE_QUALITY = 80
 
 settings = get_settings()
 
@@ -29,16 +35,21 @@ def _has_transparency(img: Image.Image) -> bool:
 def compress_image_to_limit(
     file_bytes: bytes,
     max_bytes: int = MAX_IMAGE_BYTES,
+    max_dimension: int = MAX_IMAGE_DIMENSION,
 ) -> bytes:
-    """Compress an image so it fits within ``max_bytes`` while preserving quality.
+    """Resize to ``max_dimension`` and compress so it fits within ``max_bytes``.
 
-    Returns ``file_bytes`` unchanged when already within the limit.
+    Returns ``file_bytes`` unchanged when already within both limits.
     """
-    if len(file_bytes) <= max_bytes:
-        return file_bytes
-
     with Image.open(io.BytesIO(file_bytes)) as opened:
         img = ImageOps.exif_transpose(opened)
+        needs_resize = max(img.width, img.height) > max_dimension
+        if len(file_bytes) <= max_bytes and not needs_resize:
+            return file_bytes
+
+        if needs_resize:
+            img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+
         has_alpha = _has_transparency(img)
 
         if has_alpha:
@@ -52,15 +63,15 @@ def compress_image_to_limit(
             target_format = "JPEG"
             save_kwargs = {"optimize": True, "progressive": True}
 
-        # First try reducing quality without resizing to preserve full resolution.
-        for quality in (92, 88, 84, 80, 75, 70):
+        # Try reducing quality at the capped dimension.
+        for quality in (85, 80, 75, 70, 65):
             buf = io.BytesIO()
             img.save(buf, format=target_format, quality=quality, **save_kwargs)
             data = buf.getvalue()
             if len(data) <= max_bytes:
                 return data
 
-        # If still above limit (e.g. very high pixel dimensions), downscale gradually.
+        # If still above limit, downscale gradually.
         cur = img
         for _ in range(8):
             new_w = max(1, int(cur.width * 0.85))
@@ -68,14 +79,14 @@ def compress_image_to_limit(
             if new_w == cur.width and new_h == cur.height:
                 break
             cur = cur.resize((new_w, new_h), Image.Resampling.LANCZOS)
-            for quality in (86, 80, 74, 68):
+            for quality in (80, 74, 68, 60):
                 buf = io.BytesIO()
                 cur.save(buf, format=target_format, quality=quality, **save_kwargs)
                 data = buf.getvalue()
                 if len(data) <= max_bytes:
                     return data
 
-    raise ValueError("Unable to compress image below the 5 MB limit")
+    raise ValueError("Unable to compress image below the upload size limit")
 
 
 def _parse_ik_id(stored_id: str) -> tuple[str, str]:
@@ -150,33 +161,106 @@ def delete_profile_image(public_id: str) -> None:
             pass
 
 
-def get_signed_image_url(public_id: str, expires_in_seconds: int = 900) -> str:
-    """Generate a short-lived signed ImageKit URL for restricted photo delivery."""
-    if not public_id or not public_id.startswith(_IK_PREFIX) or _imagekit_client is None:
+def _aligned_expires_in(
+    window_seconds: int = SIGNED_URL_WINDOW_SECONDS,
+    min_remaining_seconds: int = 3600,
+) -> int:
+    """Return seconds until the next fixed UTC window boundary.
+
+    Aligning expiry to a fixed boundary ensures signed URLs stay identical
+    across requests within the same window so browser/PWA/mobile caches hit.
+    """
+    now = int(time.time())
+    next_boundary = ((now // window_seconds) + 1) * window_seconds
+    remaining = next_boundary - now
+    if remaining < min_remaining_seconds:
+        remaining += window_seconds
+    return remaining
+
+
+def _build_signed_url(
+    file_path: str,
+    expires_in_seconds: int | None = None,
+    width: int | None = DETAIL_IMAGE_WIDTH,
+    quality: int | None = DETAIL_IMAGE_QUALITY,
+) -> str:
+    if _imagekit_client is None:
         return ""
-    _, file_path = _parse_ik_id(public_id)
+    ttl = (
+        expires_in_seconds
+        if expires_in_seconds is not None
+        else _aligned_expires_in()
+    )
+    transform: dict[str, object] = {"format": "auto"}
+    if width is not None:
+        transform["width"] = width
+    if quality is not None:
+        transform["quality"] = quality
     return _imagekit_client.helper.build_url(
         src=file_path,
         url_endpoint=settings.IMAGEKIT_URL_ENDPOINT,
+        transformation=[transform],
         signed=True,
-        expires_in=expires_in_seconds,
+        expires_in=ttl,
     )
 
 
-def get_signed_url_from_path(file_path: str, expires_in_seconds: int = 900) -> str:
-    """Generate a short-lived signed ImageKit URL directly from a file path."""
+def get_signed_image_url(
+    public_id: str,
+    expires_in_seconds: int | None = None,
+    width: int | None = DETAIL_IMAGE_WIDTH,
+    quality: int | None = DETAIL_IMAGE_QUALITY,
+) -> str:
+    """Generate a cache-friendly signed ImageKit URL with optimization transforms."""
+    if not public_id or not public_id.startswith(_IK_PREFIX) or _imagekit_client is None:
+        return ""
+    _, file_path = _parse_ik_id(public_id)
+    return _build_signed_url(
+        file_path=file_path,
+        expires_in_seconds=expires_in_seconds,
+        width=width,
+        quality=quality,
+    )
+
+
+def get_signed_thumbnail_url(
+    public_id: str,
+    expires_in_seconds: int | None = None,
+) -> str:
+    """Generate a small (~25 KB) signed ImageKit thumbnail URL for lists/cards."""
+    return get_signed_image_url(
+        public_id,
+        expires_in_seconds=expires_in_seconds,
+        width=THUMBNAIL_IMAGE_WIDTH,
+        quality=THUMBNAIL_IMAGE_QUALITY,
+    )
+
+
+def get_signed_url_from_path(
+    file_path: str,
+    expires_in_seconds: int | None = None,
+    width: int | None = DETAIL_IMAGE_WIDTH,
+    quality: int | None = DETAIL_IMAGE_QUALITY,
+) -> str:
+    """Generate a cache-friendly signed ImageKit URL directly from a file path."""
     if not file_path or _imagekit_client is None:
         return ""
     clean_path = file_path if file_path.startswith("/") else f"/{file_path}"
-    return _imagekit_client.helper.build_url(
-        src=clean_path,
-        url_endpoint=settings.IMAGEKIT_URL_ENDPOINT,
-        signed=True,
-        expires_in=expires_in_seconds,
+    return _build_signed_url(
+        file_path=clean_path,
+        expires_in_seconds=expires_in_seconds,
+        width=width,
+        quality=quality,
     )
 
 
+def attach_signed_urls_to_image(img) -> None:
+    """Attach both detail (`image_url`) and thumbnail (`thumbnail_url`) signed URLs."""
+    img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    img.thumbnail_url = get_signed_thumbnail_url(img.cloudinary_public_id)
+
+
 def attach_signed_urls_to_profile(profile) -> None:
-    """Refresh signed URLs for all profile images on a profile."""
+    """Refresh signed detail and thumbnail URLs for all images on a profile."""
     for img in getattr(profile, "images", []) or []:
-        img.image_url = get_signed_image_url(img.cloudinary_public_id)
+        attach_signed_urls_to_image(img)

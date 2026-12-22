@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import '../utils/image_cache_helper.dart';
 import '../utils/url_helper.dart';
 import '../widgets/dashed_divider.dart';
 import '../widgets/full_screen_photo_page.dart';
@@ -256,8 +257,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     child: CircleAvatar(
                       radius: 28,
                       backgroundColor: p.avatarColor,
-                      backgroundImage: _myAvatarImage(p.primaryPhoto),
-                      child: _myAvatarImage(p.primaryPhoto) != null
+                      backgroundImage:
+                          _myAvatarImage(p.primaryThumbnailPhoto),
+                      child: _myAvatarImage(p.primaryThumbnailPhoto) != null
                           ? null
                           : Text(
                               p.initials,
@@ -940,7 +942,7 @@ class _ProfileInfoBlock extends StatelessWidget {
 ImageProvider<Object>? _myAvatarImage(String? photo) {
   if (photo == null || photo.isEmpty) return null;
   if (photo.startsWith('http://') || photo.startsWith('https://')) {
-    return NetworkImage(photo);
+    return cachedImageProvider(photo);
   }
   if (photo.startsWith('assets/')) {
     return AssetImage(photo);

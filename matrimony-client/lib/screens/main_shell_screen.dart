@@ -6,6 +6,7 @@ import '../models/user_role.dart';
 import '../services/api_client.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import '../utils/image_cache_helper.dart';
 import 'dashboard_screen.dart';
 import 'info_screen.dart';
 import 'login_screen.dart';
@@ -530,8 +531,11 @@ class _SidebarProfileHeader extends StatelessWidget {
                       child: CircleAvatar(
                         radius: avatarRadius - 4,
                         backgroundColor: user.avatarColor,
-                        backgroundImage: _avatarImageProvider(user.primaryPhoto),
-                        child: _avatarImageProvider(user.primaryPhoto) != null
+                        backgroundImage:
+                            _avatarImageProvider(user.primaryThumbnailPhoto),
+                        child:
+                            _avatarImageProvider(user.primaryThumbnailPhoto) !=
+                                    null
                             ? null
                             : Text(
                                 user.initials,
@@ -584,7 +588,7 @@ class _SidebarProfileHeader extends StatelessWidget {
 ImageProvider<Object>? _avatarImageProvider(String? photo) {
   if (photo == null || photo.isEmpty) return null;
   if (photo.startsWith('http://') || photo.startsWith('https://')) {
-    return NetworkImage(photo);
+    return cachedImageProvider(photo);
   }
   if (photo.startsWith('assets/')) {
     return AssetImage(photo);

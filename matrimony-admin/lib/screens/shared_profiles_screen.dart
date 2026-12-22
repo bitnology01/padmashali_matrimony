@@ -4,6 +4,7 @@ import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 import 'profile_detail_screen.dart';
 
@@ -71,7 +72,7 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
   }
 
   Widget _miniProfileCard(BuildContext context, Profile? profile, String fallbackLabel) {
-    final imageUrl = profile?.primaryImageUrl;
+    final imageUrl = profile?.primaryThumbnailUrl;
     final name = profile?.fullName ?? fallbackLabel;
     final uid = profile?.uniqueId.trim() ?? '';
     final code = uid.isNotEmpty ? uid : '—';
@@ -106,10 +107,10 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: imageUrl != null && imageUrl.isNotEmpty
-                    ? Image.network(
+                    ? cachedNetworkImage(
                         imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(
+                        errorWidget: (_, _, _) => const Icon(
                           Icons.person_outline,
                           color: AppColors.primary,
                           size: 22,
@@ -500,7 +501,7 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
                           final p = filtered[idx];
                           final isShared =
                               p.backendId != null && alreadySharedIds.contains(p.backendId);
-                          final imgUrl = p.primaryImageUrl;
+                          final imgUrl = p.primaryThumbnailUrl;
                           return Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 760),
@@ -523,10 +524,10 @@ class _SendProfileSelectScreenState extends State<SendProfileSelectScreen> {
                                         ),
                                         clipBehavior: Clip.antiAlias,
                                         child: imgUrl != null && imgUrl.isNotEmpty
-                                            ? Image.network(
+                                            ? cachedNetworkImage(
                                                 imgUrl,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) => const Icon(
+                                                errorWidget: (_, _, _) => const Icon(
                                                   Icons.person_outline,
                                                   color: AppColors.primary,
                                                 ),

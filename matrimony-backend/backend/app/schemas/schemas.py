@@ -47,6 +47,7 @@ class ProfileImageOut(BaseModel):
     id: int
     cloudinary_public_id: str
     image_url: str
+    thumbnail_url: str = ""
     is_primary: bool
     display_order: int
 

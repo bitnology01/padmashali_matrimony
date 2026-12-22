@@ -213,6 +213,7 @@ class BackendMapper {
                 ? 'Primary'
                 : 'Photo ${m['display_order'] ?? ''}',
         imageUrl: m['image_url']?.toString(),
+        thumbnailUrl: m['thumbnail_url']?.toString(),
         cloudinaryPublicId: m['cloudinary_public_id']?.toString(),
         isPrimary: m['is_primary'] == true,
       );

@@ -7,6 +7,7 @@ import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../services/backend_mapper.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/image_crop_dialog.dart';
 import 'shared_profiles_screen.dart';
@@ -203,66 +204,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              GestureDetector(
-                                onTap: () {
-                                  final urls = profile.photos
-                                      .map((e) => e.imageUrl)
-                                      .whereType<String>()
-                                      .where((u) => u.isNotEmpty)
-                                      .toList();
-                                  if (urls.isNotEmpty) {
-                                    _openFullScreenGallery(
-                                      context,
-                                      imageUrls: urls,
-                                      title: profile.fullName,
-                                    );
-                                  } else if (profile.avatarAsset != null) {
-                                    _openFullScreenGallery(
-                                      context,
-                                      assetPaths: [profile.avatarAsset!],
-                                      title: profile.fullName,
-                                    );
-                                  }
-                                },
-                                child: Container(
-                                  width: 96,
-                                  height: 112,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    color: AppColors.background,
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: profile.primaryImageUrl != null
-                                      ? ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(13),
-                                          child: Image.network(
-                                            profile.primaryImageUrl!,
-                                            fit: BoxFit.contain,
-                                          ),
-                                        )
-                                      : profile.avatarAsset != null
-                                          ? ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(13),
-                                              child: Image.asset(
-                                                profile.avatarAsset!,
-                                                fit: BoxFit.contain,
-                                              ),
-                                            )
-                                          : Center(
-                                              child: Icon(
-                                                profile.gender ==
-                                                        ProfileGender.bride
-                                                    ? Icons.person_3_rounded
-                                                    : Icons.person_rounded,
-                                                size: 48,
-                                                color: AppColors.primary,
-                                              ),
-                                            ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
                               Expanded(
                                 child: Text(
                                   profile.fullName,
@@ -1539,12 +1480,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        docPhoto.imageUrl!,
+                      child: cachedNetworkImage(
+                        docPhoto.preferredThumbnailUrl!,
                         width: 68,
                         height: 88,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
+                        errorWidget: (_, _, _) => Container(
                           width: 68,
                           height: 88,
                           color: AppColors.primaryContainer,
@@ -2780,7 +2721,7 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
             onPageChanged: (i) => setState(() => _currentIndex = i),
             itemBuilder: (_, idx) {
               final child = widget.imageUrls.isNotEmpty
-                  ? Image.network(
+                  ? cachedNetworkImage(
                       widget.imageUrls[idx],
                       fit: BoxFit.contain,
                     )

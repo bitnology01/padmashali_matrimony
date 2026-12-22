@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/user_role.dart';
 import '../services/app_language.dart';
+import '../utils/image_cache_helper.dart';
 
 class ProfileGridCard extends StatelessWidget {
   const ProfileGridCard({
@@ -51,14 +52,15 @@ class ProfileGridCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (profile.primaryPhoto != null &&
-                          (profile.primaryPhoto!.startsWith('http://') ||
-                              profile.primaryPhoto!.startsWith('https://')))
-                        Image.network(
-                          profile.primaryPhoto!,
+                      if (profile.primaryThumbnailPhoto != null &&
+                          (profile.primaryThumbnailPhoto!.startsWith('http://') ||
+                              profile.primaryThumbnailPhoto!
+                                  .startsWith('https://')))
+                        cachedNetworkImage(
+                          profile.primaryThumbnailPhoto!,
                           fit: BoxFit.cover,
                           alignment: Alignment.topCenter,
-                          errorBuilder: (_, _, _) =>
+                          errorWidget: (_, _, _) =>
                               _FallbackAvatarBg(profile: profile),
                         )
                       else if (profile.primaryPhoto != null &&

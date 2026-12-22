@@ -516,13 +516,16 @@ class ClientStore extends ChangeNotifier {
 
     final imagesRaw = (json['images'] as List?) ?? const [];
     final photoUrls = <String>[];
+    final thumbnailUrls = <String>[];
     final photoIds = <int?>[];
     int primaryIdx = 0;
     for (int i = 0; i < imagesRaw.length; i++) {
       final img = (imagesRaw[i] as Map).cast<String, dynamic>();
       final url = (img['image_url'] ?? '').toString();
+      final thumbUrl = (img['thumbnail_url'] ?? '').toString();
       if (url.isNotEmpty) {
         photoUrls.add(url);
+        thumbnailUrls.add(thumbUrl.isNotEmpty ? thumbUrl : url);
         photoIds.add((img['id'] as num?)?.toInt());
         if (img['is_primary'] == true) primaryIdx = photoUrls.length - 1;
       }
@@ -605,6 +608,7 @@ class ClientStore extends ChangeNotifier {
           ? const Color(0xFF0EA5E9)
           : const Color(0xFF0284C7),
       photos: photoUrls,
+      thumbnailPhotos: thumbnailUrls,
       photoIds: photoIds,
       primaryPhotoIndex: primaryIdx,
     );

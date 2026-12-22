@@ -31,6 +31,7 @@ class ProfilePhoto {
   final int? backendId;
   final String label;
   final String? imageUrl;
+  final String? thumbnailUrl;
   final String? cloudinaryPublicId;
   final bool isPrimary;
 
@@ -39,15 +40,22 @@ class ProfilePhoto {
     this.backendId,
     required this.label,
     this.imageUrl,
+    this.thumbnailUrl,
     this.cloudinaryPublicId,
     this.isPrimary = false,
   });
+
+  String? get preferredThumbnailUrl =>
+      (thumbnailUrl != null && thumbnailUrl!.isNotEmpty)
+          ? thumbnailUrl
+          : imageUrl;
 
   ProfilePhoto copyWith({
     String? id,
     int? backendId,
     String? label,
     String? imageUrl,
+    String? thumbnailUrl,
     String? cloudinaryPublicId,
     bool? isPrimary,
   }) {
@@ -56,6 +64,7 @@ class ProfilePhoto {
       backendId: backendId ?? this.backendId,
       label: label ?? this.label,
       imageUrl: imageUrl ?? this.imageUrl,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       cloudinaryPublicId: cloudinaryPublicId ?? this.cloudinaryPublicId,
       isPrimary: isPrimary ?? this.isPrimary,
     );
@@ -244,6 +253,22 @@ class Profile {
     for (final ph in photos) {
       if (ph.imageUrl != null && ph.imageUrl!.isNotEmpty) {
         return ph.imageUrl;
+      }
+    }
+    return null;
+  }
+
+  String? get primaryThumbnailUrl {
+    for (final ph in photos) {
+      final thumb = ph.preferredThumbnailUrl;
+      if (ph.isPrimary && thumb != null && thumb.isNotEmpty) {
+        return thumb;
+      }
+    }
+    for (final ph in photos) {
+      final thumb = ph.preferredThumbnailUrl;
+      if (thumb != null && thumb.isNotEmpty) {
+        return thumb;
       }
     }
     return null;

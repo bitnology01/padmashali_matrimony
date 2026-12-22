@@ -31,6 +31,7 @@ from app.schemas.schemas import (
 )
 from app.services.cloudinary_service import (
     MAX_IMAGE_BYTES,
+    attach_signed_urls_to_image,
     attach_signed_urls_to_profile,
     compress_image_to_limit,
     delete_profile_image,
@@ -83,7 +84,7 @@ def _overwrite_profile_image(
     img.uploaded_by = uploaded_by
     db.commit()
     db.refresh(img)
-    img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    attach_signed_urls_to_image(img)
     return img
 
 
@@ -228,7 +229,7 @@ async def upload_photo(
     db.add(img)
     db.commit()
     db.refresh(img)
-    img.image_url = get_signed_image_url(img.cloudinary_public_id)
+    attach_signed_urls_to_image(img)
     return img
 
 

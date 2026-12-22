@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/user_role.dart';
 import '../services/app_language.dart';
 import '../services/client_store.dart';
+import '../utils/image_cache_helper.dart';
 import '../utils/url_helper.dart';
 import '../widgets/dashed_divider.dart';
 import '../widgets/full_screen_photo_page.dart';
@@ -153,9 +154,14 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final p = widget.profile;
+    final thumbSource =
+        p.thumbnailPhotos.isNotEmpty ? p.thumbnailPhotos : p.photos;
     final biodataPhoto = p.photos.isNotEmpty ? p.photos[0] : null;
+    final biodataThumb = thumbSource.isNotEmpty ? thumbSource[0] : biodataPhoto;
     final galleryPhotos =
         p.photos.length > 1 ? p.photos.sublist(1) : const <String>[];
+    final galleryThumbs =
+        thumbSource.length > 1 ? thumbSource.sublist(1) : galleryPhotos;
 
     return Scaffold(
       appBar: AppBar(
@@ -192,20 +198,18 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (galleryPhotos.isNotEmpty &&
-                        (galleryPhotos[_currentPhotoIndex % galleryPhotos.length]
+                    if (galleryThumbs.isNotEmpty &&
+                        (galleryThumbs[_currentPhotoIndex % galleryThumbs.length]
                                 .startsWith('http://') ||
-                            galleryPhotos[_currentPhotoIndex % galleryPhotos.length]
+                            galleryThumbs[_currentPhotoIndex % galleryThumbs.length]
                                 .startsWith('https://')))
-                      Image.network(
-                        galleryPhotos[_currentPhotoIndex % galleryPhotos.length],
+                      cachedNetworkImage(
+                        galleryThumbs[_currentPhotoIndex % galleryThumbs.length],
                         fit: BoxFit.contain,
                         alignment: Alignment.center,
-                        loadingBuilder: (context, child, progress) {
-                          if (progress == null) return child;
-                          return const Center(child: CircularProgressIndicator());
-                        },
-                        errorBuilder: (_, _, _) => Center(
+                        placeholder: (context, _) =>
+                            const Center(child: CircularProgressIndicator()),
+                        errorWidget: (_, _, _) => Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -486,12 +490,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(9),
-                              child: (biodataPhoto.startsWith('http://') ||
-                                      biodataPhoto.startsWith('https://'))
-                                  ? Image.network(
-                                      biodataPhoto,
+                              child: (biodataThumb != null &&
+                                      (biodataThumb.startsWith('http://') ||
+                                          biodataThumb.startsWith('https://')))
+                                  ? cachedNetworkImage(
+                                      biodataThumb,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Icon(
+                                      errorWidget: (_, _, _) => const Icon(
                                         Icons.description_outlined,
                                         color: Color(0xFF64748B),
                                       ),
@@ -1139,10 +1144,10 @@ class _ProfileFullViewPhotoPageState extends State<_ProfileFullViewPhotoPage> {
               maxScale: 4,
               child: (photos[index].startsWith('http://') ||
                       photos[index].startsWith('https://'))
-                  ? Image.network(
+                  ? cachedNetworkImage(
                       photos[index],
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Center(
+                      errorWidget: (_, _, _) => const Center(
                         child: Icon(
                           Icons.broken_image_outlined,
                           color: Colors.white70,

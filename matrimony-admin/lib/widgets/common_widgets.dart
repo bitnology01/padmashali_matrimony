@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_cache_helper.dart';
 
 String formatDate(DateTime dt) {
   const months = [
@@ -368,11 +369,11 @@ class ProfileAvatar extends StatelessWidget {
         .map((e) => e.isNotEmpty ? e[0].toUpperCase() : '')
         .join();
 
-    if (profile.primaryImageUrl != null) {
+    if (profile.primaryThumbnailUrl != null) {
       return CircleAvatar(
         radius: radius,
         backgroundColor: bg,
-        backgroundImage: NetworkImage(profile.primaryImageUrl!),
+        backgroundImage: cachedImageProvider(profile.primaryThumbnailUrl!),
         onBackgroundImageError: (_, _) {},
       );
     }
@@ -455,16 +456,14 @@ class ProfileShowcaseCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: profile.primaryImageUrl != null
-                      ? Image.network(
-                          profile.primaryImageUrl!,
+                  child: profile.primaryThumbnailUrl != null
+                      ? cachedNetworkImage(
+                          profile.primaryThumbnailUrl!,
                           fit: BoxFit.cover,
                           alignment: Alignment.topCenter,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return const SkySkeletonBox(borderRadius: 0);
-                          },
-                          errorBuilder: (_, __, ___) => Center(
+                          placeholder: (_, _) =>
+                              const SkySkeletonBox(borderRadius: 0),
+                          errorWidget: (_, _, _) => Center(
                             child: Icon(
                               isBride
                                   ? Icons.person_3_rounded
