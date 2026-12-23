@@ -69,6 +69,7 @@ flutter:
   assets:
     - assets/images/app_logo.png
     - assets/images/bitnology_logo.png
+    - assets/images/ganesha_emblem.png
     - assets/images/profiles/
     - assets/models/
 

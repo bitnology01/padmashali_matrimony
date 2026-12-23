@@ -14,6 +14,7 @@ import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 import 'bride_biodata_export_screen.dart';
 import 'profile_detail_screen.dart';
+import 'well_formed_biodata_export_screen.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
   const SubscriptionsScreen({super.key});
@@ -903,6 +904,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                         const BrideBiodataExportScreen(
                                       gender: ProfileGender.groom,
                                     ),
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            _reportDownloadTile(
+                              icon: Icons.assignment_ind_outlined,
+                              title: tr('Well-Formed Biodata'),
+                              subtitle: tr(
+                                  'Select brides & grooms by unique ID & download admin record PNG'),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const WellFormedBiodataExportScreen(),
                                   ),
                                 );
                               },

@@ -51,7 +51,12 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
     BuildContext context,
     Profile profile,
   ) async {
-    final photoBytes = await _fetchImageBytes(profile.primaryImageUrl);
+    final results = await Future.wait([
+      _fetchImageBytes(profile.primaryImageUrl),
+      _fetchImageBytes(profile.kundliPhoto?.imageUrl),
+    ]);
+    final photoBytes = results[0];
+    final kundliBytes = results[1];
     if (!context.mounted) return null;
 
     final boundaryKey = GlobalKey();
@@ -67,7 +72,7 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
             child: _FormattedBiodataSheet(
               profile: profile,
               photoBytes: photoBytes,
-              kundliBytes: null,
+              kundliBytes: kundliBytes,
             ),
           ),
         ),
@@ -652,6 +657,38 @@ class _FormattedBiodataSheet extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (kundliBytes != null) ...[
+                  const SizedBox(width: 16),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 130,
+                        height: 145,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4FAFF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.memory(
+                          kundliBytes!,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'KUNDLI',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -696,52 +733,6 @@ class _FormattedBiodataSheet extends StatelessWidget {
             ('Father / वडील', profile.fatherNameAndOccupation),
             ('Mother / आई', profile.motherNameAndOccupation),
           ]),
-
-          if (kundliBytes != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBAE6FD)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    color: const Color(0xFFE0F2FE),
-                    child: const Text(
-                      'KUNDLI / कुंडली',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: Color(0xFF0C4A6E),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxHeight: 280,
-                          maxWidth: 480,
-                        ),
-                        child: Image.memory(
-                          kundliBytes!,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
