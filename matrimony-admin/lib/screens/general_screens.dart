@@ -460,7 +460,7 @@ class SettingsScreen extends StatelessWidget {
                         badge: '${store.activityLogs.length}',
                         children: [
                           Text(
-                            tr('View all admin actions and export the activity log to Excel.'),
+                            tr('Download the admin activity log as an Excel report.'),
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textSecondary,
@@ -470,17 +470,11 @@ class SettingsScreen extends StatelessWidget {
                           SizedBox(
                             height: 46,
                             child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        const _ActivityLogsDetailScreen(),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.history_rounded, size: 18),
+                              onPressed: () =>
+                                  _exportLogsExcel(context, store.activityLogs),
+                              icon: const Icon(Icons.download_rounded, size: 18),
                               label: Text(
-                                tr('See Recent Activity Log'),
+                                tr('Download Activity Log (Excel)'),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700),
                               ),
@@ -539,6 +533,70 @@ class SettingsScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _exportLogsExcel(
+    BuildContext context,
+    List<ActivityLogEntry> logs,
+  ) async {
+    if (logs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('No recent admin activity recorded.'))),
+      );
+      return;
+    }
+
+    final excel = Excel.createExcel();
+    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
+    final sheet = excel[sheetName];
+
+    sheet.appendRow([
+      TextCellValue('ID'),
+      TextCellValue('Admin User'),
+      TextCellValue('Action'),
+      TextCellValue('Target'),
+      TextCellValue('Timestamp'),
+    ]);
+
+    for (final log in logs) {
+      sheet.appendRow([
+        TextCellValue(log.id),
+        TextCellValue(log.adminUser),
+        TextCellValue(log.action),
+        TextCellValue(log.target),
+        TextCellValue(formatDateTime(log.timestamp)),
+      ]);
+    }
+
+    final encoded = excel.encode();
+    if (encoded == null) return;
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
+    final fileName = 'admin_activity_logs_$stamp.xlsx';
+    final savedPath = await FilePicker.saveFile(
+      dialogTitle: tr('Save Activity Logs Excel Report'),
+      fileName: fileName,
+      bytes: Uint8List.fromList(encoded),
+    );
+    if (context.mounted) {
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Saved {file} to {path}',
+                {'file': fileName, 'path': savedPath.toString()})),
+          ),
+        );
+      } else if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(trArgs('Exported {count} activity log(s) to {file}.',
+                {'count': '${logs.length}', 'file': fileName})),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _saveSettings(
@@ -929,168 +987,6 @@ class _AppLinksEditorState extends State<_AppLinksEditor> {
   }
 }
 
-class _ActivityLogsDetailScreen extends StatelessWidget {
-  const _ActivityLogsDetailScreen();
-
-  Future<void> _exportLogsExcel(
-    BuildContext context,
-    List<ActivityLogEntry> logs,
-  ) async {
-    if (logs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('No recent admin activity recorded.'))),
-      );
-      return;
-    }
-
-    final excel = Excel.createExcel();
-    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-    final sheet = excel[sheetName];
-
-    sheet.appendRow([
-      TextCellValue('ID'),
-      TextCellValue('Admin User'),
-      TextCellValue('Action'),
-      TextCellValue('Target'),
-      TextCellValue('Timestamp'),
-    ]);
-
-    for (final log in logs) {
-      sheet.appendRow([
-        TextCellValue(log.id),
-        TextCellValue(log.adminUser),
-        TextCellValue(log.action),
-        TextCellValue(log.target),
-        TextCellValue(formatDateTime(log.timestamp)),
-      ]);
-    }
-
-    final encoded = excel.encode();
-    if (encoded == null) return;
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    final stamp =
-        '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
-    final fileName = 'admin_activity_logs_$stamp.xlsx';
-    final savedPath = await FilePicker.saveFile(
-      dialogTitle: tr('Save Activity Logs Excel Report'),
-      fileName: fileName,
-      bytes: Uint8List.fromList(encoded),
-    );
-    if (context.mounted) {
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Saved {file} to {path}',
-                {'file': fileName, 'path': savedPath.toString()})),
-          ),
-        );
-      } else if (kIsWeb) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Exported {count} activity log(s) to {file}.',
-                {'count': '${logs.length}', 'file': fileName})),
-          ),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final store = DemoStore.instance;
-    return AnimatedBuilder(
-      animation: Listenable.merge([store, AppLanguage.instance]),
-      builder: (context, _) {
-        final logs = store.activityLogs;
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(tr('Recent Activity Log')),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: TextButton.icon(
-                  onPressed: () => _exportLogsExcel(context, logs),
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: Text(tr('Export Excel')),
-                ),
-              ),
-            ],
-          ),
-          body: logs.isEmpty
-              ? Center(
-                  child: Text(
-                    tr('No recent admin activity recorded.'),
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: logs.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final log = logs[index];
-                    return Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  log.action,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                formatDateTime(log.timestamp),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${tr('Target')}: ${log.target}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          if (log.adminUser.trim().isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              '${tr('Admin')}: ${log.adminUser}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        );
-      },
-    );
-  }
-}
-
 class _LegalManagementSection extends StatefulWidget {
   const _LegalManagementSection();
 
@@ -1265,6 +1161,83 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
     }
   }
 
+  void _showLegalPreviewDialog(String title, String content) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 680,
+            maxHeight: MediaQuery.of(ctx).size.height * 0.82,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: const Color(0xFFE0F2FE),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.visibility_outlined,
+                        size: 20, color: Color(0xFF0284C7)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(18),
+                  child: SelectableText(
+                    content.trim().isEmpty
+                        ? tr('No document uploaded yet.')
+                        : content.trim(),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.65,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(tr('Close')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -1272,6 +1245,8 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
       builder: (context, _) {
         final hasPrivacy =
             _privacyPreview.isNotEmpty || _privacyFileName.isNotEmpty;
+        final hasTerms =
+            _termsPreview.isNotEmpty || _termsFileName.isNotEmpty;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1293,32 +1268,54 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: OutlinedButton.icon(
-                    onPressed:
-                        _savingPrivacy ? null : _pickAndUploadPrivacyPolicy,
-                    icon: _savingPrivacy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            hasPrivacy
-                                ? Icons.sync_rounded
-                                : Icons.upload_file_rounded,
-                            size: 18,
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: _savingPrivacy
+                              ? null
+                              : _pickAndUploadPrivacyPolicy,
+                          icon: _savingPrivacy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Icon(
+                                  hasPrivacy
+                                      ? Icons.sync_rounded
+                                      : Icons.upload_file_rounded,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            _savingPrivacy
+                                ? tr('Uploading...')
+                                : hasPrivacy
+                                    ? tr('Replace Privacy Policy (.txt)')
+                                    : tr('Upload Privacy Policy (.txt)'),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                    label: Text(
-                      _savingPrivacy
-                          ? tr('Uploading...')
-                          : hasPrivacy
-                              ? tr('Replace Privacy Policy (.txt)')
-                              : tr('Upload Privacy Policy (.txt)'),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: _privacyPreview.trim().isEmpty
+                            ? null
+                            : () => _showLegalPreviewDialog(
+                                  tr('Privacy Policy'),
+                                  _privacyPreview,
+                                ),
+                        icon: const Icon(Icons.visibility_outlined, size: 17),
+                        label: Text(tr('Preview')),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1326,9 +1323,7 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
             _settingsCardShell(
               icon: Icons.description_outlined,
               title: tr('Terms & Conditions'),
-              badge: (_termsPreview.isNotEmpty || _termsFileName.isNotEmpty)
-                  ? tr('Active')
-                  : null,
+              badge: hasTerms ? tr('Active') : null,
               badgeSuccess: true,
               children: [
                 Text(
@@ -1343,35 +1338,54 @@ class _LegalManagementSectionState extends State<_LegalManagementSection> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: OutlinedButton.icon(
-                    onPressed: (_loading || _savingTerms)
-                        ? null
-                        : _pickAndUploadTermsFile,
-                    icon: _savingTerms
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            (_termsPreview.isNotEmpty ||
-                                    _termsFileName.isNotEmpty)
-                                ? Icons.sync_rounded
-                                : Icons.upload_file_rounded,
-                            size: 18,
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: (_loading || _savingTerms)
+                              ? null
+                              : _pickAndUploadTermsFile,
+                          icon: _savingTerms
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Icon(
+                                  hasTerms
+                                      ? Icons.sync_rounded
+                                      : Icons.upload_file_rounded,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            _savingTerms
+                                ? tr('Uploading...')
+                                : hasTerms
+                                    ? tr('Replace Terms & Conditions (.txt)')
+                                    : tr('Upload Terms & Conditions (.txt)'),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                    label: Text(
-                      _savingTerms
-                          ? tr('Uploading...')
-                          : (_termsPreview.isNotEmpty ||
-                                  _termsFileName.isNotEmpty)
-                              ? tr('Replace Terms & Conditions (.txt)')
-                              : tr('Upload Terms & Conditions (.txt)'),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: _termsPreview.trim().isEmpty
+                            ? null
+                            : () => _showLegalPreviewDialog(
+                                  tr('Terms & Conditions'),
+                                  _termsPreview,
+                                ),
+                        icon: const Icon(Icons.visibility_outlined, size: 17),
+                        label: Text(tr('Preview')),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
