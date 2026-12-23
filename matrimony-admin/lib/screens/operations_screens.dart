@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,9 +10,9 @@ import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 import 'bride_biodata_export_screen.dart';
-import 'payments_screen.dart';
 import 'profile_detail_screen.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
@@ -388,11 +387,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'Place of Birth',
       'Rashi',
       'Qualification',
-      'College / Institution',
-      'Education Field',
       'Occupation',
       'Company / Employer',
-      'Work Location',
       'Income',
       'Father',
       'Mother',
@@ -400,8 +396,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'Brother Details',
       'Sisters',
       'Sister Details',
-      'Native Place',
-      'Family Type & Location',
       'City',
       'State',
       'Country',
@@ -436,11 +430,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         TextCellValue(p.placeOfBirth),
         TextCellValue(p.rashi),
         TextCellValue(p.qualification),
-        TextCellValue(p.institution),
-        TextCellValue(p.educationField),
         TextCellValue(p.occupation),
         TextCellValue(p.employerOrBusiness),
-        TextCellValue(p.workLocation),
         TextCellValue(p.annualIncome),
         TextCellValue(p.fatherNameAndOccupation),
         TextCellValue(p.motherNameAndOccupation),
@@ -448,8 +439,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
         TextCellValue(p.brotherDetails),
         TextCellValue(p.sisters),
         TextCellValue(p.sisterDetails),
-        TextCellValue(p.nativePlace),
-        TextCellValue(p.familyTypeAndLocation),
         TextCellValue(p.city),
         TextCellValue(p.state),
         TextCellValue(p.country),
@@ -1342,261 +1331,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 }
 
-class _AutoRotatingAdsPreview extends StatefulWidget {
-  final List<AdvertisementItem> ads;
-  final void Function(String imageUrl) onOpenFullScreen;
-
-  const _AutoRotatingAdsPreview({
-    required this.ads,
-    required this.onOpenFullScreen,
-  });
-
-  @override
-  State<_AutoRotatingAdsPreview> createState() =>
-      _AutoRotatingAdsPreviewState();
-}
-
-class _AutoRotatingAdsPreviewState extends State<_AutoRotatingAdsPreview> {
-  final PageController _pageController = PageController();
-  Timer? _timer;
-  int _currentIndex = 0;
-  bool _isPaused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _startTimer();
-  }
-
-  @override
-  void didUpdateWidget(covariant _AutoRotatingAdsPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.ads.isEmpty) {
-      _currentIndex = 0;
-    } else if (_currentIndex >= widget.ads.length) {
-      _currentIndex = 0;
-      if (_pageController.hasClients) {
-        _pageController.jumpToPage(0);
-      }
-    }
-    if (oldWidget.ads.length != widget.ads.length) {
-      _startTimer();
-    }
-  }
-
-  void _startTimer() {
-    _timer?.cancel();
-    if (widget.ads.length <= 1 || _isPaused) return;
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (!mounted || widget.ads.length <= 1 || _isPaused) return;
-      final next = (_currentIndex + 1) % widget.ads.length;
-      _goToPage(next);
-    });
-  }
-
-  void _goToPage(int index) {
-    if (!mounted || widget.ads.isEmpty) return;
-    setState(() => _currentIndex = index);
-    if (_pageController.hasClients) {
-      _pageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOutCubic,
-      );
-    }
-  }
-
-  void _togglePause() {
-    setState(() => _isPaused = !_isPaused);
-    _startTimer();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.ads.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
-            decoration: BoxDecoration(
-              color: AppColors.primaryContainer.withValues(alpha: 0.45),
-              border: const Border(
-                bottom: BorderSide(color: AppColors.border),
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.slideshow_rounded,
-                  size: 18,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr('Auto-Rotating Preview'),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                if (widget.ads.length > 1)
-                  IconButton(
-                    tooltip: _isPaused ? tr('Resume') : tr('Pause'),
-                    onPressed: _togglePause,
-                    icon: Icon(
-                      _isPaused
-                          ? Icons.play_circle_outline_rounded
-                          : Icons.pause_circle_outline_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 220,
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          color: AppColors.background,
-                          child: PageView.builder(
-                            controller: _pageController,
-                            itemCount: widget.ads.length,
-                            onPageChanged: (idx) {
-                              setState(() => _currentIndex = idx);
-                            },
-                            itemBuilder: (context, idx) {
-                              final ad = widget.ads[idx];
-                              return InkWell(
-                                onTap: () =>
-                                    widget.onOpenFullScreen(ad.imageUrl),
-                                child: ad.imageUrl.startsWith('data:')
-                                    ? Image.memory(
-                                        base64Decode(
-                                            ad.imageUrl.split(';base64,').last),
-                                        fit: BoxFit.contain,
-                                      )
-                                    : Image.network(
-                                        ad.imageUrl,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) =>
-                                            const Icon(
-                                          Icons.broken_image_outlined,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      if (widget.ads.length > 1) ...[
-                        Positioned(
-                          left: 8,
-                          top: 0,
-                          bottom: 0,
-                          child: Center(
-                            child: Material(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              shape: const CircleBorder(),
-                              child: IconButton(
-                                icon: const Icon(
-                                  Icons.chevron_left_rounded,
-                                  color: Colors.white,
-                                ),
-                                onPressed: () => _goToPage(
-                                  (_currentIndex - 1 + widget.ads.length) %
-                                      widget.ads.length,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          right: 8,
-                          top: 0,
-                          bottom: 0,
-                          child: Center(
-                            child: Material(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              shape: const CircleBorder(),
-                              child: IconButton(
-                                icon: const Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: Colors.white,
-                                ),
-                                onPressed: () => _goToPage(
-                                  (_currentIndex + 1) % widget.ads.length,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (widget.ads.length > 1) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(widget.ads.length, (i) {
-                      final active = i == _currentIndex;
-                      return GestureDetector(
-                        onTap: () => _goToPage(i),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: active ? 20 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? AppColors.primary
-                                : AppColors.border,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class AdvertisementsScreen extends StatelessWidget {
   const AdvertisementsScreen({super.key});
 
@@ -1614,10 +1348,6 @@ class AdvertisementsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
-                  _AutoRotatingAdsPreview(
-                    ads: store.advertisements,
-                    onOpenFullScreen: (url) => _openAdFullScreen(context, url),
-                  ),
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -1754,10 +1484,13 @@ class AdvertisementsScreen extends StatelessWidget {
                             base64Decode(ad.imageUrl.split(';base64,').last),
                             fit: BoxFit.contain,
                           )
-                        : Image.network(
-                            ad.imageUrl,
+                        : cachedNetworkImage(
+                            (ad.thumbnailUrl != null &&
+                                    ad.thumbnailUrl!.isNotEmpty)
+                                ? ad.thumbnailUrl!
+                                : ad.imageUrl,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
+                            errorWidget: (_, __, ___) => const Icon(
                               Icons.broken_image_outlined,
                               color: AppColors.textSecondary,
                             ),

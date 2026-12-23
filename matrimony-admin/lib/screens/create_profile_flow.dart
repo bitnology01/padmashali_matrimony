@@ -145,7 +145,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _religion = TextEditingController(text: 'Hindu');
   final _caste = TextEditingController(text: 'Padmashali');
   final _gotra = TextEditingController();
-  final _community = TextEditingController(text: 'Padmashali');
 
   // 3. HOROSCOPE
   final _timeOfBirth = TextEditingController();
@@ -156,11 +155,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
 
   // 4. EDUCATION & CAREER
   final _qualification = TextEditingController();
-  final _institution = TextEditingController();
-  final _educationField = TextEditingController();
   final _occupation = TextEditingController();
   final _employer = TextEditingController();
-  final _workLocation = TextEditingController();
   final _annualIncome = TextEditingController();
 
   // 5. FAMILY
@@ -174,8 +170,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _brotherDetails = TextEditingController();
   final _sisters = TextEditingController(text: '0');
   final _sisterDetails = TextEditingController();
-  final _familyTypeLocation = TextEditingController();
-  final _familyNotes = TextEditingController();
 
   // 6. CONTACT & ADDRESS
   final _city = TextEditingController();
@@ -186,14 +180,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
   final _contactNumber3 = TextEditingController();
   final _addressLine = TextEditingController();
 
-  final _prefAge = TextEditingController();
-  final _prefHeight = TextEditingController();
-  final _prefEdu = TextEditingController();
-  final _prefOcc = TextEditingController();
-  final _prefLoc = TextEditingController();
-  final _prefOther = TextEditingController();
-
-  final _aboutMe = TextEditingController();
   final _otherDetails = TextEditingController();
   final _adminRemarks = TextEditingController();
 
@@ -270,7 +256,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _religion,
       _caste,
       _gotra,
-      _community,
       _motherTongue,
       _customMotherTongue,
       _knownLanguages,
@@ -283,11 +268,8 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _contactNumber3,
       _addressLine,
       _qualification,
-      _institution,
-      _educationField,
       _occupation,
       _employer,
-      _workLocation,
       _annualIncome,
       _fatherName,
       _fatherOccupation,
@@ -299,18 +281,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       _brotherDetails,
       _sisters,
       _sisterDetails,
-      _familyTypeLocation,
-      _familyNotes,
       _city,
       _state,
       _country,
-      _prefAge,
-      _prefHeight,
-      _prefEdu,
-      _prefOcc,
-      _prefLoc,
-      _prefOther,
-      _aboutMe,
       _otherDetails,
       _adminRemarks,
     ]) {
@@ -501,21 +474,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (s('sister_details').isNotEmpty) {
         _sisterDetails.text = s('sister_details');
       }
-      if (s('family_type_and_location').isNotEmpty) {
-        _familyTypeLocation.text = s('family_type_and_location');
-      } else if (s('native_place').isNotEmpty) {
-        _familyTypeLocation.text = s('native_place');
-      }
-      final notesParts = <String>[
-        if (s('family_notes').isNotEmpty) s('family_notes'),
-        if (s('siblings').isNotEmpty &&
-            s('brother_details').isEmpty &&
-            s('sister_details').isEmpty)
-          'Siblings: ${s('siblings')}',
-      ];
-      if (notesParts.isNotEmpty) {
-        _familyNotes.text = notesParts.join('\n');
-      }
       if (s('address_line').isNotEmpty) {
         _addressLine.text = s('address_line');
       }
@@ -573,7 +531,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       if (extractedPhones.length > 2) {
         _contactNumber3.text = extractedPhones[2];
       }
-      if (s('about_me').isNotEmpty) _aboutMe.text = s('about_me');
 
       setState(() {
         _ocrScanning = false;
@@ -679,7 +636,6 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       religion: _religion.text.trim(),
       caste: _caste.text.trim(),
       gotra: _gotra.text.trim(),
-      communityDetails: _community.text.trim(),
       motherTongue: _motherTongue.text.trim() == 'Other'
           ? (_customMotherTongue.text.trim().isEmpty
               ? 'Other'
@@ -702,17 +658,13 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
               ),
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
-      nativePlace: '',
       contactNumber: _contactNumber.text.trim(),
       contactNumber2: _contactNumber2.text.trim(),
       contactNumber3: _contactNumber3.text.trim(),
       addressLine: _addressLine.text.trim(),
       qualification: _qualification.text.trim(),
-      institution: _institution.text.trim(),
-      educationField: _educationField.text.trim(),
       occupation: _occupation.text.trim(),
       employerOrBusiness: _employer.text.trim(),
-      workLocation: _workLocation.text.trim(),
       annualIncome: _annualIncome.text.trim(),
       fatherNameAndOccupation: _fatherName.text.trim().isNotEmpty
           ? (_fatherOccupation.text.trim().isNotEmpty
@@ -728,18 +680,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
       brotherDetails: _brotherDetails.text.trim(),
       sisters: _sisters.text.trim(),
       sisterDetails: _sisterDetails.text.trim(),
-      familyTypeAndLocation: _familyTypeLocation.text.trim(),
-      familyNotes: _familyNotes.text.trim(),
       city: _city.text.trim(),
       state: _state.text.trim(),
       country: _country.text.trim(),
-      preferredAgeRange: _prefAge.text.trim(),
-      preferredHeightRange: _prefHeight.text.trim(),
-      preferredEducation: _prefEdu.text.trim(),
-      preferredOccupation: _prefOcc.text.trim(),
-      preferredLocation: _prefLoc.text.trim(),
-      preferredOther: _prefOther.text.trim(),
-      aboutMe: _aboutMe.text.trim(),
       otherDetails: _otherDetails.text.trim(),
       adminRemarks: _adminRemarks.text.trim(),
       photos: List.from(_photos),
@@ -3019,9 +2962,7 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                       elevation: 0,
                     ),
                     onPressed: () async {
-                      final rawWhatsapp = p.whatsappNumber.trim().isNotEmpty
-                          ? p.whatsappNumber
-                          : p.contactNumber;
+                      final rawWhatsapp = p.contactNumber;
                       final waPhone =
                           _normalizePhone(rawWhatsapp, includePlus: false);
                       if (waPhone.isEmpty) {

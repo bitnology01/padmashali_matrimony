@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
@@ -26,12 +26,14 @@ def _sign_images(profile: Profile) -> Profile:
 
 @router.get("/api/bride/grooms", response_model=list[ProfilePublicOut])
 def browse_grooms(
+    response: Response,
     education: str | None = None,
     occupation: str | None = None,
     location: str | None = None,
     marital_status: str | None = None,
     min_height_cm: int | None = None,
     max_height_cm: int | None = None,
+    search: str | None = None,
     skip: int = 0,
     limit: int = Query(default=20, le=500),
     current_user: User = Depends(require_active_bride_subscription),
@@ -54,13 +56,28 @@ def browse_grooms(
     if occupation:
         query = query.filter(Profile.occupation.ilike(f"%{occupation}%"))
     if location:
-        query = query.filter(Profile.current_location.ilike(f"%{location}%"))
+        query = query.filter(cast(Profile.address, String).ilike(f"%{location}%"))
     if marital_status:
         query = query.filter(Profile.marital_status == marital_status)
     if min_height_cm is not None:
         query = query.filter(Profile.height_cm >= min_height_cm)
     if max_height_cm is not None:
         query = query.filter(Profile.height_cm <= max_height_cm)
+    if search and search.strip():
+        q = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Profile.full_name.ilike(q),
+                Profile.unique_id.ilike(q),
+                Profile.profile_code.ilike(q),
+                Profile.occupation.ilike(q),
+                Profile.education.ilike(q),
+                cast(Profile.address, String).ilike(q),
+            )
+        )
+
+    total = query.count()
+    response.headers["X-Total-Count"] = str(total)
 
     grooms = (
         query.order_by(Profile.profile_code.asc(), Profile.id.asc())

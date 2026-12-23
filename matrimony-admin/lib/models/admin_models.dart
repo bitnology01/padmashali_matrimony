@@ -4,10 +4,6 @@ enum AccountStatus { active, suspended, deactivated }
 
 enum SubscriptionStatus { active, expiringSoon, expired }
 
-enum PaymentMode { cash, upi, bankTransfer, other }
-
-enum PaymentStatus { paid, unpaid, partial, refunded }
-
 enum MatchRequestStatus { adminPending, pending, accepted, rejected, cancelled }
 
 const List<String> kRashiOptions = [
@@ -98,7 +94,6 @@ class Profile {
   final String religion;
   final String caste;
   final String gotra;
-  final String communityDetails;
 
   // 3. Horoscope
   final String timeOfBirth;
@@ -107,11 +102,8 @@ class Profile {
 
   // 4. Education & Career
   final String qualification;
-  final String institution; // College
-  final String educationField; // Field
   final String occupation;
   final String employerOrBusiness; // Company
-  final String workLocation;
   final String annualIncome;
 
   // 5. Family
@@ -121,28 +113,17 @@ class Profile {
   final String brotherDetails;
   final String sisters;
   final String sisterDetails;
-  final String nativePlace;
-  final String familyTypeAndLocation;
-  final String familyNotes;
 
   // 6. Contact & Address
   final String contactNumber; // Phone 1
   final String contactNumber2; // Phone 2
   final String contactNumber3; // Phone 3
-  final String whatsappNumber;
   final String addressLine;
   final String city;
   final String state;
   final String country;
 
   // Optional / Legacy
-  final String preferredAgeRange;
-  final String preferredHeightRange;
-  final String preferredEducation;
-  final String preferredOccupation;
-  final String preferredLocation;
-  final String preferredOther;
-  final String aboutMe;
   final String otherDetails;
   final String adminRemarks; // Private to Admin
 
@@ -172,24 +153,18 @@ class Profile {
     this.religion = 'Hindu',
     this.caste = 'Padmashali',
     this.gotra = '',
-    this.communityDetails = '',
     required this.motherTongue,
     this.knownLanguages = '',
     this.timeOfBirth = '',
     this.placeOfBirth = '',
     this.rashi = '',
-    required this.nativePlace,
     required this.contactNumber,
     this.contactNumber2 = '',
     this.contactNumber3 = '',
-    this.whatsappNumber = '',
     this.addressLine = '',
     required this.qualification,
-    required this.institution,
-    this.educationField = '',
     required this.occupation,
     required this.employerOrBusiness,
-    this.workLocation = '',
     required this.annualIncome,
     required this.fatherNameAndOccupation,
     required this.motherNameAndOccupation,
@@ -197,18 +172,9 @@ class Profile {
     this.brotherDetails = '',
     required this.sisters,
     this.sisterDetails = '',
-    this.familyTypeAndLocation = '',
-    this.familyNotes = '',
     this.city = '',
     this.state = '',
     this.country = 'India',
-    this.preferredAgeRange = '',
-    this.preferredHeightRange = '',
-    this.preferredEducation = '',
-    this.preferredOccupation = '',
-    this.preferredLocation = '',
-    this.preferredOther = '',
-    this.aboutMe = '',
     this.otherDetails = '',
     this.adminRemarks = '',
     this.avatarAsset,
@@ -291,24 +257,18 @@ class Profile {
     String? religion,
     String? caste,
     String? gotra,
-    String? communityDetails,
     String? motherTongue,
     String? knownLanguages,
     String? timeOfBirth,
     String? placeOfBirth,
     String? rashi,
-    String? nativePlace,
     String? contactNumber,
     String? contactNumber2,
     String? contactNumber3,
-    String? whatsappNumber,
     String? addressLine,
     String? qualification,
-    String? institution,
-    String? educationField,
     String? occupation,
     String? employerOrBusiness,
-    String? workLocation,
     String? annualIncome,
     String? fatherNameAndOccupation,
     String? motherNameAndOccupation,
@@ -316,18 +276,9 @@ class Profile {
     String? brotherDetails,
     String? sisters,
     String? sisterDetails,
-    String? familyTypeAndLocation,
-    String? familyNotes,
     String? city,
     String? state,
     String? country,
-    String? preferredAgeRange,
-    String? preferredHeightRange,
-    String? preferredEducation,
-    String? preferredOccupation,
-    String? preferredLocation,
-    String? preferredOther,
-    String? aboutMe,
     String? otherDetails,
     String? adminRemarks,
     String? avatarAsset,
@@ -355,24 +306,18 @@ class Profile {
       religion: religion ?? this.religion,
       caste: caste ?? this.caste,
       gotra: gotra ?? this.gotra,
-      communityDetails: communityDetails ?? this.communityDetails,
       motherTongue: motherTongue ?? this.motherTongue,
       knownLanguages: knownLanguages ?? this.knownLanguages,
       timeOfBirth: timeOfBirth ?? this.timeOfBirth,
       placeOfBirth: placeOfBirth ?? this.placeOfBirth,
       rashi: rashi ?? this.rashi,
-      nativePlace: nativePlace ?? this.nativePlace,
       contactNumber: contactNumber ?? this.contactNumber,
       contactNumber2: contactNumber2 ?? this.contactNumber2,
       contactNumber3: contactNumber3 ?? this.contactNumber3,
-      whatsappNumber: whatsappNumber ?? this.whatsappNumber,
       addressLine: addressLine ?? this.addressLine,
       qualification: qualification ?? this.qualification,
-      institution: institution ?? this.institution,
-      educationField: educationField ?? this.educationField,
       occupation: occupation ?? this.occupation,
       employerOrBusiness: employerOrBusiness ?? this.employerOrBusiness,
-      workLocation: workLocation ?? this.workLocation,
       annualIncome: annualIncome ?? this.annualIncome,
       fatherNameAndOccupation:
           fatherNameAndOccupation ?? this.fatherNameAndOccupation,
@@ -382,84 +327,14 @@ class Profile {
       brotherDetails: brotherDetails ?? this.brotherDetails,
       sisters: sisters ?? this.sisters,
       sisterDetails: sisterDetails ?? this.sisterDetails,
-      familyTypeAndLocation:
-          familyTypeAndLocation ?? this.familyTypeAndLocation,
-      familyNotes: familyNotes ?? this.familyNotes,
       city: city ?? this.city,
       state: state ?? this.state,
       country: country ?? this.country,
-      preferredAgeRange: preferredAgeRange ?? this.preferredAgeRange,
-      preferredHeightRange: preferredHeightRange ?? this.preferredHeightRange,
-      preferredEducation: preferredEducation ?? this.preferredEducation,
-      preferredOccupation: preferredOccupation ?? this.preferredOccupation,
-      preferredLocation: preferredLocation ?? this.preferredLocation,
-      preferredOther: preferredOther ?? this.preferredOther,
-      aboutMe: aboutMe ?? this.aboutMe,
       otherDetails: otherDetails ?? this.otherDetails,
       adminRemarks: adminRemarks ?? this.adminRemarks,
       avatarAsset: avatarAsset ?? this.avatarAsset,
       photos: photos ?? this.photos,
       kundliPhoto: kundliPhoto ?? this.kundliPhoto,
-    );
-  }
-}
-
-class PaymentRecord {
-  final String id;
-  final String receiptNumber;
-  final String profileId;
-  final String customerName;
-  final double amount;
-  final DateTime paymentDate;
-  final PaymentMode paymentMode;
-  final String transactionReference;
-  final DateTime subscriptionStart;
-  final DateTime subscriptionExpiry;
-  final PaymentStatus status;
-  final String adminRemarks;
-  final String? correctionNote;
-  final bool billGenerated;
-
-  const PaymentRecord({
-    required this.id,
-    required this.receiptNumber,
-    required this.profileId,
-    required this.customerName,
-    required this.amount,
-    required this.paymentDate,
-    required this.paymentMode,
-    this.transactionReference = '',
-    required this.subscriptionStart,
-    required this.subscriptionExpiry,
-    required this.status,
-    this.adminRemarks = '',
-    this.correctionNote,
-    this.billGenerated = false,
-  });
-
-  PaymentRecord copyWith({
-    double? amount,
-    DateTime? paymentDate,
-    PaymentStatus? status,
-    String? adminRemarks,
-    String? correctionNote,
-    bool? billGenerated,
-  }) {
-    return PaymentRecord(
-      id: id,
-      receiptNumber: receiptNumber,
-      profileId: profileId,
-      customerName: customerName,
-      amount: amount ?? this.amount,
-      paymentDate: paymentDate ?? this.paymentDate,
-      paymentMode: paymentMode,
-      transactionReference: transactionReference,
-      subscriptionStart: subscriptionStart,
-      subscriptionExpiry: subscriptionExpiry,
-      status: status ?? this.status,
-      adminRemarks: adminRemarks ?? this.adminRemarks,
-      correctionNote: correctionNote ?? this.correctionNote,
-      billGenerated: billGenerated ?? this.billGenerated,
     );
   }
 }
@@ -702,6 +577,7 @@ class AdvertisementItem {
   final int id;
   final String title;
   final String imageUrl;
+  final String? thumbnailUrl;
   final int displayOrder;
   final DateTime createdAt;
 
@@ -709,6 +585,7 @@ class AdvertisementItem {
     required this.id,
     this.title = '',
     required this.imageUrl,
+    this.thumbnailUrl,
     this.displayOrder = 0,
     required this.createdAt,
   });

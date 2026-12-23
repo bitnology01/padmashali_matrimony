@@ -31,19 +31,6 @@ String formatDateTime(DateTime dt) {
   return '${formatDate(dt)}, ${hour12.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $amPm';
 }
 
-String paymentModeLabel(PaymentMode mode) {
-  switch (mode) {
-    case PaymentMode.cash:
-      return 'Cash';
-    case PaymentMode.upi:
-      return 'UPI';
-    case PaymentMode.bankTransfer:
-      return 'Bank Transfer';
-    case PaymentMode.other:
-      return 'Other';
-  }
-}
-
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -100,35 +87,6 @@ class StatusBadge extends StatelessWidget {
           label: 'Expired',
           color: AppColors.danger,
           backgroundColor: AppColors.dangerBg,
-        );
-    }
-  }
-
-  factory StatusBadge.payment(PaymentStatus status) {
-    switch (status) {
-      case PaymentStatus.paid:
-        return const StatusBadge(
-          label: 'Paid',
-          color: AppColors.success,
-          backgroundColor: AppColors.successBg,
-        );
-      case PaymentStatus.unpaid:
-        return const StatusBadge(
-          label: 'Unpaid',
-          color: AppColors.danger,
-          backgroundColor: AppColors.dangerBg,
-        );
-      case PaymentStatus.partial:
-        return const StatusBadge(
-          label: 'Partial',
-          color: AppColors.warning,
-          backgroundColor: AppColors.warningBg,
-        );
-      case PaymentStatus.refunded:
-        return const StatusBadge(
-          label: 'Refunded',
-          color: AppColors.info,
-          backgroundColor: AppColors.infoBg,
         );
     }
   }
@@ -416,9 +374,7 @@ class ProfileShowcaseCard extends StatelessWidget {
   });
 
   String get _shortCity {
-    final loc = profile.city.trim().isNotEmpty
-        ? profile.city.trim()
-        : profile.nativePlace.trim();
+    final loc = profile.city.trim();
     if (loc.isEmpty) return 'India';
     return loc.split(',').first.trim();
   }

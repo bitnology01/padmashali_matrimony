@@ -16,12 +16,9 @@ from app.models import (
     MatchRequest,
     MatchRequestStatus,
     Notification,
-    Payment,
-    PaymentStatus,
     Profile,
     ProfileImage,
     ProfileStatus,
-    Receipt,
     SharedProfile,
     Subscription,
     SubscriptionStatus,
@@ -41,9 +38,6 @@ from app.schemas.schemas import (
     AppSettingsUpdate,
     CompanyDetailOut,
     MatchRequestOut,
-    PaymentCreate,
-    PaymentOut,
-    PaymentStatusUpdate,
     ProfileStatusUpdate,
     SharedProfileCreate,
     SharedProfileOut,
@@ -51,10 +45,13 @@ from app.schemas.schemas import (
 )
 from app.services.audit_service import log_admin_action
 from app.services.cloudinary_service import (
+    AD_MAX_DIMENSION,
+    AD_MAX_IMAGE_BYTES,
     MAX_IMAGE_BYTES,
     attach_signed_urls_to_profile,
     compress_image_to_limit,
     delete_profile_image,
+    get_signed_ad_banner_url,
     get_signed_image_url,
     upload_profile_image,
 )
@@ -139,7 +136,7 @@ def create_account_and_profile(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Atomically create User, Profile, Subscription, optional Payment + Receipt, and Audit Log."""
+    """Atomically create User, Profile, Subscription, and Audit Log."""
     import logging
 
     try:
@@ -197,28 +194,21 @@ def create_account_and_profile(
         db.flush()
 
         app_settings = db.query(AppSetting).first()
-        start_date = payload.subscription_start_date or payload.payment_date or ist_today()
+        start_date = payload.subscription_start_date or ist_today()
         if payload.subscription_expiry_date is not None:
             expiry_date = payload.subscription_expiry_date
         else:
             sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
             expiry_date = start_date + timedelta(days=sub_days)
 
-        initial_sub_status = (
-            SubscriptionStatus.CANCELLED
-            if payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED)
-            else SubscriptionStatus.ACTIVE
-        )
         subscription = Subscription(
             user_id=user.id,
             start_date=start_date,
             expiry_date=expiry_date,
-            subscription_status=initial_sub_status,
+            subscription_status=SubscriptionStatus.ACTIVE,
         )
         db.add(subscription)
         db.flush()
-
-        receipt_number = None
 
         log_admin_action(
             db,
@@ -236,7 +226,6 @@ def create_account_and_profile(
             username=username,
             temporary_password=temp_password,
             subscription_expiry=expiry_date,
-            receipt_number=receipt_number,
         )
     except HTTPException:
         raise
@@ -652,205 +641,6 @@ def reject_match_request_by_admin(
     return req
 
 
-@router.post("/payments", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
-def record_payment(
-    payload: PaymentCreate,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    """Record a new offline payment/renewal, create subscription + receipt, and audit log."""
-    user = db.get(User, payload.user_id)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-
-    app_settings = db.query(AppSetting).first()
-    sub_days = payload.subscription_days or (app_settings.default_subscription_days if app_settings else 365)
-    expiry_date = payload.payment_date + timedelta(days=sub_days)
-
-    sub_status = (
-        SubscriptionStatus.CANCELLED
-        if payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED)
-        else SubscriptionStatus.ACTIVE
-    )
-    sub = Subscription(
-        user_id=user.id,
-        start_date=payload.payment_date,
-        expiry_date=expiry_date,
-        subscription_status=sub_status,
-    )
-    db.add(sub)
-    db.flush()
-
-    payment = Payment(
-        user_id=user.id,
-        subscription_id=sub.id,
-        amount=payload.amount,
-        payment_date=payload.payment_date,
-        payment_mode=payload.payment_mode,
-        transaction_reference=payload.transaction_reference,
-        payment_status=payload.payment_status,
-        admin_remarks=payload.admin_remarks,
-        created_by=current_user.id,
-    )
-    db.add(payment)
-    db.flush()
-
-    receipt_number = f"RCPT-{payload.payment_date.strftime('%Y%m%d')}-{payment.id:05d}"
-    db.add(Receipt(payment_id=payment.id, receipt_number=receipt_number))
-    log_admin_action(db, current_user.id, "RECORD_PAYMENT", user.username, {"amount": str(payload.amount)})
-    create_notification(
-        db,
-        user_id=user.id,
-        title="Payment Recorded",
-        message=(
-            f"Payment of ₹{payload.amount} ({payload.payment_status.value}) recorded. "
-            f"Receipt: {receipt_number}. Subscription valid until {expiry_date.strftime('%d %b %Y')}."
-        ),
-        notification_type="PAYMENT_RECORDED",
-    )
-    db.commit()
-    db.refresh(payment)
-    return payment
-
-
-@router.get("/payments", response_model=list[PaymentOut])
-def list_payments(
-    skip: int = 0,
-    limit: int = Query(default=50, le=500),
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    """Payments are deprecated; return empty list."""
-    return []
-
-
-@router.patch("/payments/{payment_id}/status", response_model=PaymentOut)
-def update_payment_status(
-    payment_id: int,
-    payload: PaymentStatusUpdate,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    """Toggle/update payment status (Paid / Unpaid) and sync linked subscription."""
-    payment = db.get(Payment, payment_id)
-    if not payment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
-
-    payment.payment_status = payload.payment_status
-
-    if payment.subscription_id:
-        sub = db.get(Subscription, payment.subscription_id)
-        if sub:
-            if payload.payment_status == PaymentStatus.PAID:
-                sub.subscription_status = SubscriptionStatus.ACTIVE
-            elif payload.payment_status in (PaymentStatus.UNPAID, PaymentStatus.REFUNDED):
-                sub.subscription_status = SubscriptionStatus.CANCELLED
-
-    user = db.get(User, payment.user_id)
-    if user:
-        create_notification(
-            db,
-            user_id=user.id,
-            title="Payment Status Updated",
-            message=f"Your payment status has been updated to {payload.payment_status.value}.",
-            notification_type="PAYMENT_STATUS_UPDATED",
-        )
-        log_admin_action(
-            db,
-            current_user.id,
-            "UPDATE_PAYMENT_STATUS",
-            user.username,
-            {"payment_id": payment.id, "payment_status": payload.payment_status.value},
-        )
-
-    db.commit()
-    db.refresh(payment)
-    return payment
-
-
-@router.post("/payments/{payment_id}/generate-bill", response_model=PaymentOut)
-def generate_bill(
-    payment_id: int,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    """Mark a payment's digital bill as generated after verifying admin digital signature is uploaded."""
-    payment = db.get(Payment, payment_id)
-    if not payment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
-
-    company = db.query(CompanyDetail).first()
-    if not company or not (company.digital_signature_url or "").strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Digital signature is not uploaded. Please upload admin signature in Settings before generating the bill.",
-        )
-
-    payment.bill_generated = True
-    log_admin_action(
-        db,
-        current_user.id,
-        "GENERATE_BILL",
-        f"payment:{payment.id}",
-        {"payment_id": payment.id},
-    )
-    create_notification(
-        db,
-        payment.user_id,
-        title="Digital Bill Ready",
-        message="Your digital payment bill has been generated by Admin. You can now download it in the Payment section.",
-        notification_type="BILL_GENERATED",
-    )
-    db.commit()
-    db.refresh(payment)
-    return payment
-
-
-@router.delete("/payments/{payment_id}")
-def delete_payment(
-    payment_id: int,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    """Permanently delete a payment record, its receipt, and its unreferenced subscription."""
-    payment = db.get(Payment, payment_id)
-    if not payment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
-
-    sub_id = payment.subscription_id
-    db.query(Receipt).filter(Receipt.payment_id == payment_id).delete(
-        synchronize_session=False
-    )
-    log_admin_action(
-        db,
-        current_user.id,
-        "DELETE_PAYMENT",
-        f"payment:{payment_id}",
-        {
-            "payment_id": payment_id,
-            "user_id": payment.user_id,
-            "subscription_id": sub_id,
-            "amount": str(payment.amount),
-        },
-    )
-    db.delete(payment)
-    db.flush()
-
-    if sub_id is not None:
-        remaining = (
-            db.query(Payment)
-            .filter(Payment.subscription_id == sub_id)
-            .count()
-        )
-        if remaining == 0:
-            sub = db.get(Subscription, sub_id)
-            if sub:
-                db.delete(sub)
-
-    db.commit()
-    return {"detail": "Payment deleted"}
-
-
 @router.get("/subscriptions", response_model=list[SubscriptionOut])
 def list_subscriptions(
     status_filter: SubscriptionStatus | None = None,
@@ -1074,17 +864,12 @@ async def ocr_biodata(
         '  "sisters": "number of sisters as digits if mentioned, else empty string",\n'
         '  "sister_details": "names/marital/occupation details of sisters if mentioned",\n'
         '  "siblings": "summary of brothers and sisters if unsplit",\n'
-        '  "native_place": "",\n'
-        '  "city": "city or town extracted/inferred from address or native place, else empty string",\n'
+        '  "city": "city or town extracted/inferred from address, else empty string",\n'
         '  "state": "state or province extracted/inferred from city or address, else empty string",\n'
         '  "country": "country extracted/inferred from city/state/address (e.g. India), else empty string",\n'
-        '  "family_type_and_location": "",\n'
-        '  "family_notes": "maternal uncle (mama), grandfather, or other family details if mentioned",\n'
         '  "address_line": "",\n'
         '  "contact_phones": ["list of all distinct phone/mobile numbers found in the image (up to 3, 10-digit numbers where possible)"],\n'
-        '  "contact_phone": "first phone number if found, else empty string",\n'
-        '  "about_me": "",\n'
-        '  "partner_preferences": ""\n'
+        '  "contact_phone": "first phone number if found, else empty string"\n'
         "}"
     )
 
@@ -1292,15 +1077,19 @@ MAX_ADVERTISEMENTS = 10
 
 def _serialize_advertisement(ad: Advertisement) -> AdvertisementOut:
     url = ad.image_url
+    thumb_url = ad.image_url
     if ad.cloudinary_public_id:
         try:
             url = get_signed_image_url(ad.cloudinary_public_id)
+            thumb_url = get_signed_ad_banner_url(ad.cloudinary_public_id) or url
         except Exception:
             url = ad.image_url
+            thumb_url = ad.image_url
     return AdvertisementOut(
         id=ad.id,
         title=ad.title,
         image_url=url,
+        thumbnail_url=thumb_url,
         display_order=ad.display_order,
         created_at=ad.created_at,
     )
@@ -1319,14 +1108,17 @@ async def _upload_ad_bytes(file: UploadFile) -> tuple[str, str]:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Advertisement image must be non-empty",
         )
-    if len(raw) > MAX_IMAGE_BYTES:
-        try:
-            raw = compress_image_to_limit(raw, MAX_IMAGE_BYTES)
-        except Exception:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Advertisement image exceeds 5 MB and could not be compressed",
-            )
+    try:
+        raw = compress_image_to_limit(
+            raw,
+            max_bytes=AD_MAX_IMAGE_BYTES,
+            max_dimension=AD_MAX_DIMENSION,
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Advertisement image could not be compressed below the size limit",
+        )
 
     from app.core.config import get_settings
 
@@ -1336,6 +1128,8 @@ async def _upload_ad_bytes(file: UploadFile) -> tuple[str, str]:
             raw,
             folder="advertisements",
             is_private=True,
+            max_bytes=AD_MAX_IMAGE_BYTES,
+            max_dimension=AD_MAX_DIMENSION,
         )
         return public_id, url
 

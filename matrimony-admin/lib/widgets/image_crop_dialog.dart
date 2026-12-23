@@ -45,7 +45,7 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
   ui.Image? _image;
   bool _cropping = false;
   bool _editMode = true;
-  Rect _crop = const Rect.fromLTRB(0.05, 0.05, 0.95, 0.95);
+  Rect _crop = const Rect.fromLTRB(0.0, 0.0, 1.0, 1.0);
   _DragMode _dragMode = _DragMode.none;
 
   @override
@@ -60,7 +60,7 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
         final prev = _image;
         setState(() {
           _image = img;
-          _crop = const Rect.fromLTRB(0.05, 0.05, 0.95, 0.95);
+          _crop = const Rect.fromLTRB(0.0, 0.0, 1.0, 1.0);
           _editMode = true;
         });
         prev?.dispose();
@@ -191,7 +191,7 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
     if (mounted) {
       setState(() {
         _image = rotated;
-        _crop = const Rect.fromLTRB(0.05, 0.05, 0.95, 0.95);
+        _crop = const Rect.fromLTRB(0.0, 0.0, 1.0, 1.0);
       });
       old.dispose();
     } else {
@@ -323,62 +323,99 @@ class _ImageCropScreenState extends State<_ImageCropScreen> {
                   bottom: BorderSide(color: Color(0xFF334155)),
                 ),
               ),
-              child: Row(
-                children: [
-                  IconButton(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isCompact = constraints.maxWidth < 600;
+                  final closeBtn = IconButton(
                     icon: const Icon(Icons.close, color: Colors.white, size: 22),
-                    onPressed: _cropping ? null : () => Navigator.of(context).pop(),
+                    onPressed:
+                        _cropping ? null : () => Navigator.of(context).pop(),
                     padding: const EdgeInsets.all(4),
                     constraints: const BoxConstraints(),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  );
+                  final titleText = Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  );
+                  final rotatePill = _topActionPill(
+                    icon: Icons.rotate_right,
+                    label: 'Rotate',
+                    tooltip: 'Rotate 90°',
+                    onTap: img == null || _cropping ? null : _rotateCurrentImage,
+                  );
+                  final resetPill = _topActionPill(
+                    icon: Icons.rotate_left,
+                    label: 'Reset',
+                    tooltip: 'Reset orientation and crop',
+                    onTap: img == null || _cropping ? null : _resetImage,
+                  );
+                  final editPill = _topActionPill(
+                    icon: Icons.edit_outlined,
+                    label: isCompact ? (_editMode ? 'Lock' : 'Crop') : null,
+                    tooltip: _editMode ? 'Lock crop area' : 'Adjust crop area',
+                    active: _editMode,
+                    onTap: img == null || _cropping
+                        ? null
+                        : () => setState(() => _editMode = !_editMode),
+                  );
+                  final donePill = _topActionPill(
+                    icon: Icons.check,
+                    label: _cropping ? '...' : 'Done',
+                    backgroundColor: const Color(0xFF0284C7),
+                    onTap: img == null || _cropping ? null : _confirmAndSave,
+                  );
+
+                  if (isCompact) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            closeBtn,
+                            const SizedBox(width: 8),
+                            Expanded(child: titleText),
+                            const SizedBox(width: 8),
+                            donePill,
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            rotatePill,
+                            const SizedBox(width: 8),
+                            resetPill,
+                            const SizedBox(width: 8),
+                            editPill,
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Row(
                     children: [
-                      _topActionPill(
-                        icon: Icons.rotate_right,
-                        label: 'Rotate',
-                        tooltip: 'Rotate 90°',
-                        onTap: img == null || _cropping ? null : _rotateCurrentImage,
-                      ),
-                      _topActionPill(
-                        icon: Icons.rotate_left,
-                        label: 'Reset',
-                        tooltip: 'Reset orientation and crop',
-                        onTap: img == null || _cropping ? null : _resetImage,
-                      ),
-                      _topActionPill(
-                        icon: Icons.edit_outlined,
-                        tooltip: _editMode ? 'Lock crop area' : 'Adjust crop area',
-                        active: _editMode,
-                        onTap: img == null || _cropping
-                            ? null
-                            : () => setState(() => _editMode = !_editMode),
-                      ),
-                      _topActionPill(
-                        icon: Icons.check,
-                        label: _cropping ? '...' : 'Done',
-                        backgroundColor: const Color(0xFF0284C7),
-                        onTap: img == null || _cropping ? null : _confirmAndSave,
-                      ),
+                      closeBtn,
+                      const SizedBox(width: 10),
+                      Expanded(child: titleText),
+                      const SizedBox(width: 10),
+                      rotatePill,
+                      const SizedBox(width: 8),
+                      resetPill,
+                      const SizedBox(width: 8),
+                      editPill,
+                      const SizedBox(width: 8),
+                      donePill,
                     ],
-                  ),
-                ],
+                  );
+                },
               ),
             ),
             Expanded(

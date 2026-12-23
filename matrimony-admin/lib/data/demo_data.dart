@@ -12,7 +12,6 @@ class DemoStore extends ChangeNotifier {
   final ApiClient _api = ApiClient.instance;
 
   final List<Profile> _profiles = [];
-  final List<PaymentRecord> _payments = [];
   final List<MatchRequest> _requests = [];
   final List<SharedProfileRecord> _sharedProfiles = [];
   final List<AdvertisementItem> _advertisements = [];
@@ -46,7 +45,6 @@ class DemoStore extends ChangeNotifier {
       _profiles.where((p) => p.gender == ProfileGender.bride).toList();
   List<Profile> get grooms =>
       _profiles.where((p) => p.gender == ProfileGender.groom).toList();
-  List<PaymentRecord> get payments => List.unmodifiable(_payments);
   List<MatchRequest> get requests => List.unmodifiable(_requests);
   List<SharedProfileRecord> get sharedProfiles =>
       List.unmodifiable(_sharedProfiles);
@@ -84,9 +82,6 @@ class DemoStore extends ChangeNotifier {
     return null;
   }
 
-  List<PaymentRecord> paymentsForProfile(String profileId) =>
-      _payments.where((p) => p.profileId == profileId).toList();
-
   bool hasSubscriptionForUser(int? userId) =>
       userId != null && _subscribedUserIds.contains(userId);
 
@@ -100,13 +95,8 @@ class DemoStore extends ChangeNotifier {
     return '$prefix$count';
   }
 
-  String nextReceiptNumber() {
-    return 'RCPT-${DateTime.now().year}-${(1 + _payments.length).toString().padLeft(5, '0')}';
-  }
-
   void clearAll() {
     _profiles.clear();
-    _payments.clear();
     _requests.clear();
     _sharedProfiles.clear();
     _advertisements.clear();
@@ -221,47 +211,7 @@ class DemoStore extends ChangeNotifier {
               .compareTo(b.uniqueId.trim().toLowerCase());
         });
 
-      // 4. Payments
-      final paymentsRaw = (results[3] as List?) ?? const [];
-      _payments
-        ..clear()
-        ..addAll(paymentsRaw.map((item) {
-          final m = (item as Map).cast<String, dynamic>();
-          final userId = (m['user_id'] as num?)?.toInt();
-          final subId = (m['subscription_id'] as num?)?.toInt();
-          final profile = getProfileByUserId(userId);
-          final sub = subId != null ? subById[subId] : null;
-          final payDate = BackendMapper.parseDate(m['payment_date']);
-          final subStart = sub != null
-              ? BackendMapper.parseDate(sub['start_date'], fallback: payDate)
-              : payDate;
-          final subExpiry = sub != null
-              ? BackendMapper.parseDate(sub['expiry_date'],
-                  fallback: payDate.add(const Duration(days: 365)))
-              : payDate.add(const Duration(days: 365));
-          final idInt = (m['id'] as num?)?.toInt() ?? 0;
-          final dateTag =
-              '${payDate.year}${payDate.month.toString().padLeft(2, '0')}${payDate.day.toString().padLeft(2, '0')}';
-
-          return PaymentRecord(
-            id: idInt.toString(),
-            receiptNumber: 'RCPT-$dateTag-${idInt.toString().padLeft(5, '0')}',
-            profileId: profile?.id ?? 'USR-$userId',
-            customerName: profile?.fullName ?? 'User #$userId',
-            amount: double.tryParse(m['amount']?.toString() ?? '0') ?? 0,
-            paymentDate: payDate,
-            paymentMode: BackendMapper.parsePaymentMode(m['payment_mode']),
-            transactionReference:
-                (m['transaction_reference'] ?? '').toString(),
-            subscriptionStart: subStart,
-            subscriptionExpiry: subExpiry,
-            status: BackendMapper.parsePaymentStatus(m['payment_status']),
-            adminRemarks: (m['admin_remarks'] ?? '').toString(),
-            billGenerated: m['bill_generated'] as bool? ?? false,
-          );
-        }));
-
-      // 5. Matchmaking requests
+      // 4. Matchmaking requests
       final reqsRaw = (results[4] as List?) ?? const [];
       _requests
         ..clear()
@@ -418,6 +368,7 @@ class DemoStore extends ChangeNotifier {
             id: (m['id'] as num?)?.toInt() ?? 0,
             title: (m['title'] ?? '').toString(),
             imageUrl: (m['image_url'] ?? '').toString(),
+            thumbnailUrl: (m['thumbnail_url'] as String?)?.trim(),
             displayOrder: (m['display_order'] as num?)?.toInt() ?? 0,
             createdAt: BackendMapper.parseDate(m['created_at']),
           );
@@ -446,13 +397,10 @@ class DemoStore extends ChangeNotifier {
   Future<
       ({
         Profile profile,
-        PaymentRecord? payment,
         String tempPassword,
-        String? receiptNumber,
         List<String> uploadWarnings,
       })> createAccountRemote({
     required Profile profile,
-    PaymentRecord? payment,
     int? subscriptionDays,
     DateTime? subscriptionStartDate,
     DateTime? subscriptionExpiryDate,
@@ -518,9 +466,7 @@ class DemoStore extends ChangeNotifier {
     final createdProfile = getProfileByBackendId(createdProfileId) ?? profile;
     return (
       profile: createdProfile,
-      payment: payment,
       tempPassword: (resp['temporary_password'] ?? '').toString(),
-      receiptNumber: resp['receipt_number']?.toString(),
       uploadWarnings: uploadWarnings,
     );
   }
@@ -680,47 +626,6 @@ class DemoStore extends ChangeNotifier {
     await loadAllFromBackend();
   }
 
-  Future<void> recordPaymentRemote({
-    required Profile profile,
-    required double amount,
-    required DateTime paymentDate,
-    required PaymentMode paymentMode,
-    String transactionReference = '',
-    PaymentStatus status = PaymentStatus.paid,
-    int? subscriptionDays,
-    String adminRemarks = '',
-  }) async {
-    if (profile.userId == null) {
-      throw const ApiException('Missing backend user ID for this profile');
-    }
-    await _api.post('/api/admin/payments', body: {
-      'user_id': profile.userId,
-      'amount': amount,
-      'payment_date': BackendMapper.toIsoDate(paymentDate),
-      'payment_mode': BackendMapper.paymentModeToApi(paymentMode),
-      'transaction_reference': transactionReference.trim().isEmpty
-          ? null
-          : transactionReference.trim(),
-      'payment_status': BackendMapper.paymentStatusToApi(status),
-      if (subscriptionDays != null) 'subscription_days': subscriptionDays,
-      if (adminRemarks.trim().isNotEmpty) 'admin_remarks': adminRemarks.trim(),
-    });
-    await loadAllFromBackend();
-  }
-
-  Future<void> updatePaymentStatusRemote(
-      String paymentId, PaymentStatus status) async {
-    final idInt = int.tryParse(paymentId);
-    if (idInt == null) {
-      throw const ApiException('Invalid payment ID');
-    }
-    await _api.updatePaymentStatus(
-      idInt,
-      BackendMapper.paymentStatusToApi(status),
-    );
-    await loadAllFromBackend();
-  }
-
   Future<void> updateSettingsRemote(AppSettingsData next) async {
     await _api.put('/api/admin/settings', body: {
       'default_subscription_days': next.defaultSubscriptionDays,
@@ -811,43 +716,6 @@ class DemoStore extends ChangeNotifier {
     _requests[idx] =
         _requests[idx].copyWith(flaggedUnusual: !_requests[idx].flaggedUnusual);
     notifyListeners();
-  }
-
-  void addPaymentCorrection(
-      String paymentId, String note, PaymentStatus status) {
-    final idx = _payments.indexWhere((p) => p.id == paymentId);
-    if (idx == -1) return;
-    _payments[idx] = _payments[idx].copyWith(
-      status: status,
-      correctionNote: note,
-    );
-    notifyListeners();
-  }
-
-  Future<void> generateBillRemote(PaymentRecord payment) async {
-    final numericId = int.tryParse(payment.id);
-    if (numericId == null) {
-      throw StateError('Payment ID is missing.');
-    }
-    await _api.generateBill(numericId);
-    final idx = _payments.indexWhere((p) => p.id == payment.id);
-    if (idx != -1) {
-      _payments[idx] = _payments[idx].copyWith(billGenerated: true);
-      notifyListeners();
-    }
-    await loadAllFromBackend();
-  }
-
-  Future<void> deletePaymentRemote(String paymentId) async {
-    final numericId = int.tryParse(paymentId);
-    if (numericId != null) {
-      await _api.deletePayment(numericId);
-    }
-    _payments.removeWhere((p) => p.id == paymentId);
-    notifyListeners();
-    if (numericId != null) {
-      await loadAllFromBackend();
-    }
   }
 
   Future<void> uploadAdvertisementRemote(

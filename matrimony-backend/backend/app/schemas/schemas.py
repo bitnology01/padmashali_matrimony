@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models import MatchRequestStatus, PaymentMode, PaymentStatus, ProfileStatus, SubscriptionStatus, UserRole
+from app.models import MatchRequestStatus, ProfileStatus, SubscriptionStatus, UserRole
 
 
 # ---------------------------------------------------------------------------
@@ -91,16 +91,13 @@ class ProfileBase(BaseModel):
     contact_number: str | None = None
     contact_number_2: str | None = None
     contact_number_3: str | None = None
-    whatsapp_number: str | None = None
     education: str | None = None
     occupation: str | None = None
+    employer_or_business: str | None = None
     income: str | Decimal | None = None
     address: dict[str, Any] | None = None
     horoscope_details: dict[str, Any] | None = None
     family_details: dict[str, Any] | None = None
-    lifestyle_details: dict[str, Any] | None = None
-    partner_preferences: dict[str, Any] | None = None
-    about_me: str | None = None
     other_details: str | None = None
 
     @field_validator("income", mode="before")
@@ -126,14 +123,13 @@ class UserProfileUpdate(BaseModel):
     contact_number: str | None = None
     contact_number_2: str | None = None
     contact_number_3: str | None = None
-    whatsapp_number: str | None = None
     education: str | None = None
     occupation: str | None = None
+    employer_or_business: str | None = None
     income: str | Decimal | None = None
     address: dict[str, Any] | None = None
     horoscope_details: dict[str, Any] | None = None
     family_details: dict[str, Any] | None = None
-    lifestyle_details: dict[str, Any] | None = None
     other_details: str | None = None
 
     @field_validator("income", mode="before")
@@ -164,7 +160,6 @@ class AdminProfileOut(ProfilePublicOut):
     current_password: str | None = None
     is_logged_in: bool = False
     admin_remarks: str | None = None
-    bill_generated: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -183,12 +178,6 @@ class AdminCreateAccountRequest(BaseModel):
     mobile_number: str | None = Field(default=None, max_length=20)
     profile: ProfileBase
     admin_remarks: str | None = None
-    # Optional initial payment & subscription
-    amount: Decimal | None = Field(default=None, ge=0)
-    payment_date: date | None = None
-    payment_mode: PaymentMode = PaymentMode.CASH
-    transaction_reference: str | None = None
-    payment_status: PaymentStatus = PaymentStatus.PAID
     subscription_days: int | None = Field(default=None, ge=1, le=3650)
     subscription_start_date: date | None = None
     subscription_expiry_date: date | None = None
@@ -201,7 +190,6 @@ class AdminCreateAccountResponse(BaseModel):
     username: str
     temporary_password: str  # Shown once at creation
     subscription_expiry: date
-    receipt_number: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -229,41 +217,8 @@ class MatchRequestOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Payments, Subscriptions & Receipts
+# Subscriptions
 # ---------------------------------------------------------------------------
-class PaymentCreate(BaseModel):
-    user_id: int
-    amount: Decimal = Field(..., ge=0)
-    payment_date: date
-    payment_mode: PaymentMode
-    transaction_reference: str | None = None
-    payment_status: PaymentStatus = PaymentStatus.PAID
-    subscription_days: int | None = Field(default=None, ge=1, le=3650)
-    subscription_start_date: date | None = None
-    subscription_expiry_date: date | None = None
-    admin_remarks: str | None = None
-
-
-class PaymentStatusUpdate(BaseModel):
-    payment_status: PaymentStatus
-
-
-class PaymentOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    user_id: int
-    subscription_id: int | None = None
-    amount: Decimal
-    payment_date: date
-    payment_mode: PaymentMode
-    transaction_reference: str | None = None
-    payment_status: PaymentStatus
-    admin_remarks: str | None = None
-    bill_generated: bool = False
-    created_at: datetime
-
-
 class SubscriptionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -352,6 +307,7 @@ class AdvertisementOut(BaseModel):
     id: int
     title: str | None = None
     image_url: str
+    thumbnail_url: str | None = None
     display_order: int = 0
     created_at: datetime
 

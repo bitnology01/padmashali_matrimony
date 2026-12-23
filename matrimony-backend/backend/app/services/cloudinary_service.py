@@ -7,6 +7,10 @@ from app.core.config import get_settings
 
 MAX_IMAGE_BYTES = 450 * 1024  # 450 KB
 MAX_IMAGE_DIMENSION = 1400  # Max width/height in px
+AD_MAX_IMAGE_BYTES = 200 * 1024  # 200 KB for advertisement banners
+AD_MAX_DIMENSION = 1200  # Max width/height in px for ads
+AD_BANNER_WIDTH = 640
+AD_BANNER_QUALITY = 75
 SIGNED_URL_WINDOW_SECONDS = 86400  # 24-hour fixed window for cacheable signed URLs
 DETAIL_IMAGE_WIDTH = 1080
 DETAIL_IMAGE_QUALITY = 85
@@ -102,6 +106,8 @@ def upload_profile_image(
     public_id: str | None = None,
     overwrite: bool = False,
     is_private: bool = True,
+    max_bytes: int = MAX_IMAGE_BYTES,
+    max_dimension: int = MAX_IMAGE_DIMENSION,
 ) -> tuple[str, str]:
     """Upload an image to ImageKit and return (stored_id, url).
 
@@ -112,7 +118,11 @@ def upload_profile_image(
     if _imagekit_client is None:
         raise RuntimeError("ImageKit is not configured. Set IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT.")
 
-    file_bytes = compress_image_to_limit(file_bytes)
+    file_bytes = compress_image_to_limit(
+        file_bytes,
+        max_bytes=max_bytes,
+        max_dimension=max_dimension,
+    )
 
     norm_folder = "/" + folder.strip("/")
     target_folder = norm_folder
@@ -233,6 +243,19 @@ def get_signed_thumbnail_url(
         expires_in_seconds=expires_in_seconds,
         width=THUMBNAIL_IMAGE_WIDTH,
         quality=THUMBNAIL_IMAGE_QUALITY,
+    )
+
+
+def get_signed_ad_banner_url(
+    public_id: str,
+    expires_in_seconds: int | None = None,
+) -> str:
+    """Generate a compressed signed ImageKit URL for rotating advertisement banners."""
+    return get_signed_image_url(
+        public_id,
+        expires_in_seconds=expires_in_seconds,
+        width=AD_BANNER_WIDTH,
+        quality=AD_BANNER_QUALITY,
     )
 
 

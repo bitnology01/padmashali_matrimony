@@ -102,61 +102,6 @@ class BackendMapper {
     }
   }
 
-  static PaymentMode parsePaymentMode(dynamic value) {
-    switch ((value ?? '').toString().toLowerCase()) {
-      case 'cash':
-        return PaymentMode.cash;
-      case 'upi':
-        return PaymentMode.upi;
-      case 'bank transfer':
-      case 'bank_transfer':
-        return PaymentMode.bankTransfer;
-      default:
-        return PaymentMode.other;
-    }
-  }
-
-  static String paymentModeToApi(PaymentMode mode) {
-    switch (mode) {
-      case PaymentMode.cash:
-        return 'Cash';
-      case PaymentMode.upi:
-        return 'UPI';
-      case PaymentMode.bankTransfer:
-        return 'Bank Transfer';
-      case PaymentMode.other:
-        return 'Other';
-    }
-  }
-
-  static PaymentStatus parsePaymentStatus(dynamic value) {
-    switch ((value ?? '').toString().toLowerCase()) {
-      case 'paid':
-        return PaymentStatus.paid;
-      case 'unpaid':
-        return PaymentStatus.unpaid;
-      case 'partial':
-        return PaymentStatus.partial;
-      case 'refunded':
-        return PaymentStatus.refunded;
-      default:
-        return PaymentStatus.paid;
-    }
-  }
-
-  static String paymentStatusToApi(PaymentStatus status) {
-    switch (status) {
-      case PaymentStatus.paid:
-        return 'Paid';
-      case PaymentStatus.unpaid:
-        return 'Unpaid';
-      case PaymentStatus.partial:
-        return 'Partial';
-      case PaymentStatus.refunded:
-        return 'Refunded';
-    }
-  }
-
   static MatchRequestStatus parseMatchStatus(dynamic value) {
     switch ((value ?? '').toString().toUpperCase()) {
       case 'ADMIN_PENDING':
@@ -193,10 +138,8 @@ class BackendMapper {
     final gender = genderStr == 'GROOM' ? ProfileGender.groom : ProfileGender.bride;
     final profileCode = (json['profile_code'] ?? '').toString();
     final family = (json['family_details'] as Map?)?.cast<String, dynamic>() ?? {};
-    final prefs = (json['partner_preferences'] as Map?)?.cast<String, dynamic>() ?? {};
     final address = (json['address'] as Map?)?.cast<String, dynamic>() ?? {};
     final horoscope = (json['horoscope_details'] as Map?)?.cast<String, dynamic>() ?? {};
-    final lifestyle = (json['lifestyle_details'] as Map?)?.cast<String, dynamic>() ?? {};
 
     final imagesRaw = (json['images'] as List?) ?? const [];
     ProfilePhoto? kundliPhoto;
@@ -257,7 +200,6 @@ class BackendMapper {
       religion: (json['religion'] ?? 'Hindu').toString(),
       caste: (json['caste'] ?? 'Padmashali').toString(),
       gotra: (json['gotra'] ?? '').toString(),
-      communityDetails: (json['community_details'] ?? '').toString(),
       motherTongue: (json['mother_tongue'] ?? '').toString(),
       knownLanguages: (json['known_languages'] ?? '').toString(),
       timeOfBirth: (horoscope['time_of_birth'] ?? '')
@@ -269,18 +211,13 @@ class BackendMapper {
           ),
       placeOfBirth: (horoscope['place_of_birth'] ?? '').toString(),
       rashi: (horoscope['rashi'] ?? '').toString(),
-      nativePlace: (json['native_place'] ?? '').toString(),
       contactNumber: (json['contact_number'] ?? '').toString(),
       contactNumber2: (json['contact_number_2'] ?? '').toString(),
       contactNumber3: (json['contact_number_3'] ?? '').toString(),
-      whatsappNumber: (json['whatsapp_number'] ?? '').toString(),
       addressLine: (address['full_address'] ?? '').toString(),
       qualification: (json['education'] ?? '').toString(),
-      institution: (json['institution'] ?? '').toString(),
-      educationField: (json['education_field'] ?? '').toString(),
       occupation: (json['occupation'] ?? '').toString(),
       employerOrBusiness: (json['employer_or_business'] ?? '').toString(),
-      workLocation: (json['work_location'] ?? '').toString(),
       annualIncome: formatIncome(json['income']),
       fatherNameAndOccupation: (family['father'] ?? '').toString(),
       motherNameAndOccupation: (family['mother'] ?? '').toString(),
@@ -288,18 +225,9 @@ class BackendMapper {
       brotherDetails: (family['brother_details'] ?? '').toString(),
       sisters: (family['sisters'] ?? '').toString(),
       sisterDetails: (family['sister_details'] ?? '').toString(),
-      familyTypeAndLocation: (family['family_type_and_location'] ?? '').toString(),
-      familyNotes: (family['family_notes'] ?? '').toString(),
-      city: (address['city'] ?? lifestyle['city'] ?? '').toString(),
-      state: (address['state'] ?? lifestyle['state'] ?? '').toString(),
-      country: (address['country'] ?? lifestyle['country'] ?? 'India').toString(),
-      preferredAgeRange: (prefs['age_range'] ?? '').toString(),
-      preferredHeightRange: (prefs['height_range'] ?? '').toString(),
-      preferredEducation: (prefs['education'] ?? '').toString(),
-      preferredOccupation: (prefs['occupation'] ?? '').toString(),
-      preferredLocation: (prefs['location'] ?? '').toString(),
-      preferredOther: (prefs['other'] ?? '').toString(),
-      aboutMe: (json['about_me'] ?? '').toString(),
+      city: (address['city'] ?? '').toString(),
+      state: (address['state'] ?? '').toString(),
+      country: (address['country'] ?? 'India').toString(),
       otherDetails: (json['other_details'] ?? '').toString(),
       adminRemarks: (json['admin_remarks'] ?? '').toString(),
       photos: photos,
@@ -314,11 +242,6 @@ class BackendMapper {
     final state = p.state.trim();
     final country = p.country.trim();
 
-    final communitySummary = [p.religion, p.caste, p.gotra]
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .join(' • ');
-
     return {
       'full_name': p.fullName.trim(),
       'unique_id': nonEmpty(p.uniqueId),
@@ -328,21 +251,14 @@ class BackendMapper {
       'religion': nonEmpty(p.religion),
       'caste': nonEmpty(p.caste),
       'gotra': nonEmpty(p.gotra),
-      'community_details': nonEmpty(
-          communitySummary.isNotEmpty ? communitySummary : p.communityDetails),
       'mother_tongue': nonEmpty(p.motherTongue),
       'known_languages': nonEmpty(p.knownLanguages),
-      'native_place': nonEmpty(p.nativePlace),
       'contact_number': nonEmpty(p.contactNumber),
       'contact_number_2': nonEmpty(p.contactNumber2),
       'contact_number_3': nonEmpty(p.contactNumber3),
-      'whatsapp_number': nonEmpty(p.whatsappNumber),
       'education': nonEmpty(p.qualification),
-      'institution': nonEmpty(p.institution),
-      'education_field': nonEmpty(p.educationField),
       'occupation': nonEmpty(p.occupation),
       'employer_or_business': nonEmpty(p.employerOrBusiness),
-      'work_location': nonEmpty(p.workLocation),
       'income': nonEmpty(p.annualIncome),
       'address': {
         'full_address': p.addressLine.trim(),
@@ -362,18 +278,7 @@ class BackendMapper {
         'brother_details': p.brotherDetails.trim(),
         'sisters': p.sisters.trim(),
         'sister_details': p.sisterDetails.trim(),
-        'family_type_and_location': p.familyTypeAndLocation.trim(),
-        'family_notes': p.familyNotes.trim(),
       },
-      'partner_preferences': {
-        'age_range': p.preferredAgeRange.trim(),
-        'height_range': p.preferredHeightRange.trim(),
-        'education': p.preferredEducation.trim(),
-        'occupation': p.preferredOccupation.trim(),
-        'location': p.preferredLocation.trim(),
-        'other': p.preferredOther.trim(),
-      },
-      'about_me': nonEmpty(p.aboutMe),
       'other_details': nonEmpty(p.otherDetails),
     };
   }

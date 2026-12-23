@@ -1966,10 +1966,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // Education & Career
   late final TextEditingController _qualification =
       TextEditingController(text: widget.profile.qualification);
-  late final TextEditingController _college =
-      TextEditingController(text: widget.profile.institution);
-  late final TextEditingController _field =
-      TextEditingController(text: widget.profile.educationField);
   late final TextEditingController _occupation =
       TextEditingController(text: widget.profile.occupation);
   late final TextEditingController _company =
@@ -2027,8 +2023,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _placeOfBirth,
       _rashi,
       _qualification,
-      _college,
-      _field,
       _occupation,
       _company,
       _income,
@@ -2117,8 +2111,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       placeOfBirth: _placeOfBirth.text.trim(),
       rashi: _rashi.text.trim(),
       qualification: _qualification.text.trim(),
-      institution: _college.text.trim(),
-      educationField: _field.text.trim(),
       occupation: _occupation.text.trim(),
       employerOrBusiness: _company.text.trim(),
       annualIncome: _income.text.trim(),

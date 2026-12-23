@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 import 'create_profile_flow.dart';
 import 'profile_detail_screen.dart';
@@ -380,6 +382,43 @@ class _AdminSponsoredAdsCard extends StatefulWidget {
 
 class _AdminSponsoredAdsCardState extends State<_AdminSponsoredAdsCard> {
   int _idx = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdminSponsoredAdsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ads.isEmpty) {
+      _idx = 0;
+    } else if (_idx >= widget.ads.length) {
+      _idx = 0;
+    }
+    if (oldWidget.ads.length != widget.ads.length) {
+      _startTimer();
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    if (widget.ads.length <= 1) return;
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || widget.ads.length <= 1) return;
+      setState(() {
+        _idx = (_idx + 1) % widget.ads.length;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   void _openZoomDialog(BuildContext context, AdvertisementItem ad) {
     showDialog<void>(
@@ -403,7 +442,7 @@ class _AdminSponsoredAdsCardState extends State<_AdminSponsoredAdsCard> {
                         base64Decode(ad.imageUrl.split(';base64,').last),
                         fit: BoxFit.contain,
                       )
-                    : Image.network(
+                    : cachedNetworkImage(
                         ad.imageUrl,
                         fit: BoxFit.contain,
                       ),
@@ -464,10 +503,13 @@ class _AdminSponsoredAdsCardState extends State<_AdminSponsoredAdsCard> {
                                 current.imageUrl.split(';base64,').last),
                             fit: BoxFit.contain,
                           )
-                        : Image.network(
-                            current.imageUrl,
+                        : cachedNetworkImage(
+                            (current.thumbnailUrl != null &&
+                                    current.thumbnailUrl!.isNotEmpty)
+                                ? current.thumbnailUrl!
+                                : current.imageUrl,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Center(
+                            errorWidget: (_, __, ___) => const Center(
                               child: Icon(Icons.broken_image_outlined,
                                   color: AppColors.textSecondary),
                             ),
