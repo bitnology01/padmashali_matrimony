@@ -88,16 +88,16 @@ def browse_brides(
             )
         )
 
-    total = query.count()
-    response.headers["X-Total-Count"] = str(total)
-
-    brides = (
-        query.order_by(Profile.profile_code.asc(), Profile.id.asc())
+    rows = (
+        query.with_entities(Profile, func.count(Profile.id).over().label("total_count"))
+        .order_by(Profile.profile_code.asc(), Profile.id.asc())
         .offset(skip)
         .limit(limit)
         .all()
     )
-    return [_sign_images(b) for b in brides]
+    total = int(rows[0][1]) if rows else (0 if skip == 0 else query.count())
+    response.headers["X-Total-Count"] = str(total)
+    return [_sign_images(r[0]) for r in rows]
 
 
 @router.get("/api/groom/brides/{bride_profile_id}", response_model=ProfilePublicOut)

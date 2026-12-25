@@ -32,11 +32,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           }
         });
   String _query = '';
+  Timer? _searchDebounce;
   int _page = 0;
   static const int _pageSize = 6;
+  static const int _maxSearchCards = 12;
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _tabController.dispose();
     super.dispose();
@@ -107,7 +110,12 @@ class _DashboardScreenState extends State<DashboardScreen>
             // Search Box (Profile ID, Name, or Mobile Number)
             TextField(
               controller: _searchController,
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (v) {
+                _searchDebounce?.cancel();
+                _searchDebounce = Timer(const Duration(milliseconds: 150), () {
+                  if (mounted) setState(() => _query = v);
+                });
+              },
               decoration: InputDecoration(
                 hintText: tr('Search by Name or Mobile...'),
                 prefixIcon: const Icon(Icons.search_rounded),
@@ -115,6 +123,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded),
                         onPressed: () {
+                          _searchDebounce?.cancel();
                           _searchController.clear();
                           setState(() => _query = '');
                         },
@@ -125,7 +134,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             if (_query.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                '${tr('Search Results')} (${searchResults.length})',
+                searchResults.length > _maxSearchCards
+                    ? '${tr('Search Results')} (${searchResults.length} — showing $_maxSearchCards)'
+                    : '${tr('Search Results')} (${searchResults.length})',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -143,7 +154,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 )
               else
                 GridView.builder(
-                  itemCount: searchResults.length,
+                  itemCount: searchResults.length > _maxSearchCards
+                      ? _maxSearchCards
+                      : searchResults.length,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
