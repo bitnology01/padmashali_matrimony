@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/demo_data.dart';
@@ -35,9 +36,21 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
 
   Future<Uint8List?> _fetchImageBytes(String? url) async {
     if (url == null || url.trim().isEmpty) return null;
+    final trimmed = url.trim();
+    try {
+      final file = await DefaultCacheManager()
+          .getSingleFile(trimmed, key: stableImageCacheKey(trimmed))
+          .timeout(const Duration(seconds: 15));
+      final cachedBytes = await file.readAsBytes();
+      if (cachedBytes.isNotEmpty) {
+        return cachedBytes;
+      }
+    } catch (_) {
+      // Fall back to direct HTTP fetch if cache read fails
+    }
     try {
       final resp = await http
-          .get(Uri.parse(url.trim()))
+          .get(Uri.parse(trimmed))
           .timeout(const Duration(seconds: 15));
       if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
         return resp.bodyBytes;
