@@ -274,7 +274,178 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
   }
 
-  Future<void> _exportUserReportExcel(
+  String _pdfEsc(String input) {
+    final clean = input
+        .replaceAll(RegExp(r'[^\x20-\x7E]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return clean
+        .replaceAll('\\', '\\\\')
+        .replaceAll('(', '\\(')
+        .replaceAll(')', '\\)');
+  }
+
+  String _fitText(String input, int maxChars) {
+    final clean = input.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (clean.length <= maxChars) return clean;
+    return '${clean.substring(0, maxChars - 2)}..';
+  }
+
+  Uint8List _buildBlackAndWhiteUserReportPdf(
+    List<Profile> profiles,
+    String generatedAt,
+  ) {
+    const double pageW = 595.0;
+    const double pageH = 842.0;
+    const double marginX = 24.0;
+    const double topY = 808.0;
+    const double bottomY = 42.0;
+    const double headerRowH = 22.0;
+    const double rowH = 19.0;
+
+    final cols = <(String, double, int)>[
+      ('Unique ID', 52.0, 9),
+      ('Full Name', 165.0, 30),
+      ('DOB', 72.0, 12),
+      ('Mobile 1', 86.0, 15),
+      ('Mobile 2', 86.0, 15),
+      ('Mobile 3', 86.0, 15),
+    ];
+
+    final pages = <String>[];
+    var idx = 0;
+
+    while (idx < profiles.length || pages.isEmpty) {
+      final sb = StringBuffer();
+      var y = topY;
+
+      if (pages.isEmpty) {
+        sb.writeln('0 0 0 rg');
+        sb.writeln('BT /F2 14 Tf $marginX $y Td (${_pdfEsc('NAMO MATRIMONY - USER REPORT')}) Tj ET');
+        y -= 15;
+        sb.writeln('0.25 0.25 0.25 rg');
+        sb.writeln(
+          'BT /F1 9 Tf $marginX $y Td (${_pdfEsc('Generated: $generatedAt   |   Total Profiles: ${profiles.length}')}) Tj ET',
+        );
+        y -= 10;
+        sb.writeln('0 0 0 RG 1 w $marginX $y m ${pageW - marginX} $y l S');
+        y -= 14;
+      }
+
+      // Draw table header row
+      var x = marginX;
+      for (final col in cols) {
+        final colW = col.$2;
+        sb.writeln('0.90 0.91 0.92 rg $x ${y - headerRowH} $colW $headerRowH re f');
+        sb.writeln('0 0 0 RG 0.8 w $x ${y - headerRowH} $colW $headerRowH re S');
+        sb.writeln('0 0 0 rg');
+        sb.writeln('BT /F2 8.5 Tf ${x + 5} ${y - 14.5} Td (${_pdfEsc(col.$1)}) Tj ET');
+        x += colW;
+      }
+      y -= headerRowH;
+
+      var rowIdx = 0;
+      while (idx < profiles.length && (y - rowH) >= bottomY) {
+        final p = profiles[idx];
+        final values = <String>[
+          p.uniqueId.trim().isEmpty ? '-' : p.uniqueId.trim(),
+          p.fullName.trim().isEmpty ? '-' : p.fullName.trim(),
+          formatDate(p.dateOfBirth),
+          p.contactNumber.trim().isEmpty ? '-' : p.contactNumber.trim(),
+          p.contactNumber2.trim().isEmpty ? '-' : p.contactNumber2.trim(),
+          p.contactNumber3.trim().isEmpty ? '-' : p.contactNumber3.trim(),
+        ];
+
+        final shaded = rowIdx.isOdd;
+        x = marginX;
+        for (var c = 0; c < cols.length; c++) {
+          final colW = cols[c].$2;
+          final maxChars = cols[c].$3;
+          if (shaded) {
+            sb.writeln('0.96 0.96 0.96 rg $x ${y - rowH} $colW $rowH re f');
+          } else {
+            sb.writeln('1 1 1 rg $x ${y - rowH} $colW $rowH re f');
+          }
+          sb.writeln('0 0 0 RG 0.5 w $x ${y - rowH} $colW $rowH re S');
+          sb.writeln('0 0 0 rg');
+          final txt = _fitText(values[c], maxChars);
+          final font = c == 0 ? '/F2' : '/F1';
+          sb.writeln('BT $font 8 Tf ${x + 5} ${y - 13} Td (${_pdfEsc(txt)}) Tj ET');
+          x += colW;
+        }
+        y -= rowH;
+        rowIdx++;
+        idx++;
+      }
+
+      pages.add(sb.toString());
+      if (profiles.isEmpty) break;
+    }
+
+    // Add footer page numbers
+    final totalPages = pages.length;
+    for (var p = 0; p < totalPages; p++) {
+      pages[p] =
+          '${pages[p]}0.3 0.3 0.3 rg\nBT /F1 8 Tf ${pageW - marginX - 58} 20 Td (Page ${p + 1} of $totalPages) Tj ET\n';
+    }
+
+    // Assemble PDF objects: 1=Catalog, 2=Pages, 3=Helvetica, 4=Helvetica-Bold, 5..=Page+Content pairs
+    final out = BytesBuilder();
+    void writeAscii(String s) => out.add(latin1.encode(s));
+
+    final offsets = <int>[0]; // 1-based object offsets
+    writeAscii('%PDF-1.4\n');
+
+    final pageObjIds = <int>[];
+    final firstPageObjId = 5;
+    for (var i = 0; i < totalPages; i++) {
+      pageObjIds.add(firstPageObjId + i * 2);
+    }
+
+    void startObj(int id, String body) {
+      offsets.add(out.length);
+      writeAscii('$id 0 obj\n$body\nendobj\n');
+    }
+
+    startObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    startObj(
+      2,
+      '<< /Type /Pages /Kids [${pageObjIds.map((id) => '$id 0 R').join(' ')}] /Count $totalPages >>',
+    );
+    startObj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+    startObj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+
+    for (var i = 0; i < totalPages; i++) {
+      final pageId = firstPageObjId + i * 2;
+      final contentId = pageId + 1;
+      final streamBytes = latin1.encode(pages[i]);
+
+      startObj(
+        pageId,
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
+        '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> '
+        '/Contents $contentId 0 R >>',
+      );
+      offsets.add(out.length);
+      writeAscii('$contentId 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n');
+      out.add(streamBytes);
+      writeAscii('\nendstream\nendobj\n');
+    }
+
+    final xrefOffset = out.length;
+    final objCount = offsets.length;
+    writeAscii('xref\n0 $objCount\n0000000000 65535 f \n');
+    for (var i = 1; i < objCount; i++) {
+      writeAscii('${offsets[i].toString().padLeft(10, '0')} 00000 n \n');
+    }
+    writeAscii(
+      'trailer\n<< /Size $objCount /Root 1 0 R >>\nstartxref\n$xrefOffset\n%%EOF\n',
+    );
+
+    return out.toBytes();
+  }
+
+  Future<void> _exportUserReportPdf(
     BuildContext context,
     DemoStore store,
   ) async {
@@ -305,39 +476,38 @@ class _ReportsScreenState extends State<ReportsScreen> {
       return;
     }
 
-    final excel = Excel.createExcel();
-    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-    final sheet = excel[sheetName];
-
-    sheet.appendRow([
-      TextCellValue('Unique ID'),
-      TextCellValue('Full Name'),
-      TextCellValue('Date of Birth (DOB)'),
-      TextCellValue('Mobile 1'),
-      TextCellValue('Mobile 2'),
-      TextCellValue('Mobile 3'),
-    ]);
-
-    for (final p in list) {
-      sheet.appendRow([
-        TextCellValue(p.uniqueId.trim()),
-        TextCellValue(p.fullName),
-        TextCellValue(formatDate(p.dateOfBirth)),
-        TextCellValue(p.contactNumber),
-        TextCellValue(p.contactNumber2),
-        TextCellValue(p.contactNumber3),
-      ]);
-    }
-
     final stamp = _reportTimestamp();
-    await _saveExcelFile(
-      context,
-      excel: excel,
-      dialogTitle: tr('Save User Report'),
-      fileName: 'user_report_$stamp.xlsx',
-      fallbackMessage:
-          'Exported ${list.length} user(s) to user_report_$stamp.xlsx.',
+    final pdfBytes = _buildBlackAndWhiteUserReportPdf(
+      list,
+      formatDateTime(DateTime.now()),
     );
+    final fileName = 'user_report_$stamp.pdf';
+    final savedPath = await FilePicker.saveFile(
+      dialogTitle: tr('Save User Report (PDF)'),
+      fileName: fileName,
+      bytes: pdfBytes,
+    );
+    if (!context.mounted) return;
+    if (savedPath != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            trArgs('Saved {file} to {path}', {
+              'file': fileName,
+              'path': savedPath.toString(),
+            }),
+          ),
+        ),
+      );
+    } else if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Exported ${list.length} user(s) to $fileName.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _exportProfilesExcel(
@@ -775,12 +945,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                             const SizedBox(height: 10),
                             _reportDownloadTile(
-                              icon: Icons.table_chart_outlined,
+                              icon: Icons.picture_as_pdf_outlined,
                               title: tr('Download Report'),
                               subtitle: tr(
-                                  'All Brides & Grooms (Unique ID, Full Name, DOB, Mobile 1-3)'),
+                                  'All Brides & Grooms PDF Table (Unique ID, Name, DOB, Mobile 1-3)'),
                               onTap: () =>
-                                  _exportUserReportExcel(context, store),
+                                  _exportUserReportPdf(context, store),
                             ),
                             const SizedBox(height: 10),
                             _reportDownloadTile(
