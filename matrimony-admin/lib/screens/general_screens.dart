@@ -130,10 +130,37 @@ class AboutUsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _infoRow(Icons.person_outline_rounded, 'Name',
-                                c.companyName),
-                            const Divider(height: 22, color: AppColors.border),
-                            _infoRow(Icons.phone_outlined, 'Phone', c.phone),
+                            ...() {
+                              final admins = c.adminContacts.isNotEmpty
+                                  ? c.adminContacts
+                                  : [
+                                      AdminContact(
+                                        name: c.companyName,
+                                        phone: c.phone,
+                                      ),
+                                    ];
+                              final widgets = <Widget>[];
+                              for (var i = 0; i < admins.length; i++) {
+                                final a = admins[i];
+                                if (i > 0) {
+                                  widgets.add(const Divider(
+                                      height: 22, color: AppColors.border));
+                                }
+                                widgets.add(_infoRow(
+                                  Icons.person_outline_rounded,
+                                  'Admin ${i + 1} Name',
+                                  a.name,
+                                ));
+                                const SizedBox(height: 10);
+                                widgets.add(const SizedBox(height: 10));
+                                widgets.add(_infoRow(
+                                  Icons.phone_outlined,
+                                  'Admin ${i + 1} Phone',
+                                  a.phone,
+                                ));
+                              }
+                              return widgets;
+                            }(),
                             const Divider(height: 22, color: AppColors.border),
                             _infoRow(Icons.location_on_outlined, 'Address',
                                 c.address),
@@ -255,8 +282,25 @@ class AboutUsScreen extends StatelessWidget {
 
 Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
   final c = DemoStore.instance.companyDetails;
-  final nameCtrl = TextEditingController(text: c.companyName);
-  final phoneCtrl = TextEditingController(text: c.phone);
+  final existing = c.adminContacts;
+  final nameCtrls = List.generate(4, (i) {
+    if (i < existing.length) {
+      return TextEditingController(text: existing[i].name);
+    }
+    if (i == 0 && existing.isEmpty) {
+      return TextEditingController(text: c.companyName);
+    }
+    return TextEditingController();
+  });
+  final phoneCtrls = List.generate(4, (i) {
+    if (i < existing.length) {
+      return TextEditingController(text: existing[i].phone);
+    }
+    if (i == 0 && existing.isEmpty) {
+      return TextEditingController(text: c.phone);
+    }
+    return TextEditingController();
+  });
   final addrCtrl = TextEditingController(text: c.address);
 
   await showDialog<void>(
@@ -268,25 +312,36 @@ Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
-        width: 400,
+        width: 420,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: skyInputDecoration(tr('Name'))
-                    .copyWith(labelText: tr('Name')),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: skyInputDecoration(tr('Phone'))
-                    .copyWith(labelText: tr('Phone')),
-              ),
-              const SizedBox(height: 12),
+              for (var i = 0; i < 4; i++) ...[
+                Text(
+                  'Admin ${i + 1}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: nameCtrls[i],
+                  decoration: skyInputDecoration('Admin ${i + 1} Name')
+                      .copyWith(labelText: 'Admin ${i + 1} Name'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: phoneCtrls[i],
+                  keyboardType: TextInputType.phone,
+                  decoration: skyInputDecoration('Admin ${i + 1} Phone')
+                      .copyWith(labelText: 'Admin ${i + 1} Phone'),
+                ),
+                const SizedBox(height: 14),
+              ],
               TextField(
                 controller: addrCtrl,
                 maxLines: 2,
@@ -304,12 +359,20 @@ Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
         ),
         ElevatedButton(
           onPressed: () async {
-            final nameVal = nameCtrl.text.trim();
-            final phoneVal = phoneCtrl.text.trim();
-            if (nameVal.isEmpty || phoneVal.isEmpty) {
+            final admins = <AdminContact>[];
+            for (var i = 0; i < 4; i++) {
+              final n = nameCtrls[i].text.trim();
+              final p = phoneCtrls[i].text.trim();
+              if (n.isNotEmpty || p.isNotEmpty) {
+                admins.add(AdminContact(name: n, phone: p));
+              }
+            }
+            if (admins.isEmpty ||
+                admins.first.name.isEmpty ||
+                admins.first.phone.isEmpty) {
               ScaffoldMessenger.of(ctx).showSnackBar(
                 SnackBar(
-                  content: Text(tr('Name and phone are required.')),
+                  content: Text(tr('Admin 1 name and phone are required.')),
                 ),
               );
               return;
@@ -317,9 +380,10 @@ Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
             try {
               await DemoStore.instance.updateCompanyDetailsRemote(
                 c.copyWith(
-                  companyName: nameVal,
-                  phone: phoneVal,
+                  companyName: admins.first.name,
+                  phone: admins.first.phone,
                   address: addrCtrl.text.trim(),
+                  adminContacts: admins,
                 ),
               );
               if (ctx.mounted) Navigator.pop(ctx);
@@ -336,8 +400,12 @@ Future<void> showEditCompanyDetailsDialog(BuildContext context) async {
       ],
     ),
   );
-  nameCtrl.dispose();
-  phoneCtrl.dispose();
+  for (final ctrl in nameCtrls) {
+    ctrl.dispose();
+  }
+  for (final ctrl in phoneCtrls) {
+    ctrl.dispose();
+  }
   addrCtrl.dispose();
 }
 

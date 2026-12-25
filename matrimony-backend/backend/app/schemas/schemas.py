@@ -270,6 +270,11 @@ class AppSettingsUpdate(BaseModel):
     application_working_video_url: str | None = Field(default=None, max_length=500)
 
 
+class AdminContactItem(BaseModel):
+    name: str = Field(default="", max_length=120)
+    phone: str = Field(default="", max_length=30)
+
+
 class CompanyDetailOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -281,6 +286,7 @@ class CompanyDetailOut(BaseModel):
     terms_and_conditions: str | None = None
     privacy_policy: str | None = None
     digital_signature_url: str | None = None
+    admin_contacts: list[AdminContactItem] = Field(default_factory=list)
     bitnology_website_url: str = "https://bitnology.in"
     application_working_video_url: str | None = None
 

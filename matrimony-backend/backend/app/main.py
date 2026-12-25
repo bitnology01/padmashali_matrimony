@@ -52,6 +52,9 @@ def _ensure_profile_columns() -> None:
                 conn.execute(text("ALTER TABLE company_details ADD COLUMN address VARCHAR(255)"))
             if "digital_signature_url" not in comp_cols:
                 conn.execute(text("ALTER TABLE company_details ADD COLUMN digital_signature_url TEXT"))
+            if "admin_contacts" not in comp_cols:
+                col_type = "JSONB" if is_pg else "JSON"
+                conn.execute(text(f"ALTER TABLE company_details ADD COLUMN admin_contacts {col_type}"))
         if "app_settings" in inspector.get_table_names():
             setting_cols = {col["name"] for col in inspector.get_columns("app_settings")}
             if "bitnology_website_url" not in setting_cols:

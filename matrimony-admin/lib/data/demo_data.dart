@@ -330,6 +330,16 @@ class DemoStore extends ChangeNotifier {
       final rawPhone = (cMap['contact_phone'] ?? '').toString().trim();
       final rawAddress = (cMap['address'] ?? '').toString().trim();
       final rawTerms = (cMap['terms_and_conditions'] ?? '').toString().trim();
+      final rawContacts = (cMap['admin_contacts'] as List?) ?? const [];
+      final parsedContacts = rawContacts
+          .whereType<Map>()
+          .map((m) => AdminContact(
+                name: (m['name'] ?? '').toString().trim(),
+                phone: (m['phone'] ?? '').toString().trim(),
+              ))
+          .where((a) => a.name.isNotEmpty || a.phone.isNotEmpty)
+          .take(4)
+          .toList();
       _companyDetails = _companyDetails.copyWith(
         companyName: rawName.isEmpty ? 'Namo Matrimony' : rawName,
         email: (cMap['contact_email'] ?? '').toString(),
@@ -340,6 +350,7 @@ class DemoStore extends ChangeNotifier {
             rawTerms.isEmpty ? _companyDetails.termsSummary : rawTerms,
         digitalSignatureUrl:
             (cMap['digital_signature_url'] ?? '').toString(),
+        adminContacts: parsedContacts,
       );
 
       // 9. Notifications
@@ -648,6 +659,14 @@ class DemoStore extends ChangeNotifier {
   }
 
   Future<void> updateCompanyDetailsRemote(CompanyDetailsData next) async {
+    final cleanContacts = next.adminContacts
+        .where((a) => a.name.trim().isNotEmpty || a.phone.trim().isNotEmpty)
+        .take(4)
+        .map((a) => {
+              'name': a.name.trim(),
+              'phone': a.phone.trim(),
+            })
+        .toList();
     await _api.put('/api/admin/company-details', body: {
       'company_name': next.companyName,
       'contact_email': next.email.trim().isEmpty ? null : next.email.trim(),
@@ -657,6 +676,7 @@ class DemoStore extends ChangeNotifier {
       'terms_and_conditions': next.termsSummary.trim().isEmpty
           ? null
           : next.termsSummary.trim(),
+      'admin_contacts': cleanContacts,
     });
     _companyDetails = next;
     await loadAllFromBackend();

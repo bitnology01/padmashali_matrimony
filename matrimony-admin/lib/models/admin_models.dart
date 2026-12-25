@@ -511,6 +511,16 @@ class DashboardStats {
   });
 }
 
+class AdminContact {
+  final String name;
+  final String phone;
+
+  const AdminContact({
+    this.name = '',
+    this.phone = '',
+  });
+}
+
 class CompanyDetailsData {
   final String companyName;
   final String tagline;
@@ -520,6 +530,7 @@ class CompanyDetailsData {
   final String termsSummary;
   final String privacySummary;
   final String digitalSignatureUrl;
+  final List<AdminContact> adminContacts;
 
   const CompanyDetailsData({
     required this.companyName,
@@ -530,6 +541,7 @@ class CompanyDetailsData {
     required this.termsSummary,
     required this.privacySummary,
     this.digitalSignatureUrl = '',
+    this.adminContacts = const [],
   });
 
   CompanyDetailsData copyWith({
@@ -541,6 +553,7 @@ class CompanyDetailsData {
     String? termsSummary,
     String? privacySummary,
     String? digitalSignatureUrl,
+    List<AdminContact>? adminContacts,
   }) {
     return CompanyDetailsData(
       companyName: companyName ?? this.companyName,
@@ -551,6 +564,7 @@ class CompanyDetailsData {
       termsSummary: termsSummary ?? this.termsSummary,
       privacySummary: privacySummary ?? this.privacySummary,
       digitalSignatureUrl: digitalSignatureUrl ?? this.digitalSignatureUrl,
+      adminContacts: adminContacts ?? this.adminContacts,
     );
   }
 }

@@ -377,6 +377,7 @@ def get_company_details(
         terms_and_conditions=legal["terms_and_conditions"],
         privacy_policy=legal["privacy_policy"],
         digital_signature_url=details.digital_signature_url,
+        admin_contacts=details.admin_contacts or [],
         bitnology_website_url=bitnology_url,
         application_working_video_url=working_video_url,
     )

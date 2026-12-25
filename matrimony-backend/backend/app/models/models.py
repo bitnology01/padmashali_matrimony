@@ -220,6 +220,7 @@ class CompanyDetail(Base):
     terms_and_conditions: Mapped[str | None] = mapped_column(Text, nullable=True)
     privacy_policy: Mapped[str | None] = mapped_column(Text, nullable=True)
     digital_signature_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    admin_contacts: Mapped[list | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 
