@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import String, case, cast, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
@@ -78,7 +78,15 @@ def browse_grooms(
 
     rows = (
         query.with_entities(Profile, func.count(Profile.id).over().label("total_count"))
-        .order_by(Profile.profile_code.asc(), Profile.id.asc())
+        .order_by(
+            case(
+                (or_(Profile.unique_id.is_(None), func.trim(Profile.unique_id) == ""), 1),
+                else_=0,
+            ).asc(),
+            func.length(func.trim(func.coalesce(Profile.unique_id, ""))).asc(),
+            func.lower(func.trim(func.coalesce(Profile.unique_id, ""))).asc(),
+            Profile.id.asc(),
+        )
         .offset(skip)
         .limit(limit)
         .all()

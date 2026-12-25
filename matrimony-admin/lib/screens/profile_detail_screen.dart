@@ -1458,9 +1458,86 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         label: Text(docPhoto != null ? tr(replaceLabel) : tr(uploadLabel)),
       ),
       child: !hasImage
-          ? Text(
-              tr(emptyMsg),
-              style: const TextStyle(color: AppColors.textSecondary),
+          ? InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _pickAndReplaceDocument(
+                context,
+                store,
+                profile,
+                docPhoto,
+                isKundli: isKundli,
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                      ),
+                      child: const Icon(
+                        Icons.upload_file_rounded,
+                        size: 26,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                tr(docTitle),
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  tr('Not Uploaded'),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tr(emptyMsg),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             )
           : InkWell(
               borderRadius: BorderRadius.circular(10),
@@ -1478,22 +1555,18 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                 ),
                 child: Row(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: cachedNetworkImage(
-                        docPhoto.preferredThumbnailUrl!,
-                        width: 68,
-                        height: 88,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => Container(
-                          width: 68,
-                          height: 88,
-                          color: AppColors.primaryContainer,
-                          child: const Icon(
-                            Icons.description_outlined,
-                            color: AppColors.primary,
-                          ),
-                        ),
+                    Container(
+                      width: 64,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF86EFAC)),
+                      ),
+                      child: const Icon(
+                        Icons.task_alt_rounded,
+                        size: 28,
+                        color: Color(0xFF16A34A),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1501,13 +1574,34 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            tr(docTitle),
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                tr(docTitle),
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCFCE7),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  tr('Uploaded'),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF15803D),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           Text(
