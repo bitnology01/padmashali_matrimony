@@ -285,10 +285,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
         .replaceAll(')', '\\)');
   }
 
-  String _fitText(String input, int maxChars) {
+  List<String> _wrapText(String input, int maxChars) {
     final clean = input.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (clean.length <= maxChars) return clean;
-    return '${clean.substring(0, maxChars - 2)}..';
+    if (clean.isEmpty) return ['-'];
+    if (clean.length <= maxChars) return [clean];
+
+    final lines = <String>[];
+    var remaining = clean;
+    while (remaining.length > maxChars) {
+      var splitAt = remaining.lastIndexOf(' ', maxChars);
+      if (splitAt <= 0) {
+        splitAt = maxChars;
+      }
+      lines.add(remaining.substring(0, splitAt).trim());
+      remaining = remaining.substring(splitAt).trim();
+    }
+    if (remaining.isNotEmpty) {
+      lines.add(remaining);
+    }
+    return lines;
   }
 
   Uint8List _buildBlackAndWhiteUserReportPdf(
@@ -296,20 +311,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
     String generatedAt,
   ) {
     const double pageW = 595.0;
-    const double pageH = 842.0;
     const double marginX = 24.0;
     const double topY = 808.0;
     const double bottomY = 42.0;
     const double headerRowH = 22.0;
-    const double rowH = 19.0;
+    const double lineH = 10.5;
+    const double cellPadY = 5.5;
 
     final cols = <(String, double, int)>[
-      ('Unique ID', 52.0, 9),
-      ('Full Name', 165.0, 30),
-      ('DOB', 72.0, 12),
-      ('Mobile 1', 86.0, 15),
-      ('Mobile 2', 86.0, 15),
-      ('Mobile 3', 86.0, 15),
+      ('#', 32.0, 4),
+      ('Unique ID', 60.0, 10),
+      ('Full Name', 158.0, 29),
+      ('DOB', 65.0, 11),
+      ('Mobile 1', 77.0, 13),
+      ('Mobile 2', 77.0, 13),
+      ('Mobile 3', 78.0, 13),
     ];
 
     final pages = <String>[];
@@ -321,33 +337,38 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
       if (pages.isEmpty) {
         sb.writeln('0 0 0 rg');
-        sb.writeln('BT /F2 14 Tf $marginX $y Td (${_pdfEsc('NAMO MATRIMONY - USER REPORT')}) Tj ET');
-        y -= 15;
-        sb.writeln('0.25 0.25 0.25 rg');
         sb.writeln(
-          'BT /F1 9 Tf $marginX $y Td (${_pdfEsc('Generated: $generatedAt   |   Total Profiles: ${profiles.length}')}) Tj ET',
+          'BT /F2 14 Tf $marginX $y Td (${_pdfEsc('NAMO MATRIMONY - USER REPORT')}) Tj ET',
         );
-        y -= 10;
-        sb.writeln('0 0 0 RG 1 w $marginX $y m ${pageW - marginX} $y l S');
-        y -= 14;
+        y -= 15;
+        sb.writeln('0.2 0.2 0.2 rg');
+        sb.writeln(
+          'BT /F1 8.5 Tf $marginX $y Td (${_pdfEsc('Generated: $generatedAt   |   Total Profiles: ${profiles.length}')}) Tj ET',
+        );
+        y -= 9;
+        sb.writeln('0.07 0.07 0.07 RG 1.2 w $marginX $y m ${pageW - marginX} $y l S');
+        y -= 13;
       }
 
       // Draw table header row
       var x = marginX;
-      for (final col in cols) {
+      for (var c = 0; c < cols.length; c++) {
+        final col = cols[c];
         final colW = col.$2;
         sb.writeln('0.90 0.91 0.92 rg $x ${y - headerRowH} $colW $headerRowH re f');
-        sb.writeln('0 0 0 RG 0.8 w $x ${y - headerRowH} $colW $headerRowH re S');
+        sb.writeln('0.13 0.13 0.13 RG 0.8 w $x ${y - headerRowH} $colW $headerRowH re S');
         sb.writeln('0 0 0 rg');
-        sb.writeln('BT /F2 8.5 Tf ${x + 5} ${y - 14.5} Td (${_pdfEsc(col.$1)}) Tj ET');
+        final tx = c == 0 ? x + 12 : x + 5;
+        sb.writeln('BT /F2 8.5 Tf $tx ${y - 14.5} Td (${_pdfEsc(col.$1)}) Tj ET');
         x += colW;
       }
       y -= headerRowH;
 
       var rowIdx = 0;
-      while (idx < profiles.length && (y - rowH) >= bottomY) {
+      while (idx < profiles.length) {
         final p = profiles[idx];
         final values = <String>[
+          '${idx + 1}',
           p.uniqueId.trim().isEmpty ? '-' : p.uniqueId.trim(),
           p.fullName.trim().isEmpty ? '-' : p.fullName.trim(),
           formatDate(p.dateOfBirth),
@@ -356,21 +377,40 @@ class _ReportsScreenState extends State<ReportsScreen> {
           p.contactNumber3.trim().isEmpty ? '-' : p.contactNumber3.trim(),
         ];
 
+        final wrappedCells = <List<String>>[
+          for (var c = 0; c < cols.length; c++) _wrapText(values[c], cols[c].$3),
+        ];
+        final maxLines = wrappedCells.fold<int>(
+          1,
+          (m, lines) => lines.length > m ? lines.length : m,
+        );
+        final rowH = (maxLines * lineH + cellPadY * 2).clamp(19.0, 200.0);
+
+        if ((y - rowH) < bottomY && rowIdx > 0) {
+          break;
+        }
+
         final shaded = rowIdx.isOdd;
         x = marginX;
         for (var c = 0; c < cols.length; c++) {
           final colW = cols[c].$2;
-          final maxChars = cols[c].$3;
           if (shaded) {
-            sb.writeln('0.96 0.96 0.96 rg $x ${y - rowH} $colW $rowH re f');
+            sb.writeln('0.965 0.969 0.973 rg $x ${y - rowH} $colW $rowH re f');
           } else {
             sb.writeln('1 1 1 rg $x ${y - rowH} $colW $rowH re f');
           }
-          sb.writeln('0 0 0 RG 0.5 w $x ${y - rowH} $colW $rowH re S');
-          sb.writeln('0 0 0 rg');
-          final txt = _fitText(values[c], maxChars);
-          final font = c == 0 ? '/F2' : '/F1';
-          sb.writeln('BT $font 8 Tf ${x + 5} ${y - 13} Td (${_pdfEsc(txt)}) Tj ET');
+          sb.writeln('0.27 0.27 0.27 RG 0.5 w $x ${y - rowH} $colW $rowH re S');
+          sb.writeln(c == 0 ? '0.27 0.27 0.27 rg' : '0 0 0 rg');
+
+          final font = c == 1 ? '/F2' : '/F1';
+          final lines = wrappedCells[c];
+          for (var l = 0; l < lines.length; l++) {
+            final textY = y - cellPadY - 7.5 - (l * lineH);
+            final textX = c == 0
+                ? x + ((colW - lines[l].length * 4.4) / 2).clamp(3.0, colW - 6.0)
+                : x + 5;
+            sb.writeln('BT $font 8 Tf $textX $textY Td (${_pdfEsc(lines[l])}) Tj ET');
+          }
           x += colW;
         }
         y -= rowH;
@@ -382,11 +422,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (profiles.isEmpty) break;
     }
 
-    // Add footer page numbers
+    // Add footer left title & right page numbers
     final totalPages = pages.length;
     for (var p = 0; p < totalPages; p++) {
       pages[p] =
-          '${pages[p]}0.3 0.3 0.3 rg\nBT /F1 8 Tf ${pageW - marginX - 58} 20 Td (Page ${p + 1} of $totalPages) Tj ET\n';
+          '${pages[p]}0.4 0.4 0.4 rg\n'
+          'BT /F1 8 Tf $marginX 20 Td (${_pdfEsc('Namo Matrimony - Admin User Report')}) Tj ET\n'
+          'BT /F1 8 Tf ${pageW - marginX - 52} 20 Td (Page ${p + 1} of $totalPages) Tj ET\n';
     }
 
     // Assemble PDF objects: 1=Catalog, 2=Pages, 3=Helvetica, 4=Helvetica-Bold, 5..=Page+Content pairs
