@@ -12,6 +12,7 @@ import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 
 class BrideBiodataExportScreen extends StatefulWidget {
@@ -339,7 +340,7 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
                         itemBuilder: (context, idx) {
                           final p = filtered[idx];
                           final checked = _selectedIds.contains(p.id);
-                          final imgUrl = p.primaryImageUrl;
+                          final imgUrl = p.primaryThumbnailUrl;
                           final idLabel = p.uniqueId.trim().isNotEmpty
                               ? p.uniqueId.trim()
                               : '—';
@@ -378,10 +379,10 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: imgUrl != null && imgUrl.isNotEmpty
-                                        ? Image.network(
+                                        ? cachedNetworkImage(
                                             imgUrl,
                                             fit: BoxFit.cover,
-                                            errorBuilder: (_, _, _) =>
+                                            errorWidget: (_, _, _) =>
                                                 const Icon(
                                               Icons.person_outline,
                                               color: AppColors.primary,

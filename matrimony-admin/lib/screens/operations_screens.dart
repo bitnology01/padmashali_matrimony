@@ -1810,10 +1810,10 @@ class AdvertisementsScreen extends StatelessWidget {
                       base64Decode(imageUrl.split(';base64,').last),
                       fit: BoxFit.contain,
                     )
-                  : Image.network(
+                  : cachedNetworkImage(
                       imageUrl,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorWidget: (_, __, ___) => const Icon(
                         Icons.broken_image_outlined,
                         color: Colors.white54,
                         size: 48,
