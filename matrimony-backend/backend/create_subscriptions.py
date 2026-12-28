@@ -14,12 +14,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--start-date",
-        default="2026-12-13",
+        default="2026-12-25",
         help="Subscription start date in YYYY-MM-DD format (default: 2026-12-13).",
     )
     parser.add_argument(
         "--expiry-date",
-        default="2027-03-13",
+        default="2027-03-25",
         help="Subscription expiry date in YYYY-MM-DD format (default: 2027-03-13).",
     )
     parser.add_argument(
