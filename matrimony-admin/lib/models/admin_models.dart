@@ -574,6 +574,8 @@ class SharedProfileRecord {
   final int sharedProfileId;
   final int recipientProfileId;
   final DateTime sharedAt;
+  final String status;
+  final DateTime? respondedAt;
   final Profile? sharedProfile;
   final Profile? recipientProfile;
 
@@ -582,6 +584,8 @@ class SharedProfileRecord {
     required this.sharedProfileId,
     required this.recipientProfileId,
     required this.sharedAt,
+    this.status = 'PENDING',
+    this.respondedAt,
     this.sharedProfile,
     this.recipientProfile,
   });

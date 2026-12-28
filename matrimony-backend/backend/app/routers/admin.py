@@ -974,6 +974,8 @@ def list_shared_profiles(
                 shared_profile_id=s.shared_profile_id,
                 recipient_profile_id=s.recipient_profile_id,
                 shared_at=s.shared_at,
+                status=s.status,
+                responded_at=s.responded_at,
                 shared_profile=sp,
                 recipient_profile=rp,
             )
@@ -1053,6 +1055,8 @@ def share_profile_with_user(
         shared_profile_id=share.shared_profile_id,
         recipient_profile_id=share.recipient_profile_id,
         shared_at=share.shared_at,
+        status=share.status,
+        responded_at=share.responded_at,
         shared_profile=_attach_signed_urls(shared_profile),
         recipient_profile=_attach_signed_urls(recipient_profile),
     )

@@ -271,6 +271,10 @@ class DemoStore extends ChangeNotifier {
             sharedProfileId: spId,
             recipientProfileId: rpId,
             sharedAt: BackendMapper.parseDate(m['shared_at']),
+            status: ((m['status'] as String?) ?? 'PENDING').toUpperCase(),
+            respondedAt: m['responded_at'] != null
+                ? BackendMapper.parseDate(m['responded_at'])
+                : null,
             sharedProfile: getProfileByBackendId(spId) ??
                 (spJson != null
                     ? BackendMapper.profileFromJson(spJson.cast<String, dynamic>())

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models import MatchRequestStatus, ProfileStatus, SubscriptionStatus, UserRole
@@ -296,6 +296,10 @@ class SharedProfileCreate(BaseModel):
     recipient_profile_id: int
 
 
+class SharedProfileRespond(BaseModel):
+    status: Literal["ACCEPTED", "REJECTED"]
+
+
 class SharedProfileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -303,6 +307,8 @@ class SharedProfileOut(BaseModel):
     shared_profile_id: int
     recipient_profile_id: int
     shared_at: datetime
+    status: str = "PENDING"
+    responded_at: datetime | None = None
     shared_profile: ProfilePublicOut | None = None
     recipient_profile: ProfilePublicOut | None = None
 

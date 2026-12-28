@@ -312,11 +312,23 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text(
-                                            'Shared on ${formatDate(item.sharedAt)}',
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              color: AppColors.textSecondary,
+                                          Expanded(
+                                            child: Wrap(
+                                              spacing: 8,
+                                              runSpacing: 4,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                Text(
+                                                  'Shared on ${formatDate(item.sharedAt)}',
+                                                  style: const TextStyle(
+                                                    fontSize: 11.5,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                                _statusBadge(item.status),
+                                              ],
                                             ),
                                           ),
                                           TextButton.icon(
@@ -362,6 +374,41 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _statusBadge(String status) {
+    final normalized = status.toUpperCase();
+    final Color bg;
+    final Color fg;
+    final String label;
+    if (normalized == 'ACCEPTED') {
+      bg = const Color(0xFFDCFCE7);
+      fg = const Color(0xFF166534);
+      label = tr('Accepted');
+    } else if (normalized == 'REJECTED') {
+      bg = const Color(0xFFFEE2E2);
+      fg = const Color(0xFF991B1B);
+      label = tr('Rejected');
+    } else {
+      bg = const Color(0xFFFEF3C7);
+      fg = const Color(0xFF92400E);
+      label = tr('Pending');
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      ),
     );
   }
 }
