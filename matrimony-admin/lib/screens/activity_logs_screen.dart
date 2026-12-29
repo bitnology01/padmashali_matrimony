@@ -30,8 +30,70 @@ class _ActivityLogsScreenState extends State<ActivityLogsScreen> {
     }
   }
 
-  String _formatDetailsValue(dynamic value) {
+  String? _resolveUniqueIdByUserId(DemoStore store, int userId) {
+    for (final p in store.profiles) {
+      if (p.userId == userId && p.uniqueId.trim().isNotEmpty) {
+        return p.uniqueId.trim();
+      }
+    }
+    return null;
+  }
+
+  String? _resolveUniqueIdByProfileId(DemoStore store, int profileId) {
+    for (final p in store.profiles) {
+      if ((p.backendId == profileId || p.id == profileId.toString()) &&
+          p.uniqueId.trim().isNotEmpty) {
+        return p.uniqueId.trim();
+      }
+    }
+    return null;
+  }
+
+  String _resolveTarget(DemoStore store, ActivityLogEntry log) {
+    final raw = log.target.trim();
+    if (raw.isEmpty) return '—';
+
+    final userMatch =
+        RegExp(r'^user\s*#?(\d+)$', caseSensitive: false).firstMatch(raw);
+    if (userMatch != null) {
+      final uid = int.tryParse(userMatch.group(1)!);
+      if (uid != null) {
+        return _resolveUniqueIdByUserId(store, uid) ?? raw;
+      }
+    }
+
+    final profileMatch =
+        RegExp(r'^profile\s*#?(\d+)$', caseSensitive: false).firstMatch(raw);
+    if (profileMatch != null) {
+      final pid = int.tryParse(profileMatch.group(1)!);
+      if (pid != null) {
+        return _resolveUniqueIdByProfileId(store, pid) ?? raw;
+      }
+    }
+
+    final numericId = int.tryParse(raw);
+    if (numericId != null) {
+      return _resolveUniqueIdByProfileId(store, numericId) ??
+          _resolveUniqueIdByUserId(store, numericId) ??
+          raw;
+    }
+
+    return raw;
+  }
+
+  String _formatDetailsValue(DemoStore store, String key, dynamic value) {
     if (value == null) return '—';
+    final k = key.toLowerCase();
+    final parsedId =
+        value is int ? value : int.tryParse(value.toString().trim());
+    if (parsedId != null) {
+      if (k == 'user_id' || k.endsWith('_user_id')) {
+        return _resolveUniqueIdByUserId(store, parsedId) ?? value.toString();
+      }
+      if (k == 'profile_id' || k.endsWith('_profile_id')) {
+        return _resolveUniqueIdByProfileId(store, parsedId) ?? value.toString();
+      }
+    }
     if (value is List) return value.join(', ');
     return value.toString();
   }
@@ -72,14 +134,17 @@ class _ActivityLogsScreenState extends State<ActivityLogsScreen> {
           final q = _search.trim().toLowerCase();
           final filtered = allLogs.where((log) {
             if (q.isEmpty) return true;
+            final resolvedTarget = _resolveTarget(store, log).toLowerCase();
             final detailsText = log.details == null
                 ? ''
                 : log.details!.entries
-                    .map((e) => '${e.key} ${e.value}')
+                    .map((e) =>
+                        '${e.key} ${e.value} ${_formatDetailsValue(store, e.key, e.value)}')
                     .join(' ')
                     .toLowerCase();
             return log.action.toLowerCase().contains(q) ||
                 log.target.toLowerCase().contains(q) ||
+                resolvedTarget.contains(q) ||
                 log.adminUser.toLowerCase().contains(q) ||
                 log.id.toLowerCase().contains(q) ||
                 detailsText.contains(q);
@@ -217,7 +282,7 @@ class _ActivityLogsScreenState extends State<ActivityLogsScreen> {
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
-                                              '${tr('Target')}: ${log.target.isEmpty ? '—' : log.target}',
+                                              '${tr('Target')}: ${_resolveTarget(store, log)}',
                                               style: const TextStyle(
                                                 fontSize: 13.5,
                                                 fontWeight: FontWeight.w700,
@@ -285,6 +350,8 @@ class _ActivityLogsScreenState extends State<ActivityLogsScreen> {
                                                     Expanded(
                                                       child: Text(
                                                         _formatDetailsValue(
+                                                            store,
+                                                            e.key,
                                                             e.value),
                                                         style: const TextStyle(
                                                           fontSize: 12,
