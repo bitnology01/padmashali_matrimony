@@ -100,7 +100,20 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
               p.id.toLowerCase().contains(q) ||
               p.username.toLowerCase().contains(q) ||
               p.contactNumber.toLowerCase().contains(q);
-        }).toList();
+        }).toList()
+          ..sort((a, b) {
+            final ta = a.lastLoginAt;
+            final tb = b.lastLoginAt;
+            if (ta != null && tb != null) {
+              final cmp = tb.compareTo(ta);
+              if (cmp != 0) return cmp;
+            } else if (tb != null) {
+              return 1;
+            } else if (ta != null) {
+              return -1;
+            }
+            return a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase());
+          });
 
         return Scaffold(
           appBar: AppBar(
@@ -271,6 +284,33 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
                                               fontSize: 12.5,
                                               color: AppColors.textSecondary,
                                             ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.access_time_rounded,
+                                                size: 13.5,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  p.lastLoginAt != null
+                                                      ? '${tr('Login')}: ${formatDateTime(p.lastLoginAt!, includeSeconds: true)}'
+                                                      : '${tr('Login')}: —',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w500,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),

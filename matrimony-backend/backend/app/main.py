@@ -88,6 +88,15 @@ def _ensure_profile_columns() -> None:
                     conn.execute(
                         text("ALTER TABLE profiles ALTER COLUMN income TYPE VARCHAR(120) USING income::text")
                     )
+        if "shared_profiles" in inspector.get_table_names():
+            share_cols = {col["name"] for col in inspector.get_columns("shared_profiles")}
+            if "status" not in share_cols:
+                conn.execute(
+                    text("ALTER TABLE shared_profiles ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'PENDING'")
+                )
+            if "responded_at" not in share_cols:
+                ts_type = "TIMESTAMPTZ" if is_pg else "DATETIME"
+                conn.execute(text(f"ALTER TABLE shared_profiles ADD COLUMN responded_at {ts_type}"))
 
 
 @asynccontextmanager

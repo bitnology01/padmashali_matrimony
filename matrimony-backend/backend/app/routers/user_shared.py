@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session, joinedload
 
@@ -23,6 +24,7 @@ from app.schemas.schemas import (
     ProfileImageOut,
     ProfilePublicOut,
     SharedProfileOut,
+    SharedProfileRespond,
     SubscriptionOut,
     UserProfileUpdate,
 )
@@ -422,11 +424,59 @@ def get_my_shared_profiles(
                 shared_profile_id=s.shared_profile_id,
                 recipient_profile_id=s.recipient_profile_id,
                 shared_at=s.shared_at,
+                status=s.status,
+                responded_at=s.responded_at,
                 shared_profile=ProfilePublicOut.model_validate(target),
                 recipient_profile=None,
             )
         )
     return out
+
+
+@router.patch("/api/shared-profiles/{share_id}/respond", response_model=SharedProfileOut)
+def respond_to_shared_profile(
+    share_id: int,
+    payload: SharedProfileRespond,
+    current_user: User = Depends(require_bride_or_groom),
+    db: Session = Depends(get_db),
+):
+    """Record the recipient's Accept or Reject response for an admin-shared profile."""
+    my_profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not my_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+
+    share = (
+        db.query(SharedProfile)
+        .filter(
+            SharedProfile.id == share_id,
+            SharedProfile.recipient_profile_id == my_profile.id,
+        )
+        .first()
+    )
+    if not share:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shared profile not found")
+
+    share.status = payload.status
+    share.responded_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(share)
+
+    target = (
+        db.query(Profile)
+        .options(joinedload(Profile.images))
+        .filter(Profile.id == share.shared_profile_id)
+        .first()
+    )
+    return SharedProfileOut(
+        id=share.id,
+        shared_profile_id=share.shared_profile_id,
+        recipient_profile_id=share.recipient_profile_id,
+        shared_at=share.shared_at,
+        status=share.status,
+        responded_at=share.responded_at,
+        shared_profile=ProfilePublicOut.model_validate(_attach_signed_urls(target)) if target else None,
+        recipient_profile=None,
+    )
 
 
 @router.get("/api/advertisements", response_model=list[AdvertisementOut])

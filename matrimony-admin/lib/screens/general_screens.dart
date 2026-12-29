@@ -14,6 +14,7 @@ import '../services/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/image_crop_dialog.dart';
+import 'activity_logs_screen.dart';
 import 'logged_in_users_screen.dart';
 
 class AboutUsScreen extends StatelessWidget {
@@ -528,25 +529,56 @@ class SettingsScreen extends StatelessWidget {
                         badge: '${store.activityLogs.length}',
                         children: [
                           Text(
-                            tr('Download the admin activity log as an Excel report.'),
+                            tr('View detailed admin activity logs or download as an Excel report.'),
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 14),
-                          SizedBox(
-                            height: 46,
-                            child: ElevatedButton.icon(
-                              onPressed: () =>
-                                  _exportLogsExcel(context, store.activityLogs),
-                              icon: const Icon(Icons.download_rounded, size: 18),
-                              label: Text(
-                                tr('Download Activity Log (Excel)'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => _exportLogsExcel(
+                                        context, store.activityLogs),
+                                    icon: const Icon(Icons.download_rounded,
+                                        size: 18),
+                                    label: Text(
+                                      tr('Download'),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => ActivityLogsScreen(
+                                            onDownloadExcel: _exportLogsExcel,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.visibility_outlined,
+                                        size: 18),
+                                    label: Text(
+                                      tr('View'),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -623,16 +655,23 @@ class SettingsScreen extends StatelessWidget {
       TextCellValue('Admin User'),
       TextCellValue('Action'),
       TextCellValue('Target'),
+      TextCellValue('Details'),
       TextCellValue('Timestamp'),
     ]);
 
     for (final log in logs) {
+      final detailsText = log.details == null || log.details!.isEmpty
+          ? '—'
+          : log.details!.entries
+              .map((e) => '${e.key}: ${e.value}')
+              .join(', ');
       sheet.appendRow([
         TextCellValue(log.id),
         TextCellValue(log.adminUser),
         TextCellValue(log.action),
         TextCellValue(log.target),
-        TextCellValue(formatDateTime(log.timestamp)),
+        TextCellValue(detailsText),
+        TextCellValue(formatDateTime(log.timestamp, includeSeconds: true)),
       ]);
     }
 

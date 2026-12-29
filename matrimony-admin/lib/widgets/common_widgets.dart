@@ -25,10 +25,13 @@ String formatDate(DateTime dt) {
   return '${dt.day.toString().padLeft(2, '0')} ${months[dt.month - 1]} ${dt.year}';
 }
 
-String formatDateTime(DateTime dt) {
-  final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-  final amPm = dt.hour >= 12 ? 'PM' : 'AM';
-  return '${formatDate(dt)}, ${hour12.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $amPm';
+String formatDateTime(DateTime dt, {bool includeSeconds = false}) {
+  final local = dt.isUtc ? dt.toLocal() : dt;
+  final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final amPm = local.hour >= 12 ? 'PM' : 'AM';
+  final secPart =
+      includeSeconds ? ':${local.second.toString().padLeft(2, '0')}' : '';
+  return '${formatDate(local)}, ${hour12.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}$secPart $amPm';
 }
 
 class StatusBadge extends StatelessWidget {
@@ -408,8 +411,10 @@ class ProfileShowcaseCard extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(19),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Stack(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   child: profile.primaryThumbnailUrl != null
@@ -514,6 +519,35 @@ class ProfileShowcaseCard extends StatelessWidget {
                     ],
                   ),
                 ),
+              ],
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Tooltip(
+                message: profile.isLoggedIn
+                    ? tr('Logged In')
+                    : tr('Logged Out'),
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: profile.isLoggedIn
+                        ? AppColors.success
+                        : AppColors.danger,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.22),
+                        blurRadius: 3,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
               ],
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/demo_data.dart';
@@ -342,17 +343,41 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
     return age;
   }
 
-  Future<void> _scanBiodataWithOcr() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.image,
-    );
-    if (file == null) return;
-    final rawBytes = await file.xFile.readAsBytes();
+  Future<void> _scanBiodataWithOcr({bool fromCamera = false}) async {
+    Uint8List rawBytes;
+    String filename;
+
+    if (fromCamera) {
+      try {
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.camera,
+          imageQuality: 92,
+        );
+        if (picked == null) return;
+        rawBytes = await picked.readAsBytes();
+        filename = picked.name;
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${tr('Unable to open camera')}: $e')),
+          );
+        }
+        return;
+      }
+    } else {
+      final file = await FilePicker.pickFile(
+        type: FileType.image,
+      );
+      if (file == null) return;
+      rawBytes = await file.xFile.readAsBytes();
+      filename = file.name;
+    }
+
     if (rawBytes.isEmpty || !mounted) return;
     final cropped = await showImageCropDialog(
       context,
       bytes: rawBytes,
-      filename: file.name,
+      filename: filename,
       title: 'Crop Biodata for OCR',
     );
     if (cropped == null || !mounted) return;
@@ -1234,8 +1259,9 @@ class _CreateProfileFlowScreenState extends State<CreateProfileFlowScreen> {
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.white,
                             ),
-                            onPressed:
-                                _ocrScanning ? null : _scanBiodataWithOcr,
+                            onPressed: _ocrScanning
+                                ? null
+                                : () => _scanBiodataWithOcr(fromCamera: true),
                             icon: const Icon(Icons.camera_alt_outlined,
                                 size: 18),
                             label: Text(tr('Capture by Camera')),

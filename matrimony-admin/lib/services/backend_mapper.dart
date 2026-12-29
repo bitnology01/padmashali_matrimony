@@ -70,7 +70,30 @@ class BackendMapper {
 
   static DateTime parseDate(dynamic value, {DateTime? fallback}) {
     if (value == null) return fallback ?? DateTime.now();
-    return DateTime.tryParse(value.toString()) ?? (fallback ?? DateTime.now());
+    final raw = value.toString().trim();
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return fallback ?? DateTime.now();
+    if (parsed.isUtc) return parsed.toLocal();
+
+    // If the backend returned a naive datetime string (no Z / offset),
+    // treat it as UTC and convert to local time.
+    final hasTimePart = raw.contains('T') || raw.contains(':');
+    final hasTimezone = raw.endsWith('Z') ||
+        raw.endsWith('z') ||
+        RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(raw);
+    if (hasTimePart && !hasTimezone) {
+      return DateTime.utc(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+        parsed.hour,
+        parsed.minute,
+        parsed.second,
+        parsed.millisecond,
+        parsed.microsecond,
+      ).toLocal();
+    }
+    return parsed;
   }
 
   static String toIsoDate(DateTime dt) {
@@ -187,6 +210,9 @@ class BackendMapper {
       gender: gender,
       username: (json['username'] ?? profileCode.toLowerCase()).toString(),
       isLoggedIn: json['is_logged_in'] == true,
+      lastLoginAt: json['last_login_at'] != null
+          ? parseDate(json['last_login_at'])
+          : null,
       accountStatus: parseAccountStatus(json['profile_status']),
       subscriptionStatus: subStatus,
       subscriptionStart: subStart,
