@@ -71,15 +71,29 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
     }
   }
 
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
+
   Widget _miniProfileCard(BuildContext context, Profile? profile, String fallbackLabel) {
     final imageUrl = profile?.primaryThumbnailUrl;
     final name = profile?.fullName ?? fallbackLabel;
     final uid = profile?.uniqueId.trim() ?? '';
-    final code = uid.isNotEmpty ? uid : '—';
+    final code = uid.isNotEmpty ? uid : (profile?.id ?? '—');
+    final initials = _initials(name);
 
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: profile == null
             ? null
             : () {
@@ -92,61 +106,69 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(12),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   color: AppColors.primaryContainer,
                 ),
                 clipBehavior: Clip.antiAlias,
+                alignment: Alignment.center,
                 child: imageUrl != null && imageUrl.isNotEmpty
                     ? cachedNetworkImage(
                         imageUrl,
                         fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => const Icon(
-                          Icons.person_outline,
-                          color: AppColors.primary,
-                          size: 22,
+                        errorWidget: (_, _, _) => Text(
+                          initials,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0369A1),
+                          ),
                         ),
                       )
-                    : const Icon(
-                        Icons.person_outline,
-                        color: AppColors.primary,
-                        size: 22,
+                    : Text(
+                        initials,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0369A1),
+                        ),
                       ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
+                        height: 1.2,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    if (code.isNotEmpty)
-                      Text(
-                        code,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      code,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -217,12 +239,11 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                         onChanged: (v) => setState(() => _search = v),
                         decoration: InputDecoration(
                           hintText: tr('Search by name or profile ID...'),
-                          prefixIcon: const Icon(Icons.search_rounded),
                           filled: true,
                           fillColor: Colors.white,
                           contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
+                            horizontal: 16,
+                            vertical: 14,
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -262,9 +283,11 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 760),
                               child: Card(
-                                margin: const EdgeInsets.only(bottom: 12),
+                                color: Colors.white,
+                                elevation: 0,
+                                margin: const EdgeInsets.only(bottom: 14),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: BorderRadius.circular(18),
                                   side: const BorderSide(color: AppColors.border),
                                 ),
                                 child: Padding(
@@ -292,9 +315,9 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                                                 Text(
                                                   'Shared to',
                                                   style: TextStyle(
-                                                    fontSize: 10,
+                                                    fontSize: 10.5,
                                                     fontWeight: FontWeight.w600,
-                                                    color: AppColors.textSecondary,
+                                                    color: AppColors.textPrimary,
                                                   ),
                                                 ),
                                               ],
@@ -307,30 +330,9 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: 14),
                                       Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Expanded(
-                                            child: Wrap(
-                                              spacing: 8,
-                                              runSpacing: 4,
-                                              crossAxisAlignment:
-                                                  WrapCrossAlignment.center,
-                                              children: [
-                                                Text(
-                                                  'Shared on ${formatDate(item.sharedAt)}',
-                                                  style: const TextStyle(
-                                                    fontSize: 11.5,
-                                                    color:
-                                                        AppColors.textSecondary,
-                                                  ),
-                                                ),
-                                                _statusBadge(item.status),
-                                              ],
-                                            ),
-                                          ),
                                           TextButton.icon(
                                             onPressed: _deleting
                                                 ? null
@@ -340,7 +342,7 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                                               foregroundColor: AppColors.danger,
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                      horizontal: 8,
+                                                      horizontal: 4,
                                                       vertical: 4),
                                               minimumSize: Size.zero,
                                               tapTargetSize:
@@ -349,16 +351,29 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                                             ),
                                             icon: const Icon(
                                               Icons.delete_outline_rounded,
-                                              size: 16,
+                                              size: 17,
                                             ),
                                             label: Text(
                                               tr('Delete'),
                                               style: const TextStyle(
-                                                fontSize: 12,
+                                                fontSize: 13,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                           ),
+                                          Expanded(
+                                            child: Text(
+                                              'Shared on ${formatDate(item.sharedAt)}',
+                                              textAlign: TextAlign.center,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                          _statusBadge(item.status),
                                         ],
                                       ),
                                     ],
@@ -396,7 +411,7 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
       label = tr('Pending');
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
@@ -404,7 +419,7 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: fg,
         ),
