@@ -555,6 +555,7 @@ class ClientStore extends ChangeNotifier {
       profileCode: (json['profile_code'] ?? '').toString(),
       fullName: (json['full_name'] ?? '').toString(),
       role: role,
+      profileStatus: (json['profile_status'] ?? 'ACTIVE').toString(),
       age: age,
       dob: dobDt != null ? _formatDate(dobDt) : '',
       height: heightStr,

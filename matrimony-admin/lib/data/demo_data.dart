@@ -512,7 +512,7 @@ class DemoStore extends ChangeNotifier {
       '/api/admin/profiles/${profile!.backendId}/status',
       body: {
         'profile_status': BackendMapper.accountStatusToApi(nextStatus),
-        'is_active': nextStatus == AccountStatus.active,
+        'is_active': nextStatus != AccountStatus.suspended,
       },
     );
     await loadAllFromBackend();

@@ -351,7 +351,11 @@ def update_profile_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
 
     profile.profile_status = payload.profile_status
-    if payload.is_active is not None:
+    if payload.profile_status == ProfileStatus.DEACTIVATED:
+        # Keep the user account active so they stay logged in and see the
+        # deactivation notice on their dashboard instead of being logged out.
+        profile.user.is_active = True
+    elif payload.is_active is not None:
         profile.user.is_active = payload.is_active
     else:
         profile.user.is_active = payload.profile_status == ProfileStatus.ACTIVE
@@ -362,13 +366,6 @@ def update_profile_status(
         "UPDATE_STATUS",
         profile.profile_code,
         {"profile_status": payload.profile_status.value},
-    )
-    create_notification(
-        db,
-        user_id=profile.user_id,
-        title="Profile Status Updated",
-        message=f"Your profile status has been updated to {payload.profile_status.value}.",
-        notification_type="PROFILE_STATUS_UPDATED",
     )
     db.commit()
     return {"message": "Status updated", "profile_status": profile.profile_status.value}

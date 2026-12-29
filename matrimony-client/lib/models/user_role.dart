@@ -81,6 +81,7 @@ class ProfileModel {
     required this.partnerLocation,
     required this.aboutMe,
     required this.avatarColor,
+    this.profileStatus = 'ACTIVE',
     this.photos = const ['Photo 1', 'Photo 2'],
     this.thumbnailPhotos = const [],
     this.photoIds = const [],
@@ -139,10 +140,13 @@ class ProfileModel {
   final String instagramUrl;
   final String facebookUrl;
   final Color avatarColor;
+  final String profileStatus;
   final List<String> photos;
   final List<String> thumbnailPhotos;
   final List<int?> photoIds;
   final int primaryPhotoIndex;
+
+  bool get isDeactivated => profileStatus.toUpperCase() == 'DEACTIVATED';
 
   String get displayLocation =>
       [city, state, country].where((e) => e.trim().isNotEmpty).join(', ');
@@ -228,6 +232,7 @@ class ProfileModel {
       partnerLocation: partnerLocation,
       aboutMe: aboutMe ?? this.aboutMe,
       avatarColor: avatarColor,
+      profileStatus: profileStatus,
       photos: photos ?? this.photos,
       thumbnailPhotos: thumbnailPhotos ?? this.thumbnailPhotos,
       photoIds: photoIds ?? this.photoIds,
