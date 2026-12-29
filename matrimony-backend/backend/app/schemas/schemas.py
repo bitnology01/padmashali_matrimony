@@ -159,6 +159,7 @@ class AdminProfileOut(ProfilePublicOut):
     username: str | None = None
     current_password: str | None = None
     is_logged_in: bool = False
+    last_login_at: datetime | None = None
     admin_remarks: str | None = None
     created_at: datetime
     updated_at: datetime

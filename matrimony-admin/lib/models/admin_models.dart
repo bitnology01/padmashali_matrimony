@@ -75,6 +75,7 @@ class Profile {
   final ProfileGender gender;
   final String username;
   final bool isLoggedIn;
+  final DateTime? lastLoginAt;
   final AccountStatus accountStatus;
   final SubscriptionStatus subscriptionStatus;
   final DateTime subscriptionStart;
@@ -140,6 +141,7 @@ class Profile {
     required this.gender,
     required this.username,
     this.isLoggedIn = false,
+    this.lastLoginAt,
     required this.accountStatus,
     required this.subscriptionStatus,
     required this.subscriptionStart,
@@ -245,6 +247,7 @@ class Profile {
     int? backendId,
     int? userId,
     bool? isLoggedIn,
+    DateTime? lastLoginAt,
     AccountStatus? accountStatus,
     SubscriptionStatus? subscriptionStatus,
     DateTime? subscriptionStart,
@@ -293,6 +296,7 @@ class Profile {
       gender: gender,
       username: username,
       isLoggedIn: isLoggedIn ?? this.isLoggedIn,
+      lastLoginAt: lastLoginAt ?? this.lastLoginAt,
       accountStatus: accountStatus ?? this.accountStatus,
       subscriptionStatus: subscriptionStatus ?? this.subscriptionStatus,
       subscriptionStart: subscriptionStart ?? this.subscriptionStart,
@@ -421,6 +425,7 @@ class ActivityLogEntry {
   final String action;
   final String target;
   final DateTime timestamp;
+  final Map<String, dynamic>? details;
 
   const ActivityLogEntry({
     required this.id,
@@ -428,6 +433,7 @@ class ActivityLogEntry {
     required this.action,
     required this.target,
     required this.timestamp,
+    this.details,
   });
 }
 

@@ -76,6 +76,7 @@ def _attach_admin_fields(profile: Profile) -> Profile:
         profile.username = profile.user.username
         profile.current_password = ""
         profile.is_logged_in = bool(profile.user.is_logged_in)
+        profile.last_login_at = profile.user.last_login_at
     return profile
 
 

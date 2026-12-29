@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:excel/excel.dart' hide Border;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -266,8 +265,6 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  String _profileFilter = 'All';
-
   String _reportTimestamp() {
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -552,291 +549,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  Future<void> _exportProfilesExcel(
-    BuildContext context,
-    DemoStore store,
-    String filter,
-  ) async {
-    final stamp = _reportTimestamp();
-    final List<Profile> list;
-    final String fileName;
-    if (filter == 'Bride') {
-      list = store.brides;
-      fileName = 'bride_profiles_report_$stamp.xlsx';
-    } else if (filter == 'Groom') {
-      list = store.grooms;
-      fileName = 'groom_profiles_report_$stamp.xlsx';
-    } else {
-      list = store.profiles;
-      fileName = 'all_profiles_report_$stamp.xlsx';
-    }
-
-    if (list.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No $filter profiles available to export.')),
-      );
-      return;
-    }
-
-    final excel = Excel.createExcel();
-    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-    final sheet = excel[sheetName];
-
-    final headers = [
-      'Unique ID',
-      'Gender',
-      'Username',
-      'Full Name',
-      'Date of Birth',
-      'Age',
-      'Height',
-      'Marital Status',
-      'Mother Tongue',
-      'Known Languages',
-      'Religion',
-      'Caste',
-      'Gotra',
-      'Time of Birth',
-      'Place of Birth',
-      'Rashi',
-      'Qualification',
-      'Occupation',
-      'Company / Employer',
-      'Income',
-      'Father',
-      'Mother',
-      'Brothers',
-      'Brother Details',
-      'Sisters',
-      'Sister Details',
-      'City',
-      'State',
-      'Country',
-      'Phone 1',
-      'Phone 2',
-      'Phone 3',
-      'Full Address',
-      'Account Status',
-      'Subscription Status',
-      'Subscription Start',
-      'Subscription Expiry',
-      'Created At',
-    ];
-    sheet.appendRow(headers.map((h) => TextCellValue(h)).toList());
-
-    for (final p in list) {
-      sheet.appendRow([
-        TextCellValue(p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'),
-        TextCellValue(p.gender == ProfileGender.bride ? 'Female' : 'Male'),
-        TextCellValue(p.username),
-        TextCellValue(p.fullName),
-        TextCellValue(formatDate(p.dateOfBirth)),
-        IntCellValue(p.age),
-        TextCellValue(p.height),
-        TextCellValue(p.maritalStatus),
-        TextCellValue(p.motherTongue),
-        TextCellValue(p.knownLanguages),
-        TextCellValue(p.religion),
-        TextCellValue(p.caste),
-        TextCellValue(p.gotra),
-        TextCellValue(p.timeOfBirth),
-        TextCellValue(p.placeOfBirth),
-        TextCellValue(p.rashi),
-        TextCellValue(p.qualification),
-        TextCellValue(p.occupation),
-        TextCellValue(p.employerOrBusiness),
-        TextCellValue(p.annualIncome),
-        TextCellValue(p.fatherNameAndOccupation),
-        TextCellValue(p.motherNameAndOccupation),
-        TextCellValue(p.brothers),
-        TextCellValue(p.brotherDetails),
-        TextCellValue(p.sisters),
-        TextCellValue(p.sisterDetails),
-        TextCellValue(p.city),
-        TextCellValue(p.state),
-        TextCellValue(p.country),
-        TextCellValue(p.contactNumber),
-        TextCellValue(p.contactNumber2),
-        TextCellValue(p.contactNumber3),
-        TextCellValue(p.addressLine),
-        TextCellValue(p.accountStatus.name.toUpperCase()),
-        TextCellValue(p.subscriptionStatus.name.toUpperCase()),
-        TextCellValue(formatDate(p.subscriptionStart)),
-        TextCellValue(formatDate(p.subscriptionExpiry)),
-        TextCellValue(formatDate(p.createdAt)),
-      ]);
-    }
-
-    final encoded = excel.encode();
-    if (encoded == null) return;
-    final savedPath = await FilePicker.saveFile(
-      dialogTitle: tr('Save Profiles Excel Report'),
-      fileName: fileName,
-      bytes: Uint8List.fromList(encoded),
-    );
-    if (context.mounted) {
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Saved {file} to {path}',
-                {'file': fileName, 'path': savedPath.toString()})),
-          ),
-        );
-      } else if (kIsWeb) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Exported {count} profile(s) to {file}.',
-                {'count': '${list.length}', 'file': fileName})),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _saveExcelFile(
-    BuildContext context, {
-    required Excel excel,
-    required String dialogTitle,
-    required String fileName,
-    required String fallbackMessage,
-  }) async {
-    final encoded = excel.encode();
-    if (encoded == null) return;
-    final savedPath = await FilePicker.saveFile(
-      dialogTitle: dialogTitle,
-      fileName: fileName,
-      bytes: Uint8List.fromList(encoded),
-    );
-    if (context.mounted) {
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('Saved {file} to {path}',
-                {'file': fileName, 'path': savedPath.toString()})),
-          ),
-        );
-      } else if (kIsWeb) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(fallbackMessage)),
-        );
-      }
-    }
-  }
-
-  Future<void> _exportSubscriptionsExcel(
-    BuildContext context,
-    DemoStore store,
-  ) async {
-    final profiles = store.profiles;
-    if (profiles.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('No subscription records available to export.'))),
-      );
-      return;
-    }
-
-    final excel = Excel.createExcel();
-    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-    final sheet = excel[sheetName];
-    final now = DateTime.now();
-
-    sheet.appendRow([
-      TextCellValue('Unique ID'),
-      TextCellValue('Full Name'),
-      TextCellValue('Gender'),
-      TextCellValue('Contact Number'),
-      TextCellValue('Account Status'),
-      TextCellValue('Subscription Status'),
-      TextCellValue('Subscription Start'),
-      TextCellValue('Subscription Expiry'),
-      TextCellValue('Days Remaining'),
-    ]);
-
-    for (final p in profiles) {
-      final daysRemaining = p.subscriptionExpiry.difference(now).inDays;
-      sheet.appendRow([
-        TextCellValue(p.uniqueId.trim().isNotEmpty ? p.uniqueId.trim() : '—'),
-        TextCellValue(p.fullName),
-        TextCellValue(p.gender == ProfileGender.bride ? 'Female' : 'Male'),
-        TextCellValue(p.contactNumber),
-        TextCellValue(p.accountStatus.name.toUpperCase()),
-        TextCellValue(p.subscriptionStatus.name.toUpperCase()),
-        TextCellValue(formatDate(p.subscriptionStart)),
-        TextCellValue(formatDate(p.subscriptionExpiry)),
-        IntCellValue(daysRemaining < 0 ? 0 : daysRemaining),
-      ]);
-    }
-
-    final fileName = 'subscription_status_report_${_reportTimestamp()}.xlsx';
-    await _saveExcelFile(
-      context,
-      excel: excel,
-      dialogTitle: tr('Save Subscription Status Excel Report'),
-      fileName: fileName,
-      fallbackMessage: trArgs('Exported {count} subscription(s) to {file}.',
-          {'count': '${profiles.length}', 'file': fileName}),
-    );
-  }
-
-  Future<void> _exportSharedProfilesExcel(
-    BuildContext context,
-    DemoStore store,
-  ) async {
-    final shared = store.sharedProfiles;
-    if (shared.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('No shared profile records available to export.'))),
-      );
-      return;
-    }
-
-    final excel = Excel.createExcel();
-    final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-    final sheet = excel[sheetName];
-
-    sheet.appendRow([
-      TextCellValue('Shared Unique ID'),
-      TextCellValue('Shared Profile Name'),
-      TextCellValue('Shared Profile Gender'),
-      TextCellValue('Shared To Unique ID'),
-      TextCellValue('Shared To Name'),
-      TextCellValue('Shared To Gender'),
-      TextCellValue('Shared Date'),
-    ]);
-
-    for (final s in shared) {
-      final sp = s.sharedProfile;
-      final rp = s.recipientProfile;
-      sheet.appendRow([
-        TextCellValue(sp != null && sp.uniqueId.trim().isNotEmpty ? sp.uniqueId.trim() : '—'),
-        TextCellValue(sp?.fullName ?? 'Profile #${s.sharedProfileId}'),
-        TextCellValue(
-          sp == null
-              ? '—'
-              : (sp.gender == ProfileGender.bride ? 'Female' : 'Male'),
-        ),
-        TextCellValue(rp != null && rp.uniqueId.trim().isNotEmpty ? rp.uniqueId.trim() : '—'),
-        TextCellValue(rp?.fullName ?? 'Profile #${s.recipientProfileId}'),
-        TextCellValue(
-          rp == null
-              ? '—'
-              : (rp.gender == ProfileGender.bride ? 'Female' : 'Male'),
-        ),
-        TextCellValue(formatDate(s.sharedAt)),
-      ]);
-    }
-
-    final fileName = 'profiles_shared_report_${_reportTimestamp()}.xlsx';
-    await _saveExcelFile(
-      context,
-      excel: excel,
-      dialogTitle: tr('Save Profiles Shared Excel Report'),
-      fileName: fileName,
-      fallbackMessage: trArgs('Exported {count} shared profile(s) to {file}.',
-          {'count': '${shared.length}', 'file': fileName}),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
@@ -854,7 +566,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     children: [
-                // 1. Export Excel Reports
+                // 1. User Report (PDF)
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -880,7 +592,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    tr('Download Excel Reports'),
+                                    tr('Download Report'),
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
@@ -889,7 +601,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    tr('Export data as spreadsheets'),
+                                    tr('Export all brides & grooms table as PDF'),
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       color: AppColors.textSecondary,
@@ -907,7 +619,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 border: Border.all(color: AppColors.border),
                               ),
                               child: const Text(
-                                '.xlsx',
+                                '.pdf',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -920,98 +632,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              tr('PROFILES TABLE'),
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.6,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            DropdownButtonFormField<String>(
-                              initialValue: _profileFilter,
-                              isExpanded: true,
-                              decoration: skyInputDecoration(
-                                  tr('Select profile filter')),
-                              items: [
-                                DropdownMenuItem(
-                                    value: 'All',
-                                    child: Text(tr('All Profiles'))),
-                                DropdownMenuItem(
-                                    value: 'Bride',
-                                    child: Text(tr('Bride Profiles'))),
-                                DropdownMenuItem(
-                                    value: 'Groom',
-                                    child: Text(tr('Groom Profiles'))),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setState(() => _profileFilter = v);
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 46,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: () => _exportProfilesExcel(
-                                    context, store, _profileFilter),
-                                icon: const Icon(Icons.download_rounded,
-                                    size: 18),
-                                label: Text(
-                                  tr('Download Profiles'),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ),
-                            const Divider(height: 28, color: AppColors.border),
-                            Text(
-                              tr('OTHER REPORTS'),
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.6,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            _reportDownloadTile(
-                              icon: Icons.picture_as_pdf_outlined,
-                              title: tr('Download Report'),
-                              subtitle: tr(
-                                  'All Brides & Grooms PDF Table (Unique ID, Name, DOB, Mobile 1-3)'),
-                              onTap: () =>
-                                  _exportUserReportPdf(context, store),
-                            ),
-                            const SizedBox(height: 10),
-                            _reportDownloadTile(
-                              icon: Icons.desktop_windows_outlined,
-                              title: tr('Subscription status report'),
-                              subtitle:
-                                  tr('Active, expired and pending plans'),
-                              onTap: () =>
-                                  _exportSubscriptionsExcel(context, store),
-                            ),
-                            const SizedBox(height: 10),
-                            _reportDownloadTile(
-                              icon: Icons.send_and_archive_outlined,
-                              title: tr('Profiles shared report'),
-                              subtitle: tr('Shared profiles with shared date'),
-                              onTap: () =>
-                                  _exportSharedProfilesExcel(context, store),
-                            ),
-                          ],
+                        child: _reportDownloadTile(
+                          icon: Icons.picture_as_pdf_outlined,
+                          title: tr('Download Report'),
+                          subtitle: tr(
+                              'All Brides & Grooms PDF Table (Unique ID, Name, DOB, Mobile 1-3)'),
+                          onTap: () =>
+                              _exportUserReportPdf(context, store),
                         ),
                       ),
                     ],
@@ -1054,7 +681,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    tr('Printable biodata image for offline distribution'),
+                                    tr('Printable biodata PDF for offline distribution'),
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       color: AppColors.textSecondary,
@@ -1072,7 +699,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 border: Border.all(color: AppColors.border),
                               ),
                               child: const Text(
-                                '.png',
+                                '.pdf',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -1091,7 +718,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               icon: Icons.badge_outlined,
                               title: tr('Formatted Biodata (Bride)'),
                               subtitle: tr(
-                                  'Select brides & download printable biodata image'),
+                                  'Select brides & download printable biodata PDF'),
                               onTap: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
@@ -1108,7 +735,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               icon: Icons.badge_outlined,
                               title: tr('Formatted Biodata (Groom)'),
                               subtitle: tr(
-                                  'Select grooms & download printable biodata image'),
+                                  'Select grooms & download printable biodata PDF'),
                               onTap: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
@@ -1125,7 +752,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               icon: Icons.assignment_ind_outlined,
                               title: tr('Well-Formed Biodata'),
                               subtitle: tr(
-                                  'Select brides & grooms by unique ID & download admin record PNG'),
+                                  'Select brides & grooms by unique ID & download admin record PDF'),
                               onTap: () {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(

@@ -300,6 +300,7 @@ class DemoStore extends ChangeNotifier {
             action: (m['action'] ?? '').toString(),
             target: (m['target'] ?? '').toString(),
             timestamp: BackendMapper.parseDate(m['timestamp']),
+            details: (m['details'] as Map?)?.cast<String, dynamic>(),
           );
         }));
 

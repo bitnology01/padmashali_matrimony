@@ -1,11 +1,6 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,6 +8,7 @@ import '../data/demo_data.dart';
 import '../models/admin_models.dart';
 import '../services/app_language.dart';
 import '../theme/app_theme.dart';
+import '../utils/biodata_pdf_exporter.dart';
 import '../utils/image_cache_helper.dart';
 import '../widgets/common_widgets.dart';
 
@@ -61,7 +57,7 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
     return null;
   }
 
-  Future<Uint8List?> _renderBiodataPng(
+  Future<BiodataPdfPageImage?> _renderBiodataPage(
     BuildContext context,
     Profile profile,
   ) async {
@@ -73,134 +69,125 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
     final kundliBytes = results[1];
     if (!context.mounted) return null;
 
-    final boundaryKey = GlobalKey();
-    final overlay = Overlay.of(context);
-    final entry = OverlayEntry(
-      builder: (_) => Positioned(
-        left: -4000,
-        top: 0,
-        child: Material(
-          color: Colors.white,
-          child: RepaintBoundary(
-            key: boundaryKey,
-            child: _FormattedBiodataSheet(
-              profile: profile,
-              photoBytes: photoBytes,
-              kundliBytes: kundliBytes,
-            ),
-          ),
-        ),
+    return renderSheetToPdfPageImage(
+      context,
+      _FormattedBiodataSheet(
+        profile: profile,
+        photoBytes: photoBytes,
+        kundliBytes: kundliBytes,
       ),
     );
-
-    overlay.insert(entry);
-    try {
-      // Wait for layout & MemoryImage decoding
-      await WidgetsBinding.instance.endOfFrame;
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-      await WidgetsBinding.instance.endOfFrame;
-
-      final boundary = boundaryKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
-      if (boundary == null) return null;
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      return byteData?.buffer.asUint8List();
-    } finally {
-      entry.remove();
-    }
   }
 
-  String _safeFileName(Profile p) {
-    final base = p.fullName
-        .trim()
-        .replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    final uidClean = p.uniqueId
-        .trim()
-        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    final fallback = widget.gender == ProfileGender.bride ? 'bride' : 'groom';
-    final namePart = base.isEmpty ? fallback : base;
-    return uidClean.isNotEmpty
-        ? '${namePart}_${uidClean}_biodata.png'
-        : '${namePart}_biodata.png';
+  String _safePdfFileName(List<Profile> selected) {
+    if (selected.length == 1) {
+      final p = selected.first;
+      final base = p.fullName
+          .trim()
+          .replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_')
+          .replaceAll(RegExp(r'^_+|_+$'), '');
+      final uidClean = p.uniqueId
+          .trim()
+          .replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_')
+          .replaceAll(RegExp(r'^_+|_+$'), '');
+      final fallback = widget.gender == ProfileGender.bride ? 'bride' : 'groom';
+      final namePart = base.isEmpty ? fallback : base;
+      return uidClean.isNotEmpty
+          ? '${namePart}_${uidClean}_biodata.pdf'
+          : '${namePart}_biodata.pdf';
+    }
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}-${two(now.month)}-${two(now.day)}_${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
+    final genderLower =
+        widget.gender == ProfileGender.bride ? 'bride' : 'groom';
+    return '${genderLower}_biodata_${selected.length}_profiles_$stamp.pdf';
+  }
+
+  void _showSelectionLimitError() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(tr('You can select 50 only at a time')),
+        ),
+      );
+  }
+
+  void _toggleSelectAll(List<Profile> filtered, bool allFilteredSelected) {
+    if (allFilteredSelected) {
+      setState(() {
+        for (final p in filtered) {
+          _selectedIds.remove(p.id);
+        }
+      });
+      return;
+    }
+    final toAdd = filtered.where((p) => !_selectedIds.contains(p.id)).toList();
+    if (_selectedIds.length + toAdd.length > maxBiodataPdfPages) {
+      _showSelectionLimitError();
+      return;
+    }
+    setState(() {
+      for (final p in toAdd) {
+        _selectedIds.add(p.id);
+      }
+    });
   }
 
   Future<void> _downloadSelected(List<Profile> selectedBrides) async {
     if (_generating || selectedBrides.isEmpty) return;
+    if (selectedBrides.length > maxBiodataPdfPages) {
+      _showSelectionLimitError();
+      return;
+    }
     setState(() => _generating = true);
 
-    String? targetDir;
-    if (!kIsWeb && selectedBrides.length > 1) {
-      if (Platform.isAndroid) {
-        const storageChannel =
-            MethodChannel('com.example.matrimony_admin/storage');
-        final granted = await storageChannel
-                .invokeMethod<bool>('requestStoragePermission') ??
-            false;
-        if (!granted) {
-          if (mounted) {
-            setState(() => _generating = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  tr('Storage permission is required to save multiple biodata images.'),
-                ),
-              ),
-            );
-          }
-          return;
-        }
-      }
-      targetDir = await FilePicker.getDirectoryPath(
-        dialogTitle: tr('Select folder to save formatted biodata images'),
-      );
-      if (targetDir == null) {
-        if (mounted) setState(() => _generating = false);
-        return;
-      }
-    }
-
-    int savedCount = 0;
+    Uint8List? pdfBytes;
+    int renderedCount = 0;
     try {
       await runWithSkyBlurLoader(
         context: context,
         message:
-            'Generating formatted biodata (${selectedBrides.length})...\nPlease wait',
+            'Generating formatted biodata PDF (${selectedBrides.length} page${selectedBrides.length == 1 ? '' : 's'})...\nPlease wait',
         task: () async {
+          final pages = <BiodataPdfPageImage>[];
           for (final p in selectedBrides) {
-            final bytes = await _renderBiodataPng(context, p);
-            if (bytes == null) continue;
-            final fileName = _safeFileName(p);
-
-            if (targetDir != null && !kIsWeb) {
-              final sep = Platform.pathSeparator;
-              final file = File('$targetDir$sep$fileName');
-              await file.writeAsBytes(bytes);
-              savedCount++;
-            } else {
-              final savedPath = await FilePicker.saveFile(
-                dialogTitle: tr('Save Formatted Biodata'),
-                fileName: fileName,
-                bytes: bytes,
-              );
-              if (savedPath != null || kIsWeb) {
-                savedCount++;
-              }
+            final page = await _renderBiodataPage(context, p);
+            if (page != null) {
+              pages.add(page);
             }
+          }
+          if (pages.isNotEmpty) {
+            renderedCount = pages.length;
+            pdfBytes = buildA4BiodataPdf(pages);
           }
         },
       );
 
+      if (!mounted || pdfBytes == null || renderedCount == 0) return;
+
+      final fileName = _safePdfFileName(selectedBrides);
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: tr('Save Formatted Biodata (PDF)'),
+        fileName: fileName,
+        bytes: pdfBytes!,
+      );
       if (!mounted) return;
-      if (savedCount > 0) {
+      if (savedPath != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              targetDir != null
-                  ? 'Saved $savedCount formatted biodata image(s) to $targetDir'
-                  : 'Downloaded $savedCount formatted biodata image(s).',
+              'Saved $renderedCount-page PDF ($fileName) to $savedPath',
+            ),
+          ),
+        );
+      } else if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Downloaded $renderedCount-page PDF ($fileName).',
             ),
           ),
         );
@@ -208,7 +195,7 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to generate biodata: $e')),
+          SnackBar(content: Text('Failed to generate biodata PDF: $e')),
         );
       }
     } finally {
@@ -278,38 +265,16 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
                               borderRadius: BorderRadius.circular(8),
                               onTap: filtered.isEmpty
                                   ? null
-                                  : () {
-                                      setState(() {
-                                        if (allFilteredSelected) {
-                                          for (final p in filtered) {
-                                            _selectedIds.remove(p.id);
-                                          }
-                                        } else {
-                                          for (final p in filtered) {
-                                            _selectedIds.add(p.id);
-                                          }
-                                        }
-                                      });
-                                    },
+                                  : () => _toggleSelectAll(
+                                      filtered, allFilteredSelected),
                               child: Row(
                                 children: [
                                   Checkbox(
                                     value: allFilteredSelected,
                                     onChanged: filtered.isEmpty
                                         ? null
-                                        : (_) {
-                                            setState(() {
-                                              if (allFilteredSelected) {
-                                                for (final p in filtered) {
-                                                  _selectedIds.remove(p.id);
-                                                }
-                                              } else {
-                                                for (final p in filtered) {
-                                                  _selectedIds.add(p.id);
-                                                }
-                                              }
-                                            });
-                                          },
+                                        : (_) => _toggleSelectAll(
+                                            filtered, allFilteredSelected),
                                   ),
                                   Text(
                                     allFilteredSelected
@@ -325,7 +290,7 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
                               ),
                             ),
                             Text(
-                              '${selectedBrides.length} ${tr('selected')}',
+                              '${selectedBrides.length} / $maxBiodataPdfPages ${tr('selected')}',
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -373,13 +338,17 @@ class _BrideBiodataExportScreenState extends State<BrideBiodataExportScreen> {
                                 child: CheckboxListTile(
                                   value: checked,
                                   onChanged: (v) {
-                                    setState(() {
-                                      if (v == true) {
-                                        _selectedIds.add(p.id);
-                                      } else {
-                                        _selectedIds.remove(p.id);
+                                    if (v == true) {
+                                      if (!_selectedIds.contains(p.id) &&
+                                          _selectedIds.length >=
+                                              maxBiodataPdfPages) {
+                                        _showSelectionLimitError();
+                                        return;
                                       }
-                                    });
+                                      setState(() => _selectedIds.add(p.id));
+                                    } else {
+                                      setState(() => _selectedIds.remove(p.id));
+                                    }
                                   },
                                   controlAffinity:
                                       ListTileControlAffinity.trailing,
