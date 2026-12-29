@@ -15,9 +15,18 @@ class SharedProfilesScreen extends StatefulWidget {
   State<SharedProfilesScreen> createState() => _SharedProfilesScreenState();
 }
 
-class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
+class _SharedProfilesScreenState extends State<SharedProfilesScreen>
+    with SingleTickerProviderStateMixin {
   String _search = '';
   bool _deleting = false;
+  late final TabController _tabController =
+      TabController(length: 3, vsync: this);
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   Future<void> _confirmDeleteShare(
     BuildContext context,
@@ -202,11 +211,19 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
               rUid.contains(q);
         }).toList();
 
+        final pendingList = list
+            .where((e) => e.status.toUpperCase() == 'PENDING' || e.status.isEmpty)
+            .toList();
+        final acceptedList =
+            list.where((e) => e.status.toUpperCase() == 'ACCEPTED').toList();
+        final rejectedList =
+            list.where((e) => e.status.toUpperCase() == 'REJECTED').toList();
+
         return Column(
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -251,144 +268,196 @@ class _SharedProfilesScreenState extends State<SharedProfilesScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: TabBar(
+                          controller: _tabController,
+                          labelColor: AppColors.primary,
+                          unselectedLabelColor: const Color(0xFF0C4A6E),
+                          indicatorColor: AppColors.primary,
+                          indicatorWeight: 2.5,
+                          dividerColor: Colors.transparent,
+                          labelStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          tabs: [
+                            Tab(text: tr('Pending')),
+                            Tab(text: tr('Accepted')),
+                            Tab(text: tr('Rejected')),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
             ),
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => store.loadAllFromBackend(),
-                child: list.isEmpty
-                    ? ListView(
-                        children: [
-                          const SizedBox(height: 80),
-                          Center(
-                            child: Text(
-                              tr('No profiles shared yet.'),
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                        itemCount: list.length,
-                        itemBuilder: (context, idx) {
-                          final item = list[idx];
-                          return Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 760),
-                              child: Card(
-                                color: Colors.white,
-                                elevation: 0,
-                                margin: const EdgeInsets.only(bottom: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                  side: const BorderSide(color: AppColors.border),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          _miniProfileCard(
-                                            context,
-                                            item.sharedProfile,
-                                            'Profile #${item.sharedProfileId}',
-                                          ),
-                                          const Padding(
-                                            padding: EdgeInsets.symmetric(horizontal: 8),
-                                            child: Column(
-                                              children: [
-                                                Icon(
-                                                  Icons.arrow_forward_rounded,
-                                                  color: AppColors.primary,
-                                                  size: 22,
-                                                ),
-                                                SizedBox(height: 2),
-                                                Text(
-                                                  'Shared to',
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: AppColors.textPrimary,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          _miniProfileCard(
-                                            context,
-                                            item.recipientProfile,
-                                            'Profile #${item.recipientProfileId}',
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 14),
-                                      Row(
-                                        children: [
-                                          TextButton.icon(
-                                            onPressed: _deleting
-                                                ? null
-                                                : () => _confirmDeleteShare(
-                                                    context, item),
-                                            style: TextButton.styleFrom(
-                                              foregroundColor: AppColors.danger,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 4,
-                                                      vertical: 4),
-                                              minimumSize: Size.zero,
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                            ),
-                                            icon: const Icon(
-                                              Icons.delete_outline_rounded,
-                                              size: 17,
-                                            ),
-                                            label: Text(
-                                              tr('Delete'),
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: Text(
-                                              'Shared on ${formatDate(item.sharedAt)}',
-                                              textAlign: TextAlign.center,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                          _statusBadge(item.status),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildShareList(
+                    context,
+                    store,
+                    pendingList,
+                    tr('No pending shared profiles.'),
+                  ),
+                  _buildShareList(
+                    context,
+                    store,
+                    acceptedList,
+                    tr('No accepted shared profiles.'),
+                  ),
+                  _buildShareList(
+                    context,
+                    store,
+                    rejectedList,
+                    tr('No rejected shared profiles.'),
+                  ),
+                ],
               ),
             ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildShareList(
+    BuildContext context,
+    DemoStore store,
+    List<SharedProfileRecord> list,
+    String emptyMessage,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () => store.loadAllFromBackend(),
+      child: list.isEmpty
+          ? ListView(
+              children: [
+                const SizedBox(height: 80),
+                Center(
+                  child: Text(
+                    emptyMessage,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              itemCount: list.length,
+              itemBuilder: (context, idx) {
+                final item = list[idx];
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Card(
+                      color: Colors.white,
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                _miniProfileCard(
+                                  context,
+                                  item.sharedProfile,
+                                  'Profile #${item.sharedProfileId}',
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 8),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.arrow_forward_rounded,
+                                        color: AppColors.primary,
+                                        size: 22,
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Shared to',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _miniProfileCard(
+                                  context,
+                                  item.recipientProfile,
+                                  'Profile #${item.recipientProfileId}',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                TextButton.icon(
+                                  onPressed: _deleting
+                                      ? null
+                                      : () =>
+                                          _confirmDeleteShare(context, item),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.danger,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 4, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
+                                  ),
+                                  label: Text(
+                                    tr('Delete'),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    'Shared on ${formatDate(item.sharedAt)}',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                _statusBadge(item.status),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 
