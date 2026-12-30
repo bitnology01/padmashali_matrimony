@@ -18,8 +18,6 @@ def _sanitize_for_visitor(profile: Profile) -> ProfilePublicOut:
     out.contact_number = None
     out.contact_number_2 = None
     out.contact_number_3 = None
-    out.whatsapp_number = None
-    out.email = None
     if isinstance(out.address, dict):
         sanitized_addr = dict(out.address)
         sanitized_addr.pop("full_address", None)
