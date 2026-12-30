@@ -27,6 +27,7 @@ class UserRole(str, enum.Enum):
     ADMIN = "ADMIN"
     BRIDE = "BRIDE"
     GROOM = "GROOM"
+    VISITOR = "VISITOR"
 
 
 class ProfileStatus(str, enum.Enum):

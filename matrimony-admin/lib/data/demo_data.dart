@@ -4,6 +4,20 @@ import '../models/admin_models.dart';
 import '../services/api_client.dart';
 import '../services/backend_mapper.dart';
 
+class LoggedInVisitor {
+  final int userId;
+  final String username;
+  final String mobileNumber;
+  final DateTime? lastLoginAt;
+
+  const LoggedInVisitor({
+    required this.userId,
+    required this.username,
+    required this.mobileNumber,
+    this.lastLoginAt,
+  });
+}
+
 class DemoStore extends ChangeNotifier {
   DemoStore._internal();
 
@@ -15,6 +29,7 @@ class DemoStore extends ChangeNotifier {
   final List<MatchRequest> _requests = [];
   final List<SharedProfileRecord> _sharedProfiles = [];
   final List<AdvertisementItem> _advertisements = [];
+  final List<LoggedInVisitor> _loggedInVisitors = [];
   final Set<int> _subscribedUserIds = {};
   final List<AdminNotification> _notifications = [];
   final List<ActivityLogEntry> _activityLogs = [];
@@ -50,6 +65,8 @@ class DemoStore extends ChangeNotifier {
       List.unmodifiable(_sharedProfiles);
   List<AdvertisementItem> get advertisements =>
       List.unmodifiable(_advertisements);
+  List<LoggedInVisitor> get loggedInVisitors =>
+      List.unmodifiable(_loggedInVisitors);
   List<AdminNotification> get notifications =>
       List.unmodifiable(_notifications);
   List<ActivityLogEntry> get activityLogs => List.unmodifiable(_activityLogs);
@@ -100,6 +117,7 @@ class DemoStore extends ChangeNotifier {
     _requests.clear();
     _sharedProfiles.clear();
     _advertisements.clear();
+    _loggedInVisitors.clear();
     _subscribedUserIds.clear();
     _notifications.clear();
     _activityLogs.clear();
@@ -151,6 +169,7 @@ class DemoStore extends ChangeNotifier {
         _api.get('/api/notifications', query: {'limit': 100}),
         _api.get('/api/admin/shared-profiles').catchError((_) => <dynamic>[]),
         _api.get('/api/admin/advertisements').catchError((_) => <dynamic>[]),
+        _api.get('/api/admin/logged-in-visitors').catchError((_) => <dynamic>[]),
       ]);
 
       // 1. Dashboard stats
@@ -389,6 +408,20 @@ class DemoStore extends ChangeNotifier {
             createdAt: BackendMapper.parseDate(m['created_at']),
           );
         }));
+
+      // 11. Logged-in visitors
+      final visitorsRaw = (results[11] as List?) ?? const [];
+      _loggedInVisitors
+        ..clear()
+        ..addAll(visitorsRaw.map((item) {
+          final m = (item as Map).cast<String, dynamic>();
+          return LoggedInVisitor(
+            userId: (m['user_id'] as num?)?.toInt() ?? 0,
+            username: (m['username'] ?? '').toString(),
+            mobileNumber: (m['mobile_number'] ?? '').toString(),
+            lastLoginAt: BackendMapper.parseDate(m['last_login_at']),
+          );
+        }));
     } catch (e) {
       _lastError = e.toString();
     } finally {
@@ -547,6 +580,8 @@ class DemoStore extends ChangeNotifier {
       _profiles[idx] = _profiles[idx].copyWith(isLoggedIn: false);
       notifyListeners();
     }
+    _loggedInVisitors.removeWhere((v) => v.userId == userId);
+    notifyListeners();
     await loadAllFromBackend();
   }
 

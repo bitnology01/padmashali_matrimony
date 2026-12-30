@@ -7,7 +7,7 @@ from sqlalchemy import inspect, text
 
 from app.core.config import get_settings
 from app.core.database import Base, engine
-from app.routers import admin, auth, bride, groom, internal, user_shared
+from app.routers import admin, auth, bride, groom, internal, user_shared, visitor
 
 settings = get_settings()
 
@@ -35,6 +35,9 @@ def _ensure_profile_columns() -> None:
         with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as ac_conn:
             ac_conn.execute(
                 text("ALTER TYPE matchrequeststatus ADD VALUE IF NOT EXISTS 'ADMIN_PENDING'")
+            )
+            ac_conn.execute(
+                text("ALTER TYPE userrole ADD VALUE IF NOT EXISTS 'VISITOR'")
             )
     with engine.begin() as conn:
         if "users" in inspector.get_table_names():
@@ -140,6 +143,7 @@ app.include_router(user_shared.router)
 app.include_router(bride.router)
 app.include_router(groom.router)
 app.include_router(admin.router)
+app.include_router(visitor.router)
 app.include_router(internal.router)
 
 

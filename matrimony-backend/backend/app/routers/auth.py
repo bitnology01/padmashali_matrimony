@@ -203,7 +203,10 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
         else:
             user = (
                 db.query(User)
-                .filter(User.username == identifier, User.role == UserRole.ADMIN)
+                .filter(
+                    User.username == identifier,
+                    User.role.in_([UserRole.ADMIN, UserRole.VISITOR]),
+                )
                 .first()
             )
             if not user or not verify_password(payload.password, user.password_hash):

@@ -104,6 +104,12 @@ def require_bride_or_groom(current_user: User = Depends(get_current_active_user)
     return current_user
 
 
+def require_visitor(current_user: User = Depends(get_current_active_user)) -> User:
+    if current_user.role != UserRole.VISITOR:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Visitor access required")
+    return current_user
+
+
 def has_valid_subscription(db: Session, user_id: int) -> bool:
     """Check whether the user has an active, non-expired subscription (IST date)."""
     today = ist_today()

@@ -115,6 +115,14 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
             return a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase());
           });
 
+        final visitors = store.loggedInVisitors.where((v) {
+          if (q.isEmpty) return true;
+          return v.username.toLowerCase().contains(q) ||
+              v.mobileNumber.toLowerCase().contains(q) ||
+              'visitor'.contains(q);
+        }).toList();
+        final totalOnlineCount = loggedIn.length + visitors.length;
+
         return Scaffold(
           appBar: AppBar(
             title: Text(tr('Logged-In Users')),
@@ -133,7 +141,7 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
                       ),
                     ),
                     child: Text(
-                      '${loggedIn.length} ${tr('Online')}',
+                      '$totalOnlineCount ${tr('Online')}',
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -190,7 +198,7 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () => store.loadAllFromBackend(),
-                  child: loggedIn.isEmpty
+                  child: totalOnlineCount == 0
                       ? ListView(
                           padding: const EdgeInsets.all(24),
                           children: [
@@ -220,11 +228,119 @@ class _LoggedInUsersScreenState extends State<LoggedInUsersScreen> {
                             constraints: const BoxConstraints(maxWidth: 920),
                             child: ListView.separated(
                               padding: const EdgeInsets.all(16),
-                              itemCount: loggedIn.length,
+                              itemCount: totalOnlineCount,
                               separatorBuilder: (_, __) =>
                                   const SizedBox(height: 12),
                               itemBuilder: (context, index) {
-                                final p = loggedIn[index];
+                                if (index < visitors.length) {
+                                  final v = visitors[index];
+                                  final isBusy =
+                                      _busyUserIds.contains(v.userId);
+                                  return Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border:
+                                          Border.all(color: AppColors.border),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 26,
+                                          backgroundColor:
+                                              const Color(0xFFE0F2FE),
+                                          child: const Text(
+                                            'VIS',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12,
+                                              color: Color(0xFF0369A1),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    v.username,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                          0xFFE0F2FE),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              999),
+                                                    ),
+                                                    child: const Text(
+                                                      'VISITOR',
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color:
+                                                            Color(0xFF0369A1),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                v.mobileNumber,
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        OutlinedButton.icon(
+                                          onPressed: isBusy
+                                              ? null
+                                              : () async {
+                                                  setState(() => _busyUserIds
+                                                      .add(v.userId));
+                                                  try {
+                                                    await store
+                                                        .forceLogoutUserRemote(
+                                                            v.userId);
+                                                  } finally {
+                                                    if (mounted) {
+                                                      setState(() =>
+                                                          _busyUserIds
+                                                              .remove(v.userId));
+                                                    }
+                                                  }
+                                                },
+                                          icon: const Icon(Icons.logout_rounded,
+                                              size: 16),
+                                          label: Text(tr('Force Logout')),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
+                                final p = loggedIn[index - visitors.length];
                                 final isBusy = _busyUserIds.contains(p.userId);
                                 final displayId = p.uniqueId.trim().isNotEmpty
                                     ? p.uniqueId.trim()

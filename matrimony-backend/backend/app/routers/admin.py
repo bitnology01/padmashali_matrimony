@@ -488,6 +488,35 @@ def force_logout_user(
     return {"message": f"{user.username} logged out", "user_id": user.id, "is_logged_in": False}
 
 
+@router.get("/logged-in-visitors")
+def list_logged_in_visitors(
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Return all currently logged-in VISITOR users for Admin Settings count and force-logout."""
+    visitors = (
+        db.query(User)
+        .filter(
+            User.role == UserRole.VISITOR,
+            User.is_active.is_(True),
+            User.is_logged_in.is_(True),
+        )
+        .order_by(User.last_login_at.desc().nullslast(), User.id.asc())
+        .all()
+    )
+    return [
+        {
+            "user_id": u.id,
+            "username": u.username,
+            "mobile_number": u.mobile_number,
+            "role": u.role.value,
+            "is_logged_in": bool(u.is_logged_in),
+            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+        }
+        for u in visitors
+    ]
+
+
 @router.get("/requests", response_model=list[MatchRequestOut])
 def monitor_requests(
     status_filter: MatchRequestStatus | None = None,

@@ -497,8 +497,9 @@ class SettingsScreen extends StatelessWidget {
       builder: (context, _) {
         final s = store.settings;
         final onlineCount = store.profiles
-            .where((p) => p.isLoggedIn && p.userId != null)
-            .length;
+                .where((p) => p.isLoggedIn && p.userId != null)
+                .length +
+            store.loggedInVisitors.length;
 
         return Column(
           children: [
